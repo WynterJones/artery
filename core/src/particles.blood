@@ -1,0 +1,1252 @@
+namespace artery_core;
+
+// Artery Engine — High-Throughput Zero-GC 3D Particle, Blackbody Fire & Volumetric Smoke Solver
+// Architecture:
+//   - Preallocated flat pool (`MAX_PARTICLES = 8192`) + continuous `VfxEmitter` bank (`MAX_EMITTERS = 32`)
+//   - Zero per-frame heap allocations: O(1) swap-remove on particle expiry
+//   - Analytical 3D curl-vortex turbulence, thermal buoyancy, exponential drag, and ballistic ground bounce
+//   - O(N) 16-bin camera-depth radix pack into a single WebGL2 instanced buffer (12 floats / 48B per particle)
+//     for unified Premultiplied-Alpha (`ONE, ONE_MINUS_SRC_ALPHA`) blackbody fire -> normal-lit smoke rendering.
+
+pub const MAX_PARTICLES: u64 = 8192u64
+pub const MAX_EMITTERS: u64 = 32u64
+pub const PART_GPU_STRIDE: u64 = 12u64
+
+pub const PK_FIRE_SMOKE: u8 = 0u8  // Blackbody flame tongue / fireball cooling seamlessly into dark lit soot smoke
+pub const PK_SMOKE: u8      = 1u8  // Normal-lit volumetric billowing war smoke / diesel exhaust / dust plume
+pub const PK_SPARK: u8      = 2u8  // Velocity-stretched ballistic spark / shrapnel with ground multi-bounce
+pub const PK_EMBER: u8      = 3u8  // Rising curl-noise flickering cinder / magma ash
+pub const PK_PLASMA: u8     = 4u8  // Blue-white / crimson supersonic afterburner & hellfire plasma
+pub const PK_SHOCK_DUST: u8 = 5u8  // Radial ground shockwave dust & condensation puff
+
+pub const EMIT_BARREL_FIRE: u8  = 0u8
+pub const EMIT_CRATER_FIRE: u8  = 1u8
+pub const EMIT_NAPALM_POOL: u8  = 2u8
+pub const EMIT_SMOKE_PLUME: u8  = 3u8
+pub const EMIT_HELL_VENT: u8    = 4u8
+
+pub const FX_PRESET_ORDNANCE_BLAST: u32 = 0u32
+pub const FX_PRESET_OIL_INFERNO: u32    = 1u32
+pub const FX_PRESET_NAPALM_CARPET: u32  = 2u32
+pub const FX_PRESET_DIESEL_SMOKE: u32   = 3u32
+pub const FX_PRESET_SPARK_SHOWER: u32   = 4u32
+pub const FX_PRESET_HELL_VORTEX: u32    = 5u32
+pub const FX_PRESET_MUZZLE_WAVE: u32    = 6u32
+pub const FX_PRESET_STRESS_6K: u32      = 7u32
+
+@derive(Copy)
+pub struct Particle {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub size0: f32
+    pub size1: f32
+    pub heat: f32
+    pub cool_rate: f32
+    pub age: f32
+    pub max_life: f32
+    pub drag: f32
+    pub buoyancy: f32
+    pub grav: f32
+    pub bounce: f32
+    pub rot: f32
+    pub spin: f32
+    pub seed: f32
+    pub turb: f32
+    pub alpha_peak: f32
+    pub kind: u8
+}
+
+@derive(Copy)
+pub struct VfxEmitter {
+    pub active: bool
+    pub permanent: bool
+    pub kind: u8
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub radius: f32
+    pub intensity: f32
+    pub life: f32
+    pub accum: f32
+}
+
+@derive(Copy)
+pub struct VfxTunables {
+    pub fire_mult: f32
+    pub smoke_mult: f32
+    pub wind_mult: f32
+    pub ash_mult: f32
+}
+
+pub struct ParticleSystem {
+    pub rng: u32
+    pub time: f32
+    pub live_count: u32
+    pub emit_cursor: u32
+    pub ambient_accum: f32
+    pub tune: VfxTunables
+    pub pool: Vec<Particle>
+    pub bins: Vec<u8>
+    pub bin_counts: Vec<u32>
+    pub bin_offsets: Vec<u32>
+    pub emitters: Vec<VfxEmitter>
+}
+
+fn blank_particle() -> Particle {
+    Particle {
+        x: 0.0f32, y: 0.0f32, z: 0.0f32,
+        vx: 0.0f32, vy: 0.0f32, vz: 0.0f32,
+        size0: 0.2f32, size1: 1.0f32,
+        heat: 0.0f32, cool_rate: 1.0f32,
+        age: 0.0f32, max_life: 1.0f32,
+        drag: 1.0f32, buoyancy: 0.0f32, grav: 0.0f32, bounce: 0.0f32,
+        rot: 0.0f32, spin: 0.0f32, seed: 0.0f32, turb: 0.0f32,
+        alpha_peak: 0.8f32,
+        kind: PK_SMOKE,
+    }
+}
+
+fn blank_emitter() -> VfxEmitter {
+    VfxEmitter {
+        active: false,
+        permanent: false,
+        kind: EMIT_BARREL_FIRE,
+        x: 0.0f32, y: 0.0f32, z: 0.0f32,
+        radius: 0.4f32,
+        intensity: 1.0f32,
+        life: 0.0f32,
+        accum: 0.0f32,
+    }
+}
+
+/// Zero-import fast sine/cosine via our deterministic 4096-entry Q16.16 parabola (`4096 / 2pi = 651.8986`).
+fn fast_sin_rad(rad: f32) -> f32 {
+    q_to_f32(qsin_4096((rad * 651.8986f32).to_i32()))
+}
+
+fn fast_cos_rad(rad: f32) -> f32 {
+    q_to_f32(qcos_4096((rad * 651.8986f32).to_i32()))
+}
+
+fn vfx_rand01(mut ps: ParticleSystem) -> f32 {
+    ps.rng = rng_next(ps.rng)
+    (ps.rng & 65535u32).to_f32() / 65535.0f32
+}
+
+fn vfx_rand_signed(mut ps: ParticleSystem) -> f32 {
+    vfx_rand01(mut ps) * 2.0f32 - 1.0f32
+}
+
+pub fn vfx_new(seed: u32) -> ParticleSystem {
+    let ps = ParticleSystem {
+        rng: if seed == 0u32 { 918273645u32 } else { seed ^ 0x5A5AA5A5u32 },
+        time: 0.0f32,
+        live_count: 0u32,
+        emit_cursor: 8u32,
+        ambient_accum: 0.0f32,
+        tune: VfxTunables {
+            fire_mult: 1.0f32,
+            smoke_mult: 1.0f32,
+            wind_mult: 1.0f32,
+            ash_mult: 1.0f32,
+        },
+        pool: Vec.filled<Particle>(MAX_PARTICLES, blank_particle()),
+        bins: Vec.filled<u8>(MAX_PARTICLES, 0u8),
+        bin_counts: Vec.filled<u32>(16u64, 0u32),
+        bin_offsets: Vec.filled<u32>(16u64, 0u32),
+        emitters: Vec.filled<VfxEmitter>(MAX_EMITTERS, blank_emitter()),
+    }
+    ps
+}
+
+pub fn vfx_reset_for_slice(mut ps: ParticleSystem, slice_id: u32) {
+    ps.live_count = 0u32
+    ps.emit_cursor = 8u32
+    ps.ambient_accum = 0.0f32
+    let i: u64 = 0u64
+    while i < MAX_EMITTERS {
+        ps.emitters[i] = blank_emitter()
+        i = i + 1u64
+    }
+
+    if slice_id == SLICE_OVERPASS_RTS {
+        // 4 Burning 55-Gallon Bridge Steel Drums (slots 0..3)
+        ps.emitters[0u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -7.5f32, y: 1.32f32, z: -5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.0f32 }
+        ps.emitters[1u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x:  7.5f32, y: 1.32f32, z: -5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.2f32 }
+        ps.emitters[2u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -7.5f32, y: 1.32f32, z:  5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.4f32 }
+        ps.emitters[3u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x:  7.5f32, y: 1.32f32, z:  5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.6f32 }
+        // 2 East Hell-Breach Obsidian Magma Vents (slots 4..5)
+        ps.emitters[4u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT, x: 15.6f32, y: 0.55f32, z: -5.7f32, radius: 0.75f32, intensity: 0.95f32, life: 999.0f32, accum: 0.0f32 }
+        ps.emitters[5u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT, x: 15.6f32, y: 0.55f32, z:  5.7f32, radius: 0.75f32, intensity: 0.95f32, life: 999.0f32, accum: 0.3f32 }
+    } else {
+        // Slice 02 Iron Canyon Volcanic Fissures & Burning Spires (slots 0..3)
+        ps.emitters[0u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT,   x: -2.4f32, y: 2.35f32, z: -2.9f32, radius: 0.55f32, intensity: 1.0f32, life: 999.0f32, accum: 0.0f32 }
+        ps.emitters[1u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT,   x:  5.4f32, y: 2.15f32, z:  2.7f32, radius: 0.55f32, intensity: 1.0f32, life: 999.0f32, accum: 0.3f32 }
+        ps.emitters[2u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -12.5f32, y: 0.35f32, z: -6.4f32, radius: 0.45f32, intensity: 0.9f32, life: 999.0f32, accum: 0.1f32 }
+        ps.emitters[3u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x:  11.5f32, y: 0.35f32, z:  6.2f32, radius: 0.45f32, intensity: 0.9f32, life: 999.0f32, accum: 0.5f32 }
+    }
+
+    // Pre-warm 45 ticks (0.75s) so roaring barrel fires and rising smoke columns are already alive on frame 1!
+    let w: i32 = 0
+    while w < 45 {
+        vfx_step_emitters_and_particles(mut ps, 0.01666f32)
+        w = w + 1
+    }
+}
+
+pub fn vfx_push(mut ps: ParticleSystem, p: Particle) {
+    let idx = ps.live_count.to_u64()
+    if idx < MAX_PARTICLES {
+        ps.pool[idx] = p
+        ps.live_count = ps.live_count + 1u32
+    } else {
+        // Pool full during extreme stress: overwrite a random older slot in first half
+        ps.rng = rng_next(ps.rng)
+        let victim = (ps.rng.to_u64()) % (MAX_PARTICLES / 2u64)
+        ps.pool[victim] = p
+    }
+}
+
+pub fn vfx_add_temp_emitter(mut ps: ParticleSystem, kind: u8, x: f32, y: f32, z: f32, radius: f32, intensity: f32, life: f32) {
+    // Slots 8..31 are ring-allocated temporary battlefield emitters (craters, napalm pools, smoke screens)
+    let slot = 8u64 + ((ps.emit_cursor.to_u64()) % (MAX_EMITTERS - 8u64))
+    ps.emit_cursor = ps.emit_cursor + 1u32
+    ps.emitters[slot] = VfxEmitter {
+        active: true,
+        permanent: false,
+        kind: kind,
+        x: x, y: y, z: z,
+        radius: radius,
+        intensity: intensity,
+        life: life,
+        accum: 0.0f32,
+    }
+}
+
+// ============================================================================
+// HIGH-CRAFT MULTI-LAYER VFX SPAWNERS (Fire, Smoke, Explosions, Sparks, Nitro)
+// ============================================================================
+
+/// Multi-stage Fuel-Air / HE Ordnance Explosion:
+///   1) Blinding white-yellow core flash + rapid fireball billows that cool into dark rising soot smoke
+///   2) Radial ground shockwave dust & ash ring
+///   3) High-velocity motion-stretched ballistic sparks with multi-bounce asphalt collisions
+///   4) Swirling curl-noise rising cinders + smoldering crater fire emitter
+pub fn vfx_spawn_explosion(mut ps: ParticleSystem, x: f32, y: f32, z: f32, scale: f32) {
+    let fm = f32_clamp(ps.tune.fire_mult, 0.2f32, 2.5f32)
+    let sm = f32_clamp(ps.tune.smoke_mult, 0.2f32, 2.5f32)
+
+    // 1. Core Blinding Flash & Roiling Blackbody Fireballs (cool seamlessly from 3600K white -> orange -> dark soot!)
+    let n_fire = ((34.0f32 * scale * fm).to_i32())
+    let i: i32 = 0
+    while i < n_fire {
+        let ang = vfx_rand01(mut ps) * 6.283185f32
+        let elev = vfx_rand01(mut ps) * 1.35f32
+        let spd = (2.2f32 + vfx_rand01(mut ps) * 8.8f32) * scale
+        let ch = fast_cos_rad(elev)
+        let sh = fast_sin_rad(elev)
+        let jx = vfx_rand_signed(mut ps) * 0.45f32 * scale
+        let jz = vfx_rand_signed(mut ps) * 0.45f32 * scale
+        let life = (0.75f32 + vfx_rand01(mut ps) * 1.15f32) * (0.8f32 + 0.25f32 * scale)
+        vfx_push(mut ps, Particle {
+            x: x + jx,
+            y: y + 0.22f32 + vfx_rand01(mut ps) * 0.55f32 * scale,
+            z: z + jz,
+            vx: fast_cos_rad(ang) * ch * spd,
+            vy: (1.6f32 + sh * spd * 0.85f32),
+            vz: fast_sin_rad(ang) * ch * spd,
+            size0: (0.65f32 + vfx_rand01(mut ps) * 0.55f32) * scale,
+            size1: (2.15f32 + vfx_rand01(mut ps) * 1.75f32) * scale,
+            heat: 1.45f32 + vfx_rand01(mut ps) * 0.45f32,
+            cool_rate: 1.45f32 / life,
+            age: 0.0f32,
+            max_life: life,
+            drag: 3.4f32,
+            buoyancy: 3.8f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 2.4f32,
+            seed: vfx_rand01(mut ps),
+            turb: 2.2f32,
+            alpha_peak: 0.88f32,
+            kind: PK_FIRE_SMOKE,
+        })
+        i = i + 1
+    }
+
+    // 2. Heavy Volumetric Billowing Soot Plume (rises & curls in wind for 2.2 - 3.8s)
+    let n_smoke = ((22.0f32 * scale * sm).to_i32())
+    let s: i32 = 0
+    while s < n_smoke {
+        let ang = vfx_rand01(mut ps) * 6.283185f32
+        let rad = vfx_rand01(mut ps) * 0.9f32 * scale
+        let spd = (1.1f32 + vfx_rand01(mut ps) * 3.8f32) * scale
+        let life = 1.85f32 + vfx_rand01(mut ps) * 1.85f32
+        vfx_push(mut ps, Particle {
+            x: x + fast_cos_rad(ang) * rad,
+            y: y + 0.45f32 + vfx_rand01(mut ps) * 0.8f32 * scale,
+            z: z + fast_sin_rad(ang) * rad,
+            vx: fast_cos_rad(ang) * spd * 0.65f32,
+            vy: 2.1f32 + vfx_rand01(mut ps) * 2.4f32,
+            vz: fast_sin_rad(ang) * spd * 0.65f32,
+            size0: (0.95f32 + vfx_rand01(mut ps) * 0.65f32) * scale,
+            size1: (3.10f32 + vfx_rand01(mut ps) * 2.10f32) * scale,
+            heat: 0.32f32 * vfx_rand01(mut ps),
+            cool_rate: 0.45f32,
+            age: 0.0f32,
+            max_life: life,
+            drag: 1.85f32,
+            buoyancy: 1.95f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 1.15f32,
+            seed: vfx_rand01(mut ps),
+            turb: 2.6f32,
+            alpha_peak: 0.76f32,
+            kind: PK_SMOKE,
+        })
+        s = s + 1
+    }
+
+    // 3. Radial Ground Mach Shockwave Dust Ring
+    let n_ring = ((20.0f32 * scale).to_i32())
+    let r_i: i32 = 0
+    while r_i < n_ring {
+        let ang = (r_i.to_f32() / f32_clamp(n_ring.to_f32(), 1.0f32, 200.0f32)) * 6.283185f32 + vfx_rand_signed(mut ps) * 0.12f32
+        let spd = (7.5f32 + vfx_rand01(mut ps) * 4.5f32) * scale
+        vfx_push(mut ps, Particle {
+            x: x + fast_cos_rad(ang) * 0.35f32,
+            y: 0.18f32,
+            z: z + fast_sin_rad(ang) * 0.35f32,
+            vx: fast_cos_rad(ang) * spd,
+            vy: 0.35f32 + vfx_rand01(mut ps) * 0.55f32,
+            vz: fast_sin_rad(ang) * spd,
+            size0: 0.55f32 * scale,
+            size1: 2.10f32 * scale,
+            heat: 0.45f32,
+            cool_rate: 1.6f32,
+            age: 0.0f32,
+            max_life: 0.55f32 + vfx_rand01(mut ps) * 0.35f32,
+            drag: 4.2f32,
+            buoyancy: 0.35f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 1.8f32,
+            seed: vfx_rand01(mut ps),
+            turb: 0.8f32,
+            alpha_peak: 0.62f32,
+            kind: PK_SHOCK_DUST,
+        })
+        r_i = r_i + 1
+    }
+
+    // 4. High-Velocity Ballistic Sparks & Shrapnel (stretch with velocity + bounce off asphalt!)
+    let n_sparks = ((52.0f32 * scale * fm).to_i32())
+    let k: i32 = 0
+    while k < n_sparks {
+        let ang = vfx_rand01(mut ps) * 6.283185f32
+        let spd = (6.5f32 + vfx_rand01(mut ps) * 14.5f32) * scale
+        let up = (4.5f32 + vfx_rand01(mut ps) * 11.5f32) * scale
+        vfx_push(mut ps, Particle {
+            x: x,
+            y: y + 0.32f32,
+            z: z,
+            vx: fast_cos_rad(ang) * spd,
+            vy: up,
+            vz: fast_sin_rad(ang) * spd,
+            size0: 0.14f32 + vfx_rand01(mut ps) * 0.14f32,
+            size1: 0.06f32,
+            heat: 1.55f32 + vfx_rand01(mut ps) * 0.35f32,
+            cool_rate: 0.85f32,
+            age: 0.0f32,
+            max_life: 0.65f32 + vfx_rand01(mut ps) * 0.75f32,
+            drag: 0.75f32,
+            buoyancy: 0.0f32,
+            grav: 19.5f32,
+            bounce: 0.46f32,
+            rot: 0.0f32,
+            spin: 0.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 0.35f32,
+            alpha_peak: 1.0f32,
+            kind: PK_SPARK,
+        })
+        k = k + 1
+    }
+
+    // 5. Lingering Rising Curl-Noise Cinders + Temporary Smoldering Crater Emitter
+    let n_emb = ((24.0f32 * scale * fm).to_i32())
+    let e_i: i32 = 0
+    while e_i < n_emb {
+        let ang = vfx_rand01(mut ps) * 6.283185f32
+        let rad = vfx_rand01(mut ps) * 1.4f32 * scale
+        vfx_push(mut ps, Particle {
+            x: x + fast_cos_rad(ang) * rad,
+            y: y + 0.25f32 + vfx_rand01(mut ps) * 0.8f32,
+            z: z + fast_sin_rad(ang) * rad,
+            vx: vfx_rand_signed(mut ps) * 1.8f32,
+            vy: 2.2f32 + vfx_rand01(mut ps) * 3.6f32,
+            vz: vfx_rand_signed(mut ps) * 1.8f32,
+            size0: 0.11f32 + vfx_rand01(mut ps) * 0.10f32,
+            size1: 0.04f32,
+            heat: 1.25f32 + vfx_rand01(mut ps) * 0.45f32,
+            cool_rate: 0.35f32,
+            age: 0.0f32,
+            max_life: 1.6f32 + vfx_rand01(mut ps) * 1.6f32,
+            drag: 1.2f32,
+            buoyancy: 2.4f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: 0.0f32,
+            spin: 0.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 4.2f32,
+            alpha_peak: 1.0f32,
+            kind: PK_EMBER,
+        })
+        e_i = e_i + 1
+    }
+
+    if scale >= 0.80f32 {
+        vfx_add_temp_emitter(mut ps, EMIT_CRATER_FIRE, x, 0.08f32, z, 0.65f32 * scale, 0.95f32 * scale, 4.8f32)
+    }
+}
+
+/// Directional Supersonic Muzzle Blast (90mm Tank Cannon & SCAR-H Rifle):
+/// Forward Mach flame jet + lateral muzzle-brake shock puffs + ground dust kick + hot brass/sparks!
+pub fn vfx_spawn_muzzle_blast(mut ps: ParticleSystem, x: f32, y: f32, z: f32, dir_x: f32, dir_z: f32, scale: f32) {
+    let side_x = -dir_z
+    let side_z = dir_x
+    let n_jet = if scale > 1.2f32 { 16 } else { 4 }
+    let i: i32 = 0
+    while i < n_jet {
+        let t = (i.to_f32() + 0.5f32) / n_jet.to_f32()
+        let spd = (4.0f32 + t * 14.0f32) * scale
+        vfx_push(mut ps, Particle {
+            x: x + dir_x * (0.15f32 + t * 0.55f32 * scale),
+            y: y + vfx_rand_signed(mut ps) * 0.06f32 * scale,
+            z: z + dir_z * (0.15f32 + t * 0.55f32 * scale),
+            vx: dir_x * spd + vfx_rand_signed(mut ps) * 1.4f32,
+            vy: 0.35f32 + vfx_rand01(mut ps) * 0.9f32,
+            vz: dir_z * spd + vfx_rand_signed(mut ps) * 1.4f32,
+            size0: (0.28f32 + (1.0f32 - t) * 0.34f32) * scale,
+            size1: (0.85f32 + t * 0.75f32) * scale,
+            heat: 1.55f32,
+            cool_rate: 6.5f32,
+            age: 0.0f32,
+            max_life: 0.16f32 + vfx_rand01(mut ps) * 0.18f32 * scale,
+            drag: 6.5f32,
+            buoyancy: 1.8f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 3.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 1.4f32,
+            alpha_peak: 0.85f32,
+            kind: PK_FIRE_SMOKE,
+        })
+        i = i + 1
+    }
+
+    // Heavy 90mm cannon lateral muzzle-brake shock smoke + ground dust kickup!
+    if scale > 1.2f32 {
+        let s: i32 = 0
+        while s < 12 {
+            let sign = if (s % 2) == 0 { 1.0f32 } else { -1.0f32 }
+            let lat = 3.2f32 + vfx_rand01(mut ps) * 4.6f32
+            vfx_push(mut ps, Particle {
+                x: x,
+                y: y,
+                z: z,
+                vx: side_x * sign * lat + dir_x * 2.2f32,
+                vy: 0.4f32 + vfx_rand01(mut ps) * 1.1f32,
+                vz: side_z * sign * lat + dir_z * 2.2f32,
+                size0: 0.45f32,
+                size1: 1.85f32,
+                heat: 0.25f32,
+                cool_rate: 1.2f32,
+                age: 0.0f32,
+                max_life: 0.75f32 + vfx_rand01(mut ps) * 0.55f32,
+                drag: 3.6f32,
+                buoyancy: 1.4f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut ps) * 6.283f32,
+                spin: vfx_rand_signed(mut ps) * 1.6f32,
+                seed: vfx_rand01(mut ps),
+                turb: 1.9f32,
+                alpha_peak: 0.52f32,
+                kind: PK_SMOKE,
+            })
+            s = s + 1
+        }
+    }
+
+    let n_sp = if scale > 1.2f32 { 14 } else { 4 }
+    let k: i32 = 0
+    while k < n_sp {
+        let spd = (7.0f32 + vfx_rand01(mut ps) * 10.0f32) * scale
+        vfx_push(mut ps, Particle {
+            x: x, y: y, z: z,
+            vx: dir_x * spd + vfx_rand_signed(mut ps) * 3.2f32,
+            vy: (0.8f32 + vfx_rand01(mut ps) * 2.8f32),
+            vz: dir_z * spd + vfx_rand_signed(mut ps) * 3.2f32,
+            size0: 0.11f32,
+            size1: 0.05f32,
+            heat: 1.5f32,
+            cool_rate: 2.8f32,
+            age: 0.0f32,
+            max_life: 0.24f32 + vfx_rand01(mut ps) * 0.24f32,
+            drag: 1.5f32,
+            buoyancy: 0.0f32,
+            grav: 16.0f32,
+            bounce: 0.42f32,
+            rot: 0.0f32, spin: 0.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 0.3f32,
+            alpha_peak: 1.0f32,
+            kind: PK_SPARK,
+        })
+        k = k + 1
+    }
+}
+
+pub fn vfx_spawn_sparks(mut ps: ParticleSystem, x: f32, y: f32, z: f32, count: i32, speed: f32, heat: f32) {
+    let i: i32 = 0
+    while i < count {
+        let ang = vfx_rand01(mut ps) * 6.283185f32
+        let sp = (0.35f32 + vfx_rand01(mut ps) * 0.95f32) * speed
+        vfx_push(mut ps, Particle {
+            x: x, y: y, z: z,
+            vx: fast_cos_rad(ang) * sp,
+            vy: (0.35f32 + vfx_rand01(mut ps) * 0.95f32) * speed * 0.85f32,
+            vz: fast_sin_rad(ang) * sp,
+            size0: 0.13f32 + vfx_rand01(mut ps) * 0.10f32,
+            size1: 0.05f32,
+            heat: heat,
+            cool_rate: 1.05f32,
+            age: 0.0f32,
+            max_life: 0.42f32 + vfx_rand01(mut ps) * 0.55f32,
+            drag: 0.85f32,
+            buoyancy: 0.0f32,
+            grav: 19.5f32,
+            bounce: 0.48f32,
+            rot: 0.0f32, spin: 0.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 0.35f32,
+            alpha_peak: 1.0f32,
+            kind: PK_SPARK,
+        })
+        i = i + 1
+    }
+}
+
+pub fn vfx_spawn_slash_arc(mut ps: ParticleSystem, x: f32, z: f32, yaw_rad: f32) {
+    let i: i32 = 0
+    while i < 22 {
+        let t = i.to_f32() / 21.0f32
+        let a = yaw_rad - 1.05f32 + t * 2.10f32
+        let r = 1.85f32
+        let px = x + fast_cos_rad(a) * r
+        let pz = z + fast_sin_rad(a) * r
+        vfx_push(mut ps, Particle {
+            x: px,
+            y: 1.28f32 + fast_sin_rad(t * 3.14159f32) * 0.36f32,
+            z: pz,
+            vx: fast_cos_rad(a) * 3.2f32,
+            vy: 1.4f32,
+            vz: fast_sin_rad(a) * 3.2f32,
+            size0: 0.38f32,
+            size1: 0.72f32,
+            heat: 1.55f32,
+            cool_rate: 4.5f32,
+            age: 0.0f32,
+            max_life: 0.28f32,
+            drag: 3.5f32,
+            buoyancy: 2.0f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: a,
+            spin: 2.5f32,
+            seed: vfx_rand01(mut ps),
+            turb: 1.5f32,
+            alpha_peak: 0.9f32,
+            kind: PK_PLASMA,
+        })
+        i = i + 1
+    }
+}
+
+pub fn vfx_spawn_nitro_jet(mut ps: ParticleSystem, x: f32, y: f32, z: f32, back_x: f32, back_z: f32) {
+    let side_x = -back_z
+    let side_z = back_x
+    let n: i32 = 0
+    while n < 10 {
+        let side = if (n % 2) == 0 { -0.46f32 } else { 0.46f32 }
+        let spd = 6.5f32 + vfx_rand01(mut ps) * 6.5f32
+        vfx_push(mut ps, Particle {
+            x: x + back_x * 1.65f32 + side_x * side,
+            y: y + 0.08f32,
+            z: z + back_z * 1.65f32 + side_z * side,
+            vx: back_x * spd + vfx_rand_signed(mut ps) * 0.9f32,
+            vy: 0.45f32 + vfx_rand01(mut ps) * 0.7f32,
+            vz: back_z * spd + vfx_rand_signed(mut ps) * 0.9f32,
+            size0: 0.34f32,
+            size1: 0.95f32,
+            heat: 1.65f32,
+            cool_rate: 4.8f32,
+            age: 0.0f32,
+            max_life: 0.26f32 + vfx_rand01(mut ps) * 0.16f32,
+            drag: 4.0f32,
+            buoyancy: 1.8f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 3.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 1.6f32,
+            alpha_peak: 0.95f32,
+            kind: PK_PLASMA,
+        })
+        n = n + 1
+    }
+    // Rear tread asphalt dust rooster-tails!
+    let d: i32 = 0
+    while d < 4 {
+        let side = if (d % 2) == 0 { -0.95f32 } else { 0.95f32 }
+        vfx_push(mut ps, Particle {
+            x: x + back_x * 1.55f32 + side_x * side,
+            y: 0.22f32,
+            z: z + back_z * 1.55f32 + side_z * side,
+            vx: back_x * 3.5f32 + vfx_rand_signed(mut ps) * 1.2f32,
+            vy: 0.85f32 + vfx_rand01(mut ps) * 0.9f32,
+            vz: back_z * 3.5f32 + vfx_rand_signed(mut ps) * 1.2f32,
+            size0: 0.55f32,
+            size1: 1.95f32,
+            heat: 0.0f32,
+            cool_rate: 0.0f32,
+            age: 0.0f32,
+            max_life: 0.85f32 + vfx_rand01(mut ps) * 0.45f32,
+            drag: 2.2f32,
+            buoyancy: 0.8f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: vfx_rand01(mut ps) * 6.283f32,
+            spin: vfx_rand_signed(mut ps) * 1.4f32,
+            seed: vfx_rand01(mut ps),
+            turb: 1.4f32,
+            alpha_peak: 0.46f32,
+            kind: PK_SHOCK_DUST,
+        })
+        d = d + 1
+    }
+}
+
+/// Interactive Studio FX Pipeline Spawner (8 distinct Fire, Smoke & Particle Benchmarks!).
+pub fn vfx_spawn_studio_preset(mut ps: ParticleSystem, preset_id: u32, x: f32, y: f32, z: f32) {
+    if preset_id == FX_PRESET_ORDNANCE_BLAST {
+        vfx_spawn_explosion(mut ps, x, y, z, 1.45f32)
+    } else if preset_id == FX_PRESET_OIL_INFERNO {
+        vfx_add_temp_emitter(mut ps, EMIT_BARREL_FIRE, x, y + 0.15f32, z, 0.58f32, 1.85f32, 9.0f32)
+        vfx_spawn_sparks(mut ps, x, y + 0.4f32, z, 36, 7.5f32, 1.5f32)
+    } else if preset_id == FX_PRESET_NAPALM_CARPET {
+        let k: i32 = -2
+        while k <= 2 {
+            let px = x + k.to_f32() * 1.55f32
+            let pz = z + vfx_rand_signed(mut ps) * 0.65f32
+            vfx_spawn_explosion(mut ps, px, y, pz, 0.78f32)
+            vfx_add_temp_emitter(mut ps, EMIT_NAPALM_POOL, px, 0.08f32, pz, 0.95f32, 1.45f32, 8.0f32)
+            k = k + 1
+        }
+    } else if preset_id == FX_PRESET_DIESEL_SMOKE {
+        vfx_add_temp_emitter(mut ps, EMIT_SMOKE_PLUME, x, 0.2f32, z, 1.25f32, 2.2f32, 9.0f32)
+        let s: i32 = 0
+        while s < 48 {
+            let ang = vfx_rand01(mut ps) * 6.283f32
+            let rad = vfx_rand01(mut ps) * 1.8f32
+            vfx_push(mut ps, Particle {
+                x: x + fast_cos_rad(ang) * rad,
+                y: 0.4f32 + vfx_rand01(mut ps) * 0.9f32,
+                z: z + fast_sin_rad(ang) * rad,
+                vx: fast_cos_rad(ang) * 2.2f32,
+                vy: 1.8f32 + vfx_rand01(mut ps) * 2.2f32,
+                vz: fast_sin_rad(ang) * 2.2f32,
+                size0: 1.15f32,
+                size1: 4.20f32,
+                heat: 0.0f32,
+                cool_rate: 0.0f32,
+                age: 0.0f32,
+                max_life: 2.8f32 + vfx_rand01(mut ps) * 1.8f32,
+                drag: 1.4f32,
+                buoyancy: 1.6f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut ps) * 6.283f32,
+                spin: vfx_rand_signed(mut ps) * 0.9f32,
+                seed: vfx_rand01(mut ps),
+                turb: 2.8f32,
+                alpha_peak: 0.84f32,
+                kind: PK_SMOKE,
+            })
+            s = s + 1
+        }
+    } else if preset_id == FX_PRESET_SPARK_SHOWER {
+        vfx_spawn_sparks(mut ps, x, y + 0.6f32, z, 280, 14.5f32, 1.7f32)
+    } else if preset_id == FX_PRESET_HELL_VORTEX {
+        vfx_add_temp_emitter(mut ps, EMIT_HELL_VENT, x, 0.15f32, z, 1.15f32, 2.4f32, 8.5f32)
+        let v: i32 = 0
+        while v < 120 {
+            let t = v.to_f32() / 120.0f32
+            let ang = t * 25.132f32
+            let rad = 0.35f32 + t * 1.8f32
+            vfx_push(mut ps, Particle {
+                x: x + fast_cos_rad(ang) * rad,
+                y: 0.2f32 + t * 4.5f32,
+                z: z + fast_sin_rad(ang) * rad,
+                vx: -fast_sin_rad(ang) * 4.2f32,
+                vy: 2.8f32 + vfx_rand01(mut ps) * 2.5f32,
+                vz: fast_cos_rad(ang) * 4.2f32,
+                size0: 0.42f32,
+                size1: 1.35f32,
+                heat: 1.65f32,
+                cool_rate: 0.95f32,
+                age: 0.0f32,
+                max_life: 1.4f32 + vfx_rand01(mut ps) * 0.9f32,
+                drag: 1.6f32,
+                buoyancy: 2.5f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: ang,
+                spin: 3.2f32,
+                seed: vfx_rand01(mut ps),
+                turb: 4.5f32,
+                alpha_peak: 0.92f32,
+                kind: PK_PLASMA,
+            })
+            v = v + 1
+        }
+    } else if preset_id == FX_PRESET_MUZZLE_WAVE {
+        vfx_spawn_muzzle_blast(mut ps, x, y + 1.1f32, z, 1.0f32, 0.0f32, 2.25f32)
+    } else {
+        // FX_PRESET_STRESS_6K: Full-Bridge 6,000+ Live Particle Carpet Bombardment Benchmark!
+        let b: i32 = -6
+        while b <= 6 {
+            let bx = x + b.to_f32() * 2.15f32
+            let bz = z + ((b % 3).to_f32() - 1.0f32) * 3.4f32
+            vfx_spawn_explosion(mut ps, bx, 0.1f32, bz, 1.05f32)
+            vfx_add_temp_emitter(mut ps, EMIT_NAPALM_POOL, bx, 0.1f32, bz, 0.85f32, 1.25f32, 7.0f32)
+            b = b + 1
+        }
+        vfx_spawn_sparks(mut ps, x - 5.0f32, 0.9f32, z, 1100, 17.5f32, 1.8f32)
+        vfx_spawn_sparks(mut ps, x + 5.0f32, 0.9f32, z, 1100, 17.5f32, 1.8f32)
+    }
+}
+
+// ============================================================================
+// CONTINUOUS EMITTERS, UNIT DAMAGE SMOKE/FIRE & CURL-VORTEX SOLVER
+// ============================================================================
+
+fn emit_from_source(mut ps: ParticleSystem, em: VfxEmitter) {
+    let fm = f32_clamp(ps.tune.fire_mult, 0.0f32, 2.5f32)
+    let sm = f32_clamp(ps.tune.smoke_mult, 0.0f32, 2.5f32)
+    let ang = vfx_rand01(mut ps) * 6.283185f32
+    let rad = vfx_rand01(mut ps) * em.radius
+    let px = em.x + fast_cos_rad(ang) * rad
+    let pz = em.z + fast_sin_rad(ang) * rad
+
+    if em.kind == EMIT_BARREL_FIRE || em.kind == EMIT_NAPALM_POOL || em.kind == EMIT_CRATER_FIRE {
+        let sc = em.intensity
+        if fm > 0.05f32 {
+            // Roaring Worley-eroded flame tongue cooling into dark smoke tip!
+            let life = (0.52f32 + vfx_rand01(mut ps) * 0.48f32) * (0.85f32 + 0.25f32 * sc)
+            vfx_push(mut ps, Particle {
+                x: px,
+                y: em.y + vfx_rand01(mut ps) * 0.14f32,
+                z: pz,
+                vx: vfx_rand_signed(mut ps) * 0.42f32 * sc,
+                vy: (1.95f32 + vfx_rand01(mut ps) * 1.65f32) * sc,
+                vz: vfx_rand_signed(mut ps) * 0.42f32 * sc,
+                size0: (0.38f32 + vfx_rand01(mut ps) * 0.24f32) * sc * fm,
+                size1: (0.95f32 + vfx_rand01(mut ps) * 0.65f32) * sc * fm,
+                heat: 1.38f32 + vfx_rand01(mut ps) * 0.35f32,
+                cool_rate: 1.48f32 / life,
+                age: 0.0f32,
+                max_life: life,
+                drag: 1.4f32,
+                buoyancy: 3.6f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut ps) * 6.283f32,
+                spin: vfx_rand_signed(mut ps) * 2.4f32,
+                seed: vfx_rand01(mut ps),
+                turb: 2.1f32,
+                alpha_peak: 0.85f32,
+                kind: PK_FIRE_SMOKE,
+            })
+        }
+        // Billowing dark oil-smoke column rising from top of flame!
+        if sm > 0.05f32 && vfx_rand01(mut ps) < 0.58f32 {
+            vfx_push(mut ps, Particle {
+                x: px,
+                y: em.y + 0.55f32 * sc,
+                z: pz,
+                vx: 0.35f32 * ps.tune.wind_mult + vfx_rand_signed(mut ps) * 0.45f32,
+                vy: 1.85f32 + vfx_rand01(mut ps) * 1.25f32,
+                vz: vfx_rand_signed(mut ps) * 0.45f32,
+                size0: 0.58f32 * sc,
+                size1: (2.35f32 + vfx_rand01(mut ps) * 1.25f32) * sc * sm,
+                heat: 0.06f32,
+                cool_rate: 0.25f32,
+                age: 0.0f32,
+                max_life: 2.1f32 + vfx_rand01(mut ps) * 1.3f32,
+                drag: 0.95f32,
+                buoyancy: 1.45f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut ps) * 6.283f32,
+                spin: vfx_rand_signed(mut ps) * 0.95f32,
+                seed: vfx_rand01(mut ps),
+                turb: 2.4f32,
+                alpha_peak: if em.kind == EMIT_CRATER_FIRE { 0.38f32 } else { 0.64f32 },
+                kind: PK_SMOKE,
+            })
+        }
+        // Crackling rising ember cinders
+        if fm > 0.05f32 && vfx_rand01(mut ps) < 0.32f32 {
+            vfx_push(mut ps, Particle {
+                x: px,
+                y: em.y + 0.25f32,
+                z: pz,
+                vx: vfx_rand_signed(mut ps) * 1.2f32,
+                vy: 2.6f32 + vfx_rand01(mut ps) * 2.8f32,
+                vz: vfx_rand_signed(mut ps) * 1.2f32,
+                size0: 0.09f32 + vfx_rand01(mut ps) * 0.07f32,
+                size1: 0.03f32,
+                heat: 1.45f32,
+                cool_rate: 0.45f32,
+                age: 0.0f32,
+                max_life: 1.4f32 + vfx_rand01(mut ps) * 1.1f32,
+                drag: 1.1f32,
+                buoyancy: 2.2f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: 0.0f32, spin: 0.0f32,
+                seed: vfx_rand01(mut ps),
+                turb: 4.0f32,
+                alpha_peak: 1.0f32,
+                kind: PK_EMBER,
+            })
+        }
+    } else if em.kind == EMIT_SMOKE_PLUME {
+        if sm > 0.05f32 {
+            vfx_push(mut ps, Particle {
+                x: px,
+                y: em.y + 0.25f32,
+                z: pz,
+                vx: 0.55f32 * ps.tune.wind_mult + vfx_rand_signed(mut ps) * 0.65f32,
+                vy: 2.0f32 + vfx_rand01(mut ps) * 1.6f32,
+                vz: vfx_rand_signed(mut ps) * 0.65f32,
+                size0: 0.95f32 * em.intensity,
+                size1: 3.65f32 * em.intensity * sm,
+                heat: 0.0f32,
+                cool_rate: 0.0f32,
+                age: 0.0f32,
+                max_life: 2.6f32 + vfx_rand01(mut ps) * 1.5f32,
+                drag: 1.1f32,
+                buoyancy: 1.5f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut ps) * 6.283f32,
+                spin: vfx_rand_signed(mut ps) * 0.85f32,
+                seed: vfx_rand01(mut ps),
+                turb: 2.7f32,
+                alpha_peak: 0.78f32,
+                kind: PK_SMOKE,
+            })
+        }
+    } else if em.kind == EMIT_HELL_VENT {
+        vfx_push(mut ps, Particle {
+            x: px,
+            y: em.y,
+            z: pz,
+            vx: -fast_sin_rad(ang) * 1.6f32,
+            vy: 2.2f32 + vfx_rand01(mut ps) * 2.4f32,
+            vz: fast_cos_rad(ang) * 1.6f32,
+            size0: 0.34f32 * em.intensity,
+            size1: 1.15f32 * em.intensity,
+            heat: 1.55f32,
+            cool_rate: 1.15f32,
+            age: 0.0f32,
+            max_life: 0.95f32 + vfx_rand01(mut ps) * 0.65f32,
+            drag: 1.4f32,
+            buoyancy: 2.6f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: ang,
+            spin: 2.8f32,
+            seed: vfx_rand01(mut ps),
+            turb: 3.6f32,
+            alpha_peak: 0.85f32,
+            kind: PK_PLASMA,
+        })
+    }
+}
+
+pub fn vfx_step_emitters_and_particles(mut ps: ParticleSystem, dt_in: f32) {
+    let dt = f32_clamp(dt_in, 0.001f32, 0.05f32)
+    ps.time = ps.time + dt
+    let wind_m = f32_clamp(ps.tune.wind_mult, 0.0f32, 2.5f32)
+    let ash_m  = f32_clamp(ps.tune.ash_mult, 0.0f32, 2.5f32)
+
+    // 1. Step Continuous Battlefield Emitters
+    let ei: u64 = 0u64
+    while ei < MAX_EMITTERS {
+        if ps.emitters[ei].active {
+            if !ps.emitters[ei].permanent {
+                ps.emitters[ei].life = ps.emitters[ei].life - dt
+                if ps.emitters[ei].life <= 0.0f32 {
+                    ps.emitters[ei].active = false
+                    ei = ei + 1u64
+                    continue
+                }
+            }
+            let rate = if ps.emitters[ei].kind == EMIT_CRATER_FIRE { 14.0f32 }
+                else if ps.emitters[ei].kind == EMIT_HELL_VENT { 18.0f32 }
+                else { 26.0f32 } * ps.emitters[ei].intensity
+            ps.emitters[ei].accum = ps.emitters[ei].accum + dt * rate
+            let guard: i32 = 0
+            while ps.emitters[ei].accum >= 1.0f32 && guard < 12 {
+                ps.emitters[ei].accum = ps.emitters[ei].accum - 1.0f32
+                let copy_em = ps.emitters[ei]
+                emit_from_source(mut ps, copy_em)
+                guard = guard + 1
+            }
+        }
+        ei = ei + 1u64
+    }
+
+    // 2. Ambient Battlefield Floating Cinders & War Ash
+    ps.ambient_accum = ps.ambient_accum + dt * 22.0f32 * ash_m
+    let ag: i32 = 0
+    while ps.ambient_accum >= 1.0f32 && ag < 6 {
+        ps.ambient_accum = ps.ambient_accum - 1.0f32
+        vfx_push(mut ps, Particle {
+            x: vfx_rand_signed(mut ps) * 17.5f32,
+            y: 0.25f32 + vfx_rand01(mut ps) * 4.5f32,
+            z: vfx_rand_signed(mut ps) * 7.2f32,
+            vx: 0.9f32 * wind_m + vfx_rand_signed(mut ps) * 0.8f32,
+            vy: 0.55f32 + vfx_rand01(mut ps) * 1.15f32,
+            vz: vfx_rand_signed(mut ps) * 0.7f32,
+            size0: 0.08f32 + vfx_rand01(mut ps) * 0.07f32,
+            size1: 0.04f32,
+            heat: 1.15f32 + vfx_rand01(mut ps) * 0.5f32,
+            cool_rate: 0.18f32,
+            age: 0.0f32,
+            max_life: 2.4f32 + vfx_rand01(mut ps) * 1.8f32,
+            drag: 0.6f32,
+            buoyancy: 0.45f32,
+            grav: 0.0f32,
+            bounce: 0.0f32,
+            rot: 0.0f32, spin: 0.0f32,
+            seed: vfx_rand01(mut ps),
+            turb: 3.2f32,
+            alpha_peak: 0.9f32,
+            kind: PK_EMBER,
+        })
+        ag = ag + 1
+    }
+
+    // 3. Advance All Live Particles with Curl-Vortex Turbulence, Buoyancy, Cooling & Ground Bounce!
+    let t = ps.time
+    let idx: u64 = 0u64
+    while idx < ps.live_count.to_u64() {
+        let p = ps.pool[idx]
+        p.age = p.age + dt
+        if p.age >= p.max_life {
+            // O(1) swap-remove!
+            let last = (ps.live_count - 1u32).to_u64()
+            ps.pool[idx] = ps.pool[last]
+            ps.live_count = ps.live_count - 1u32
+            continue
+        }
+
+        // Exponential-style drag factor
+        let damp = f32_clamp(1.0f32 - p.drag * dt, 0.25f32, 1.0f32)
+        p.vx = p.vx * damp
+        p.vy = p.vy * damp
+        p.vz = p.vz * damp
+
+        // Thermal buoyancy (hotter flames accelerate upward faster; cooled smoke drifts steadily)
+        let heat_lift = 0.45f32 + p.heat * 0.75f32
+        p.vy = p.vy + (p.buoyancy * heat_lift - p.grav) * dt
+
+        // Analytical 3D Divergence-Free Curl-Vortex Shear + Ambient War Wind
+        if p.turb > 0.01f32 {
+            let turb_k = p.turb * (0.45f32 + 0.65f32 * wind_m) * dt
+            let cx = fast_sin_rad(p.y * 1.25f32 + t * 2.1f32 + p.seed * 6.2f32) + fast_cos_rad(p.z * 1.05f32 - t * 1.6f32) * 0.65f32
+            let cy = fast_sin_rad(p.z * 0.95f32 + p.x * 0.85f32 + t * 1.4f32) * 0.45f32
+            let cz = fast_cos_rad(p.y * 1.15f32 - t * 1.8f32 + p.seed * 5.1f32) - fast_sin_rad(p.x * 1.10f32 + t * 1.5f32) * 0.65f32
+            p.vx = p.vx + cx * turb_k + (0.65f32 * wind_m * dt)
+            p.vy = p.vy + cy * turb_k
+            p.vz = p.vz + cz * turb_k
+        }
+
+        p.x = p.x + p.vx * dt
+        p.y = p.y + p.vy * dt
+        p.z = p.z + p.vz * dt
+        p.rot = p.rot + p.spin * dt
+        p.heat = if p.heat > p.cool_rate * dt { p.heat - p.cool_rate * dt } else { 0.0f32 }
+
+        // Ballistic Ground Bounce & Asphalt Friction for Sparks & Debris
+        if p.y < 0.06f32 {
+            if p.bounce > 0.05f32 && p.vy < 0.0f32 {
+                p.y = 0.06f32
+                p.vy = -p.vy * p.bounce
+                p.vx = p.vx * 0.76f32
+                p.vz = p.vz * 0.76f32
+            } else if p.kind != PK_EMBER {
+                p.y = 0.06f32
+                if p.vy < 0.0f32 { p.vy = 0.15f32 }
+            }
+        }
+
+        ps.pool[idx] = p
+        idx = idx + 1u64
+    }
+}
+
+/// Emits dynamic combat damage smoke/fire for damaged tanks & molten axe cinders for Hellbrutes.
+pub fn world_step_vfx(mut w: EngineWorld, dt: f32) {
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        let u = w.units[i]
+        if u.kind == KIND_TANK {
+            let hp_ratio = if u.max_hp > 0 { u.hp.to_f32() / u.max_hp.to_f32() } else { 0.0f32 }
+            let ux = q_to_f32(u.x)
+            let uz = q_to_f32(u.z)
+            let back_x = -q_to_f32(qcos_4096(u.yaw))
+            let back_z = -q_to_f32(qsin_4096(u.yaw))
+            let ex = ux + back_x * 1.25f32
+            let ez = uz + back_z * 1.25f32
+
+            // Damaged or wrecked M41 Tank pours thick diesel smoke & engine flames!
+            if !u.alive || hp_ratio < 0.68f32 {
+                if vfx_rand01(mut w.vfx) < (if !u.alive { 0.65f32 } else { 0.35f32 }) {
+                    vfx_push(mut w.vfx, Particle {
+                        x: ex + vfx_rand_signed(mut w.vfx) * 0.25f32,
+                        y: 1.05f32,
+                        z: ez + vfx_rand_signed(mut w.vfx) * 0.25f32,
+                        vx: back_x * 0.6f32 + vfx_rand_signed(mut w.vfx) * 0.45f32,
+                        vy: 1.75f32 + vfx_rand01(mut w.vfx) * 1.2f32,
+                        vz: back_z * 0.6f32 + vfx_rand_signed(mut w.vfx) * 0.45f32,
+                        size0: 0.48f32,
+                        size1: 2.15f32,
+                        heat: 0.0f32,
+                        cool_rate: 0.0f32,
+                        age: 0.0f32,
+                        max_life: 1.8f32 + vfx_rand01(mut w.vfx) * 1.0f32,
+                        drag: 1.1f32,
+                        buoyancy: 1.3f32,
+                        grav: 0.0f32,
+                        bounce: 0.0f32,
+                        rot: vfx_rand01(mut w.vfx) * 6.283f32,
+                        spin: vfx_rand_signed(mut w.vfx) * 1.1f32,
+                        seed: vfx_rand01(mut w.vfx),
+                        turb: 2.2f32,
+                        alpha_peak: 0.72f32,
+                        kind: PK_SMOKE,
+                    })
+                }
+                if (!u.alive || hp_ratio < 0.40f32) && vfx_rand01(mut w.vfx) < 0.45f32 {
+                    vfx_push(mut w.vfx, Particle {
+                        x: ex + vfx_rand_signed(mut w.vfx) * 0.22f32,
+                        y: 0.98f32,
+                        z: ez + vfx_rand_signed(mut w.vfx) * 0.22f32,
+                        vx: vfx_rand_signed(mut w.vfx) * 0.4f32,
+                        vy: 1.9f32 + vfx_rand01(mut w.vfx) * 1.2f32,
+                        vz: vfx_rand_signed(mut w.vfx) * 0.4f32,
+                        size0: 0.34f32,
+                        size1: 0.85f32,
+                        heat: 1.45f32,
+                        cool_rate: 2.1f32,
+                        age: 0.0f32,
+                        max_life: 0.55f32,
+                        drag: 1.5f32,
+                        buoyancy: 3.2f32,
+                        grav: 0.0f32,
+                        bounce: 0.0f32,
+                        rot: vfx_rand01(mut w.vfx) * 6.283f32,
+                        spin: vfx_rand_signed(mut w.vfx) * 2.2f32,
+                        seed: vfx_rand01(mut w.vfx),
+                        turb: 1.8f32,
+                        alpha_peak: 0.85f32,
+                        kind: PK_FIRE_SMOKE,
+                    })
+                }
+            }
+        } else if u.kind == KIND_HELLBRUTE && u.alive {
+            // Molten great-axe sheds glowing embers!
+            if vfx_rand01(mut w.vfx) < 0.22f32 {
+                let fx = q_to_f32(qcos_4096(u.yaw))
+                let fz = q_to_f32(qsin_4096(u.yaw))
+                vfx_push(mut w.vfx, Particle {
+                    x: q_to_f32(u.x) + fx * 0.85f32 - fz * 0.55f32,
+                    y: 1.45f32 + vfx_rand01(mut w.vfx) * 0.55f32,
+                    z: q_to_f32(u.z) + fz * 0.85f32 + fx * 0.55f32,
+                    vx: vfx_rand_signed(mut w.vfx) * 0.9f32,
+                    vy: 1.4f32 + vfx_rand01(mut w.vfx) * 1.6f32,
+                    vz: vfx_rand_signed(mut w.vfx) * 0.9f32,
+                    size0: 0.08f32,
+                    size1: 0.03f32,
+                    heat: 1.45f32,
+                    cool_rate: 0.85f32,
+                    age: 0.0f32,
+                    max_life: 0.75f32 + vfx_rand01(mut w.vfx) * 0.55f32,
+                    drag: 1.2f32,
+                    buoyancy: 1.8f32,
+                    grav: 0.0f32,
+                    bounce: 0.0f32,
+                    rot: 0.0f32, spin: 0.0f32,
+                    seed: vfx_rand01(mut w.vfx),
+                    turb: 3.0f32,
+                    alpha_peak: 1.0f32,
+                    kind: PK_EMBER,
+                })
+            }
+        }
+        i = i + 1u64
+    }
+
+    // Trailing white-hot smoke & sparks on flying 90mm shells & incoming artillery!
+    let pi: u64 = 0u64
+    while pi < w.projs.len() {
+        let pr = w.projs[pi]
+        if pr.active && pr.delay_ticks <= 0 {
+            let px = q_to_f32(pr.x)
+            let py = q_to_f32(pr.y)
+            let pz = q_to_f32(pr.z)
+            vfx_push(mut w.vfx, Particle {
+                x: px, y: py, z: pz,
+                vx: vfx_rand_signed(mut w.vfx) * 0.5f32,
+                vy: 0.4f32 + vfx_rand01(mut w.vfx) * 0.6f32,
+                vz: vfx_rand_signed(mut w.vfx) * 0.5f32,
+                size0: if pr.kind == 1u8 { 0.48f32 } else { 0.34f32 },
+                size1: if pr.kind == 1u8 { 1.45f32 } else { 1.05f32 },
+                heat: 1.15f32,
+                cool_rate: 2.8f32,
+                age: 0.0f32,
+                max_life: 0.48f32,
+                drag: 2.0f32,
+                buoyancy: 1.1f32,
+                grav: 0.0f32,
+                bounce: 0.0f32,
+                rot: vfx_rand01(mut w.vfx) * 6.283f32,
+                spin: vfx_rand_signed(mut w.vfx) * 2.0f32,
+                seed: vfx_rand01(mut w.vfx),
+                turb: 1.4f32,
+                alpha_peak: 0.58f32,
+                kind: PK_FIRE_SMOKE,
+            })
+        }
+        pi = pi + 1u64
+    }
+
+    vfx_step_emitters_and_particles(mut w.vfx, dt)
+}
+
+/// O(N) 16-Bin Camera-Depth Radix Pack into WebGL2 Instance Buffer (`12 floats / 48B per particle`).
+/// Bins 0..14 sort volumetric smoke & cooling soot back-to-front relative to camera;
+/// Bin 15 renders hot blackbody cores, plasma, sparks & embers last for crisp HDR glow!
+pub fn vfx_pack_gpu(mut ps: ParticleSystem, cam_x: f32, cam_y: f32, cam_z: f32, mut out: [f32]) -> u32 {
+    let cap = (out.len() / PART_GPU_STRIDE).to_u32()
+    let n = if ps.live_count < cap { ps.live_count } else { cap }
+    if n == 0u32 { return 0u32 }
+
+    let clr: u64 = 0u64
+    while clr < 16u64 {
+        ps.bin_counts[clr] = 0u32
+        ps.bin_offsets[clr] = 0u32
+        clr = clr + 1u64
+    }
+
+    // Pass 1: Assign 0..15 bin per particle (0 = farthest smoke, 14 = nearest smoke, 15 = hot additive fire/sparks)
+    let i: u64 = 0u64
+    while i < n.to_u64() {
+        let p = ps.pool[i]
+        let is_additive = (p.kind == PK_SPARK) || (p.kind == PK_EMBER) || (p.kind == PK_PLASMA) || (p.heat > 0.82f32)
+        let b: u8 = if is_additive {
+            15u8
+        } else {
+            let dx = p.x - cam_x
+            let dy = p.y - cam_y
+            let dz = p.z - cam_z
+            let d2 = dx * dx + dy * dy + dz * dz
+            // Map d2 in [16 .. 2400] (dist ~4m..49m) -> 14..0 (farther = smaller bin index = drawn first!)
+            let norm = f32_clamp((d2 - 16.0f32) / 1800.0f32, 0.0f32, 0.999f32)
+            let rev = 14 - (norm * 15.0f32).to_i32()
+            qclamp(rev, 0, 14).to_u8()
+        }
+        ps.bins[i] = b
+        let bu = b.to_u64()
+        ps.bin_counts[bu] = ps.bin_counts[bu] + 1u32
+        i = i + 1u64
+    }
+
+    // Prefix sum offsets (zero heap allocations!)
+    let sum: u32 = 0u32
+    let bk: u64 = 0u64
+    while bk < 16u64 {
+        ps.bin_offsets[bk] = sum
+        sum = sum + ps.bin_counts[bk]
+        bk = bk + 1u64
+    }
+
+    // Pass 2: Scatter packed 12-float WebGL2 instances in exact sorted order!
+    let k: u64 = 0u64
+    while k < n.to_u64() {
+        let p = ps.pool[k]
+        let bu = ps.bins[k].to_u64()
+        let dst_idx = ps.bin_offsets[bu].to_u64()
+        ps.bin_offsets[bu] = ps.bin_offsets[bu] + 1u32
+
+        let life_t = f32_clamp(p.age / f32_clamp(p.max_life, 0.01f32, 100.0f32), 0.0f32, 1.0f32)
+        // Smooth fast expansion curve: 1 - (1 - t)^2
+        let inv = 1.0f32 - life_t
+        let grow = 1.0f32 - inv * inv
+        let sz = p.size0 + (p.size1 - p.size0) * grow
+
+        // Smooth fade-in over first 10%, then Worley-erosion dissolve envelope over tail
+        let fade_in = f32_clamp(life_t * 10.0f32, 0.0f32, 1.0f32)
+        let fade_out = f32_clamp((1.0f32 - life_t) * 1.45f32, 0.0f32, 1.0f32)
+        let alpha = fade_in * fade_out * p.alpha_peak
+        let seed_int = ((p.seed * 255.0f32).to_i32()).to_f32()
+        let packed_seed_life = seed_int + f32_clamp(life_t * 0.98f32 + 0.01f32, 0.01f32, 0.99f32)
+
+        let base = dst_idx * PART_GPU_STRIDE
+        // vec4 aInstPosSize
+        out[base]         = p.x
+        out[base + 1u64]  = p.y
+        out[base + 2u64]  = p.z
+        out[base + 3u64]  = sz
+        // vec4 aInstVelKind
+        out[base + 4u64]  = p.vx
+        out[base + 5u64]  = p.vy
+        out[base + 6u64]  = p.vz
+        out[base + 7u64]  = p.kind.to_f32()
+        // vec4 aInstState (heat, alpha, rot, floor=seed*255 + fract=lifeT)
+        out[base + 8u64]  = p.heat
+        out[base + 9u64]  = alpha
+        out[base + 10u64] = p.rot
+        out[base + 11u64] = packed_seed_life
+        k = k + 1u64
+    }
+    n
+}

@@ -115,3 +115,27 @@ test "deterministic_multi_slice_simulation_parity" {
     assert(c.units[0u64].x > x_start)
     assert(c.projs.len() >= 1u64)
 }
+
+test "zero_gc_particle_fire_smoke_and_6k_stress_benchmark" {
+    let ps = vfx_new(2026u32)
+    vfx_reset_for_slice(mut ps, SLICE_OVERPASS_RTS)
+    // Pre-warmed barrel fires & hell vents must already have live particles
+    assert(ps.live_count > 40u32)
+
+    // Trigger 6,000-particle multi-blast stress preset and step 15 frames
+    vfx_spawn_studio_preset(mut ps, FX_PRESET_STRESS_6K, 0.0f32, 0.1f32, 0.0f32)
+    assert(ps.live_count > 1200u32 && ps.live_count <= MAX_PARTICLES.to_u32())
+
+    let f: i32 = 0
+    while f < 15 {
+        vfx_step_emitters_and_particles(mut ps, 0.01666f32)
+        f = f + 1
+    }
+
+    let gpu_buf = Vec.filled<f32>(MAX_PARTICLES * PART_GPU_STRIDE, 0.0f32)
+    let packed = vfx_pack_gpu(mut ps, 0.0f32, 14.0f32, 22.0f32, mut gpu_buf.items.slice_mut(0u64, gpu_buf.len()))
+    assert(packed == ps.live_count)
+    assert(packed > 1000u32)
+    // Billboard size of first packed particle must be strictly positive
+    assert(gpu_buf[3u64] > 0.01f32)
+}

@@ -8,11 +8,11 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build native Artery CLI (~/.local/bin/artery) and zero-import artery.wasm (55.7 KB)
+# Build native Artery CLI (~/.local/bin/artery) and zero-import artery.wasm
 build:
-    blood build cli -o dist/artery
+    blood build cli --release -o dist/artery
     cp dist/artery ~/.local/bin/artery
-    BLOOD_WASM_LD="$PWD/scripts/wasm-ld.sh" blood build wasm --target wasm32-unknown-unknown --crate-type=cdylib -o studio/assets/artery.wasm
+    BLOOD_WASM_LD="$PWD/scripts/wasm-ld.sh" blood build wasm --target wasm32-unknown-unknown --emit cdylib --release --opt s -o studio/assets/artery.wasm
 
 # Run Blood typecheck, static lint, and deterministic engine unit tests
 test:

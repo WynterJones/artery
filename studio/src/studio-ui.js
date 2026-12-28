@@ -11,7 +11,14 @@ const ICONS = {
   sliders: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>`,
 };
 
-export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlice }) {
+export function mountArteryStudioUI({
+  pipeline,
+  getBlood,
+  getAudio,
+  onSelectSlice,
+  onTriggerFx,
+  onSyncVfxTunables,
+}) {
   const root = document.createElement('div');
   root.id = 'artery-ui-root';
   root.innerHTML = `
@@ -50,11 +57,12 @@ export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlic
       </div>
 
       <div class="sd-tabs" role="tablist" aria-label="Engine Pipelines">
-        <button type="button" role="tab" id="tab-shaders" data-tab="shaders" aria-selected="true" class="active">Shaders</button>
+        <button type="button" role="tab" id="tab-shaders" data-tab="shaders" aria-selected="true" class="active">Shader</button>
         <button type="button" role="tab" id="tab-lighting" data-tab="lighting" aria-selected="false">Light</button>
-        <button type="button" role="tab" id="tab-models" data-tab="models" aria-selected="false">Models</button>
+        <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-selected="false">FX</button>
+        <button type="button" role="tab" id="tab-models" data-tab="models" aria-selected="false">Model</button>
         <button type="button" role="tab" id="tab-audio" data-tab="audio" aria-selected="false">Audio</button>
-        <button type="button" role="tab" id="tab-slices" data-tab="slices" aria-selected="false">Slices</button>
+        <button type="button" role="tab" id="tab-slices" data-tab="slices" aria-selected="false">Slice</button>
       </div>
 
       <div id="sd-tabpanel" role="tabpanel" aria-labelledby="tab-shaders">
@@ -122,6 +130,15 @@ export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlic
         pipeline.splitEnabled = !pipeline.splitEnabled;
         render();
       });
+    } else if (activeTab === 'fx') {
+      subbarEl.innerHTML = `
+        <span class="sd-subnote" id="sd-fx-count">${pipeline.frameStats.particles.toLocaleString()} / 8,192 live pts</span>
+        <button type="button" id="sd-spawn-fx" class="active">Spawn FX (F)</button>
+      `;
+      $('#sd-spawn-fx').addEventListener('click', () => {
+        const fx = pipeline.fxList[pipeline.activeFxIdx] || pipeline.fxList[0];
+        if (onTriggerFx) onTriggerFx(fx, false);
+      });
     } else if (activeTab === 'models') {
       const modes = [['0', 'Lit'], ['1', 'Wireframe'], ['2', 'Normals'], ['3', 'Clay']];
       subbarEl.innerHTML = `
@@ -185,6 +202,27 @@ export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlic
           ${makeVoteButtons(l.id)}
         `;
         row.querySelector('.sd-item-pick').addEventListener('click', () => { pipeline.lightingIdx = idx; render(); });
+        listEl.appendChild(row);
+      });
+    } else if (activeTab === 'fx') {
+      pipeline.fxList.forEach((fx, idx) => {
+        const vote = pipeline.votes[fx.id] || null;
+        const isSel = pipeline.activeFxIdx === idx;
+        const row = document.createElement('div');
+        row.className = `sd-item${isSel ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
+        row.innerHTML = `
+          <button type="button" class="sd-item-pick">
+            <span class="sd-item-title"><span class="sd-code">${fx.code}</span><b>${fx.name}</b></span>
+            <small>${fx.tag}</small>
+          </button>
+          ${makeVoteButtons(fx.id)}
+        `;
+        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+          pipeline.activeFxIdx = idx;
+          pipeline.inspectedModelId = null;
+          if (onTriggerFx) onTriggerFx(fx, false);
+          render();
+        });
         listEl.appendChild(row);
       });
     } else if (activeTab === 'models') {
@@ -280,6 +318,39 @@ export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlic
           const val = parseFloat(e.target.value);
           pipeline.setOverride(key, val);
           e.target.nextElementSibling.textContent = fmt(val);
+        });
+      }
+    } else if (activeTab === 'fx') {
+      const vt = pipeline.vfxTunables;
+      const fx = pipeline.fxList[pipeline.activeFxIdx] || pipeline.fxList[0];
+      detailEl.innerHTML = `
+        <div class="sd-sliders">
+          <div class="sd-slider-head">
+            <span>SOLVER: <b>${fx.name}</b></span>
+            <button type="button" id="sd-reset-vfx">Reset</button>
+          </div>
+          <label for="sl-vfire"><span>Fire &amp; Heat</span><input id="sl-vfire" name="fire" type="range" min="0" max="2.0" step="0.05" value="${vt.fire}"><b>${Math.round(vt.fire*100)}%</b></label>
+          <label for="sl-vsmoke"><span>Smoke Plumes</span><input id="sl-vsmoke" name="smoke" type="range" min="0" max="2.0" step="0.05" value="${vt.smoke}"><b>${Math.round(vt.smoke*100)}%</b></label>
+          <label for="sl-vwind"><span>Curl Wind</span><input id="sl-vwind" name="wind" type="range" min="0" max="2.0" step="0.05" value="${vt.wind}"><b>${Math.round(vt.wind*100)}%</b></label>
+          <label for="sl-vash"><span>War Embers</span><input id="sl-vash" name="ash" type="range" min="0" max="2.0" step="0.05" value="${vt.ash}"><b>${Math.round(vt.ash*100)}%</b></label>
+        </div>
+      `;
+      $('#sd-reset-vfx').addEventListener('click', () => {
+        pipeline.resetVfxTunables();
+        if (onSyncVfxTunables) onSyncVfxTunables();
+        render();
+      });
+      for (const [id, key] of [
+        ['#sl-vfire', 'fire'],
+        ['#sl-vsmoke', 'smoke'],
+        ['#sl-vwind', 'wind'],
+        ['#sl-vash', 'ash'],
+      ]) {
+        $(id).addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          pipeline.setVfxTunable(key, val);
+          e.target.nextElementSibling.textContent = `${Math.round(val * 100)}%`;
+          if (onSyncVfxTunables) onSyncVfxTunables();
         });
       }
     } else if (activeTab === 'models') {
@@ -421,8 +492,9 @@ export function mountArteryStudioUI({ pipeline, getBlood, getAudio, onSelectSlic
     fpsEl.style.color = pipeline.fps >= 55 ? '#4ade80' : pipeline.fps >= 35 ? '#fbbf24' : '#f87171';
     $('#fps-ms').textContent = `${pipeline.avgMs.toFixed(1)} ms · 1% ${pipeline.low1Fps}`;
     const st = pipeline.frameStats;
-    const hashHex = (st.checksum >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 6);
-    $('#fps-meta').textContent = `${st.draws} draws · ${(st.tris / 1000).toFixed(1)}k tris · ${st.resScale.toFixed(2)}x · #${hashHex}`;
+    $('#fps-meta').textContent = `${st.particles.toLocaleString()} pts · ${st.draws} draws · ${(st.tris / 1000).toFixed(1)}k tris`;
+    const fxCountEl = $('#sd-fx-count');
+    if (fxCountEl) fxCountEl.textContent = `${st.particles.toLocaleString()} / 8,192 live pts`;
 
     const w = 168, h = 22;
     sparkCtx.clearRect(0, 0, w, h);

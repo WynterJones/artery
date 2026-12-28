@@ -26,16 +26,27 @@ async function boot() {
 
   // Mount Studio UI synchronously before async WASM/GLB fetches so HUD targets exist immediately at load
   let switchSlice = () => {};
+  let triggerFxPreset = () => {};
+  let syncVfxTunables = () => {};
   const studioUI = mountArteryStudioUI({
     pipeline: renderer.pipeline,
     getBlood: () => blood,
     getAudio: () => audio,
     onSelectSlice: (sliceIdx) => switchSlice(sliceIdx),
+    onTriggerFx: (fx, atCursor) => triggerFxPreset(fx, atCursor),
+    onSyncVfxTunables: () => syncVfxTunables(),
   });
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
   blood = await ArteryBloodEngine.load('./assets/artery.wasm');
   audio = new ArteryAudioBank(blood);
+
+  syncVfxTunables = () => {
+    if (!blood) return;
+    const vt = renderer.pipeline.vfxTunables;
+    blood.setVfxTunables(vt.fire, vt.smoke, vt.wind, vt.ash);
+  };
+  syncVfxTunables();
 
   await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
   if (loaderEl) loaderEl.hidden = true;
@@ -98,6 +109,7 @@ async function boot() {
 
   switchSlice = function (sliceIdx, seed = 2026) {
     blood.reset(sliceIdx, seed);
+    syncVfxTunables();
     orderPings.length = 0;
     airstrikeMarker = null;
     attackMoveArmed = false;
@@ -241,6 +253,28 @@ async function boot() {
       }
     }
   }
+
+  triggerFxPreset = (fxObj, atCursor = false) => {
+    if (!blood) return;
+    audio.unlock();
+    renderer.pipeline.inspectedModelId = null;
+    const hit = atCursor ? renderer.pickGround(mouseCssX, mouseCssY) : null;
+    const tx = hit ? hit.x : (blood.sliceId === 1 ? renderer.camTarget[0] + 3.5 : 0.5);
+    const tz = hit ? hit.z : 0.0;
+    blood.spawnFxPreset(fxObj.presetIdx, tx, 0.1, tz);
+
+    if (fxObj.presetIdx === 0 || fxObj.presetIdx === 2 || fxObj.presetIdx === 7) {
+      const sc = fxObj.presetIdx === 7 ? 2.2 : 1.45;
+      renderer.flashLight(tx, 1.8, tz, 16.0 * sc, [1.0, 0.62, 0.20], 0.36);
+      renderer.addDecal(tx, tz, 2.2 * sc, [0.05, 0.04, 0.04], 0, 12.0);
+      renderer.addShake(0.32 * Math.min(1.5, sc));
+    } else if (fxObj.presetIdx === 1 || fxObj.presetIdx === 5) {
+      renderer.flashLight(tx, 1.6, tz, 12.0, [1.0, 0.44, 0.16], 0.28);
+    }
+    if (fxObj.sfxIdx !== undefined) {
+      audio.play(fxObj.sfxIdx, 0.26, 0.04);
+    }
+  };
 
   function triggerStrikeAtCursor() {
     audio.unlock();
@@ -394,6 +428,9 @@ async function boot() {
       btnModeA.classList.toggle('active', attackMoveArmed);
     } else if (e.code === 'KeyQ') {
       triggerStrikeAtCursor();
+    } else if (e.code === 'KeyF') {
+      const fx = renderer.pipeline.fxList[renderer.pipeline.activeFxIdx] || renderer.pipeline.fxList[0];
+      triggerFxPreset(fx, true);
     } else if (e.code === 'KeyV') {
       applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup');
     } else if (e.code === 'KeyR') {
@@ -499,6 +536,17 @@ async function boot() {
       studioUI.render();
     },
     vote: (id, v) => { renderer.pipeline.setVote(id, v); studioUI.render(); },
+    spawnFx: (idOrIdx, x = 0.0, z = 0.0) => {
+      const idx = typeof idOrIdx === 'number'
+        ? idOrIdx
+        : renderer.pipeline.fxList.findIndex((f) => f.id === idOrIdx);
+      const fx = renderer.pipeline.fxList[Math.max(0, idx)] || renderer.pipeline.fxList[0];
+      renderer.pipeline.activeFxIdx = Math.max(0, idx);
+      blood.spawnFxPreset(fx.presetIdx, x, 0.1, z);
+      renderer.flashLight(x, 1.8, z, 16.0, [1.0, 0.62, 0.20], 0.35);
+      studioUI.setTab('fx');
+      return blood.particleCount();
+    },
     setPaused: (v) => { paused = Boolean(v); },
     getPerf: () => ({
       fps: renderer.pipeline.fps,
@@ -561,6 +609,11 @@ async function boot() {
       if (airstrikeMarker.life <= 0) airstrikeMarker = null;
     }
 
+    let particleSnap = null;
+    if (!renderer.pipeline.inspectedModelId) {
+      particleSnap = blood.stepAndPackParticles(paused ? 0.001 : dt, renderer.camPos);
+    }
+
     renderer.render(dt, {
       sliceId: blood.sliceId,
       checksum: blood.checksum(),
@@ -570,6 +623,7 @@ async function boot() {
       lasers,
       orderPings,
       airstrikeMarker,
+      particleSnap,
       box: boxDrag,
     }, rawDtMs);
 

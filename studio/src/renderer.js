@@ -520,30 +520,307 @@ void main() {
 }
 `;
 
-const PART_VS = `#version 300 es
-precision highp float;
-layout(location=0) in vec2 aC;
-layout(location=1) in vec4 iPS;
-layout(location=2) in vec4 iCol;
-uniform mat4 uVP;
-uniform vec3 uR, uU;
-out vec2 vUv;
-out vec4 vCol;
-void main() {
-  vUv = aC * 2.0; vCol = iCol;
-  gl_Position = uVP * vec4(iPS.xyz + (uR*aC.x + uU*aC.y)*iPS.w, 1.0);
-}
-`;
-const PART_FS = `#version 300 es
+// 1-Shot GPU-Baked 256x256 Seamless Tileable 4-Channel VFX Atlas:
+//   R = 4-octave periodic FBM billow cloud density
+//   G = 2-octave periodic inverted Worley cellular flame tongue erosion
+//   B,A = Analytical X/Y puff surface normal (0.5 + 0.5 * grad) for 3D volumetric smoke lighting
+const VFX_ATLAS_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
-in vec4 vCol;
 out vec4 fragColor;
+
+vec2 hash2p(vec2 p, float per) {
+  vec2 m = mod(p, per);
+  vec3 p3 = fract(vec3(m.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float vnoiseP(vec2 x, float per) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash2p(i + vec2(0.0, 0.0), per).x;
+  float b = hash2p(i + vec2(1.0, 0.0), per).x;
+  float c = hash2p(i + vec2(0.0, 1.0), per).x;
+  float d = hash2p(i + vec2(1.0, 1.0), per).x;
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbmP(vec2 uv) {
+  float s = 0.0;
+  s += vnoiseP(uv * 4.0,  4.0)  * 0.500;
+  s += vnoiseP(uv * 8.0,  8.0)  * 0.250;
+  s += vnoiseP(uv * 16.0, 16.0) * 0.150;
+  s += vnoiseP(uv * 32.0, 32.0) * 0.100;
+  return s;
+}
+
+float worleyP(vec2 uv, float cells) {
+  vec2 p = uv * cells;
+  vec2 ip = floor(p);
+  vec2 fp = fract(p);
+  float md = 4.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = hash2p(ip + g, cells);
+      vec2 r = g + o - fp;
+      md = min(md, dot(r, r));
+    }
+  }
+  return 1.0 - clamp(sqrt(md), 0.0, 1.0);
+}
+
+float heightAt(vec2 uv) {
+  float f = fbmP(uv);
+  float w = worleyP(uv, 5.0) * 0.65 + worleyP(uv, 10.0) * 0.35;
+  return f * 0.65 + w * 0.35;
+}
+
 void main() {
-  float d = dot(vUv, vUv);
-  if (d > 1.0) discard;
-  float g = pow(1.0 - d, 1.65);
-  fragColor = vec4(vCol.rgb * g * vCol.a, g * vCol.a);
+  float f = fbmP(vUv);
+  float w = worleyP(vUv, 5.0) * 0.65 + worleyP(vUv, 10.0) * 0.35;
+  float e = 1.0 / 256.0;
+  float hx = heightAt(vUv + vec2(e, 0.0)) - heightAt(vUv - vec2(e, 0.0));
+  float hy = heightAt(vUv + vec2(0.0, e)) - heightAt(vUv - vec2(0.0, e));
+  vec2 n = clamp(vec2(-hx, -hy) * 3.8, -1.0, 1.0) * 0.5 + 0.5;
+  fragColor = vec4(f, w, n.x, n.y);
+}
+`;
+
+const UBER_PART_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aC;
+layout(location=1) in vec4 iPosSize;
+layout(location=2) in vec4 iVelKind;
+layout(location=3) in vec4 iState;
+
+uniform mat4 uVP;
+uniform vec3 uR;
+uniform vec3 uU;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uBrazierPos[4];
+uniform float uFireInt;
+uniform vec4 uDynLightPos;
+uniform vec3 uDynLightCol;
+
+out vec2 vLocalUv;
+out float vSize;
+out float vKind;
+out float vHeat;
+out float vAlpha;
+out float vRot;
+out float vSeed;
+out float vLifeT;
+out vec3 vPointLight;
+out float vFogAmt;
+out float vSunBack;
+
+void main() {
+  vec3 center = iPosSize.xyz;
+  float sz = iPosSize.w;
+  vec3 vel = iVelKind.xyz;
+  float kind = iVelKind.w;
+  float heat = iState.x;
+  float rot = iState.z;
+  float rawW = iState.w;
+
+  vLocalUv = aC * 2.0;
+  vSize = sz;
+  vKind = kind;
+  vHeat = heat;
+  vAlpha = iState.y;
+  vRot = rot;
+  vSeed = floor(rawW) / 255.0;
+  vLifeT = fract(rawW);
+
+  vec3 worldOffset;
+  if (kind > 1.5 && kind < 2.5) {
+    vec2 sv = vec2(dot(vel, uR), dot(vel, uU));
+    float spd = length(vel);
+    float svLen = length(sv);
+    vec2 dir2 = (svLen > 0.001) ? (sv / svLen) : vec2(0.0, 1.0);
+    vec2 perp2 = vec2(-dir2.y, dir2.x);
+    float stretch = clamp(1.1 + spd * 0.24, 1.1, 6.4);
+    vec2 p2 = dir2 * (aC.x * sz * stretch * 2.0) + perp2 * (aC.y * sz * 0.72);
+    worldOffset = uR * p2.x + uU * p2.y;
+  } else {
+    float c = cos(rot), s = sin(rot);
+    vec2 rc = vec2(aC.x * c - aC.y * s, aC.x * s + aC.y * c);
+    float yStretch = (kind < 0.5 || (kind > 3.5 && kind < 4.5)) ? (1.0 + clamp(heat, 0.0, 1.3) * 0.42) : ((kind > 4.5) ? 0.62 : 1.0);
+    float xStretch = (kind > 4.5) ? 1.28 : ((kind < 0.5 && heat > 0.6) ? 0.78 : 1.0);
+    vec3 upAxis = mix(uU, vec3(0.0, 1.0, 0.0), (kind < 0.5 && heat > 0.55) ? 0.62 : 0.0);
+    worldOffset = (uR * (rc.x * xStretch) + normalize(upAxis) * (rc.y * yStretch)) * (sz * 1.22);
+  }
+
+  vec3 wp = center + worldOffset;
+
+  // Evaluate point-lights, Mie sun-backlight, and fog per-vertex (4,800x cheaper than per-pixel!)
+  vec3 toCam = uCamPos - wp;
+  float camDist = length(toCam);
+  vec3 viewFwd = toCam / max(camDist, 0.001);
+  vec3 L = normalize(uSunDir);
+  float sb = max(0.0, dot(-L, viewFwd));
+  vSunBack = sb * sb;
+  vFogAmt = smoothstep(30.0, 92.0, camDist) * 0.55;
+
+  vec3 ptCol = vec3(0.0);
+  if (kind < 1.5 || kind > 4.5) {
+    if (uFireInt > 0.01) {
+      for (int i = 0; i < 4; i++) {
+        vec3 lp = uBrazierPos[i] - wp;
+        float d = length(lp);
+        if (d < 11.5) {
+          float t = 1.0 - d / 11.5;
+          ptCol += vec3(1.0, 0.44, 0.11) * (t * t * uFireInt * 0.52);
+        }
+      }
+    }
+    if (uDynLightPos.w > 0.1) {
+      vec3 lp = uDynLightPos.xyz - wp;
+      float d = length(lp);
+      if (d < uDynLightPos.w) {
+        float t = 1.0 - d / uDynLightPos.w;
+        ptCol += uDynLightCol * (t * t * 0.76);
+      }
+    }
+  }
+  vPointLight = ptCol;
+
+  gl_Position = uVP * vec4(wp, 1.0);
+}
+`;
+
+const UBER_PART_FS = `#version 300 es
+precision highp float;
+
+in vec2 vLocalUv;
+in float vSize;
+in float vKind;
+in float vHeat;
+in float vAlpha;
+in float vRot;
+in float vSeed;
+in float vLifeT;
+in vec3 vPointLight;
+in float vFogAmt;
+in float vSunBack;
+
+uniform sampler2D uVfxNoise;
+uniform sampler2D uSceneDepth;
+uniform vec2 uSceneRes;
+uniform float uTime;
+uniform vec3 uR;
+uniform vec3 uU;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uFogCol;
+
+out vec4 fragColor;
+
+float linearizeDepth(float zNdc) {
+  float z = zNdc * 2.0 - 1.0;
+  float n = 0.3, f = 180.0;
+  return (2.0 * n * f) / max(0.0001, f + n - z * (f - n));
+}
+
+vec3 blackbodyFire(float heat) {
+  vec3 deepRed   = vec3(0.75, 0.06, 0.01);
+  vec3 crimson   = vec3(1.55, 0.24, 0.03);
+  vec3 roarAmber = vec3(2.45, 1.05, 0.18);
+  vec3 whiteCore = vec3(3.35, 2.85, 1.95);
+  if (heat < 0.45) return mix(vec3(0.0), deepRed, clamp(heat / 0.45, 0.0, 1.0));
+  if (heat < 0.85) return mix(deepRed, crimson, (heat - 0.45) / 0.40);
+  if (heat < 1.25) return mix(crimson, roarAmber, (heat - 0.85) / 0.40);
+  return mix(roarAmber, whiteCore, clamp((heat - 1.25) / 0.55, 0.0, 1.0));
+}
+
+vec3 plasmaFire(float heat, float seed) {
+  vec3 edgeCol = (seed > 0.5) ? vec3(1.45, 0.14, 0.32) : vec3(1.65, 0.32, 0.06);
+  vec3 midCol  = vec3(2.20, 0.65, 1.45);
+  vec3 hotCore = vec3(2.90, 2.75, 3.35);
+  if (heat < 0.75) return mix(vec3(0.0), edgeCol, clamp(heat / 0.75, 0.0, 1.0));
+  if (heat < 1.25) return mix(edgeCol, midCol, (heat - 0.75) / 0.50);
+  return mix(midCol, hotCore, clamp((heat - 1.25) / 0.50, 0.0, 1.0));
+}
+
+void main() {
+  float r2 = dot(vLocalUv, vLocalUv);
+  if (r2 > 1.0) discard;
+
+  vec2 screenUv = gl_FragCoord.xy / max(uSceneRes, vec2(1.0));
+  float sceneLin = linearizeDepth(texture(uSceneDepth, screenUv).r);
+  float partLin  = linearizeDepth(gl_FragCoord.z);
+  float depthGap = sceneLin - partLin;
+  if (depthGap <= 0.0) discard;
+
+  if (vKind > 1.5 && vKind < 3.5) {
+    float inv = 1.0 - r2;
+    float core = inv * inv;
+    float flicker = (vKind > 2.5) ? (0.65 + 0.35 * sin(uTime * 22.0 + vSeed * 41.0)) : 1.0;
+    float softSpark = clamp(depthGap * 7.0, 0.0, 1.0);
+    vec3 col = blackbodyFire(max(0.75, vHeat)) * (core * vAlpha * flicker * softSpark);
+    fragColor = vec4(col, 0.0);
+    return;
+  }
+
+  float softRange = clamp(vSize * 0.58, 0.20, 1.50);
+  float softFade = smoothstep(0.0, softRange, depthGap);
+
+  vec2 seedOff = vec2(vSeed, fract(vSeed * 7.31));
+  float isHot = step(0.42, vHeat);
+  float scrollSpd = mix(0.18, 0.78, isHot);
+  vec2 uvA = vLocalUv * mix(0.42, 0.58, isHot) + seedOff + vec2(0.0, -uTime * scrollSpd);
+  vec2 uvB = vLocalUv * mix(0.84, 1.18, isHot) - seedOff * 1.3 + vec2(uTime * 0.14, -uTime * scrollSpd * 1.65);
+
+  vec4 nA = texture(uVfxNoise, uvA);
+  vec4 nB = texture(uVfxNoise, uvB);
+  float fbm = nA.r * 0.60 + nB.r * 0.40;
+  float worley = nA.g * 0.55 + nB.g * 0.45;
+  float flameCells = worley * sqrt(max(0.0, worley)) * 0.72 + fbm * 0.28;
+
+  float r = sqrt(r2);
+  float radial = 1.0 - smoothstep(0.05, 0.96, r);
+  float turbField = mix(fbm * 0.75 + worley * 0.25, flameCells, clamp(vHeat * 0.75, 0.0, 1.0));
+  float erodeThresh = 0.22 + vLifeT * 0.44 + r * 0.36;
+  float edgeWidth = mix(0.22, 0.11, isHot);
+  float shape = smoothstep(erodeThresh - edgeWidth, erodeThresh + edgeWidth, radial * 0.62 + turbField * 0.82) * radial * 1.35;
+  shape = clamp(shape, 0.0, 1.0) * softFade;
+  if (shape < 0.005) discard;
+
+  vec2 detailN = (nA.ba * 2.0 - 1.0) * 0.95 + (nB.ba * 2.0 - 1.0) * 0.65;
+  float cr = cos(vRot), sr = sin(vRot);
+  vec2 rotDetail = vec2(detailN.x * cr - detailN.y * sr, detailN.x * sr + detailN.y * cr);
+  float domeZ = sqrt(max(0.06, 1.0 - r2)) * 0.85;
+  vec3 domeLocal = normalize(vec3(vLocalUv * 0.95 + rotDetail * 1.15, domeZ));
+  vec3 worldN = normalize(uR * domeLocal.x + uU * domeLocal.y);
+
+  vec3 baseSoot = (vKind > 4.5) ? vec3(0.46, 0.41, 0.36) : vec3(0.28, 0.28, 0.30);
+  float foldAO = mix(0.38, 1.24, smoothstep(0.22, 0.78, fbm));
+  float ndl = clamp(dot(worldN, uSunDir) * 0.5 + 0.55, 0.0, 1.0);
+  float wrapDiff = mix(0.18, 1.22, ndl * ndl) * foldAO;
+  float invZ = 1.0 - clamp(domeLocal.z, 0.0, 1.0);
+  float edgeRim = invZ * invZ * foldAO;
+  vec3 skyAmb = mix(vec3(0.14, 0.14, 0.17), uFogCol * 1.15 + vec3(0.14), worldN.y * 0.5 + 0.5);
+  vec3 litSmoke = baseSoot * (skyAmb * foldAO + uSunCol * wrapDiff * 0.95)
+    + uSunCol * edgeRim * (0.12 + 0.26 * vSunBack)
+    + vPointLight * foldAO;
+  litSmoke = mix(litSmoke, uFogCol, vFogAmt);
+
+  float localHeat = vHeat * (0.38 + 0.92 * flameCells) * (0.58 + 0.55 * radial);
+  vec3 rawFire = (vKind > 3.5 && vKind < 4.5)
+    ? plasmaFire(localHeat, vSeed)
+    : blackbodyFire(localHeat);
+  vec3 fireEmit = (rawFire / (vec3(1.0) + rawFire * 0.62)) * 1.38;
+
+  float smokeMask = (vKind > 3.5 && vKind < 4.5) ? 0.22 : mix(0.54, 0.92, smoothstep(1.18, 0.24, localHeat));
+  float sootAlpha = clamp(vAlpha * shape * smokeMask, 0.0, 0.92);
+  float fireWeight = clamp(vAlpha * shape * mix(0.58, 0.78, smoothstep(0.4, 1.4, localHeat)), 0.0, 0.95);
+
+  vec3 premulRgb = litSmoke * sootAlpha * smoothstep(1.25, 0.25, localHeat) + fireEmit * fireWeight;
+  fragColor = vec4(premulRgb, sootAlpha);
 }
 `;
 
@@ -655,15 +932,12 @@ export class ArteryRenderer {
     this.tmpC = new Float32Array(16);
     this.tmpModel = new Float32Array(16);
 
-    this.particles = [];
-    this.smoke = [];
     this.tracers = [];
     this.decals = [];
     this.popups = [];
 
-    this.maxPart = 900;
-    this.partPS = new Float32Array(this.maxPart * 4);
-    this.partCol = new Float32Array(this.maxPart * 4);
+    this.maxUberPart = 8192;
+    this.partFloatsPerInst = 12;
     this.maxBeam = 128;
     this.beamA = new Float32Array(this.maxBeam * 4);
     this.beamB = new Float32Array(this.maxBeam * 4);
@@ -704,10 +978,14 @@ export class ArteryRenderer {
     this.uSkyHor = gl.getUniformLocation(this.progSky, 'uSkyHor');
     this.skyVao = gl.createVertexArray();
 
-    this.progPart = link(gl, PART_VS, PART_FS);
-    this.uPartVP = gl.getUniformLocation(this.progPart, 'uVP');
-    this.uPartR = gl.getUniformLocation(this.progPart, 'uR');
-    this.uPartU = gl.getUniformLocation(this.progPart, 'uU');
+    this.progPart = link(gl, UBER_PART_VS, UBER_PART_FS);
+    this.uPart = {};
+    for (const k of [
+      'uVP','uR','uU','uVfxNoise','uSceneDepth','uSceneRes','uTime',
+      'uCamPos','uSunDir','uSunCol','uFogCol','uBrazierPos','uFireInt','uDynLightPos','uDynLightCol',
+    ]) {
+      this.uPart[k] = gl.getUniformLocation(this.progPart, k);
+    }
 
     this.progBeam = link(gl, BEAM_VS, BEAM_FS);
     this.uBeamVP = gl.getUniformLocation(this.progBeam, 'uVP');
@@ -722,10 +1000,12 @@ export class ArteryRenderer {
     gl.bindVertexArray(this.partVao);
     const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.bPartPS = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartPS); gl.bufferData(gl.ARRAY_BUFFER, this.partPS.byteLength, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
-    this.bPartCol = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartCol); gl.bufferData(gl.ARRAY_BUFFER, this.partCol.byteLength, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(2, 1);
+    this.bUberPart = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUberPart);
+    gl.bufferData(gl.ARRAY_BUFFER, this.maxUberPart * this.partFloatsPerInst * 4, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 48, 0);  gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 48, 16); gl.vertexAttribDivisor(2, 1);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 48, 32); gl.vertexAttribDivisor(3, 1);
 
     this.beamVao = gl.createVertexArray();
     gl.bindVertexArray(this.beamVao);
@@ -767,7 +1047,38 @@ export class ArteryRenderer {
 
     this.whiteTex = this._make1x1(255, 255, 255);
     this.flatNorm = this._make1x1(128, 128, 255);
+    this.vfxNoiseTex = this._bakeVfxNoiseAtlas();
     this.pipeline = new ArteryPipelineManager(gl);
+  }
+
+  _bakeVfxNoiseAtlas() {
+    const gl = this.gl;
+    const sz = 256;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sz, sz, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, sz, sz);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    const prog = link(gl, SKY_VS, VFX_ATLAS_FS);
+    gl.useProgram(prog);
+    gl.bindVertexArray(this.skyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.deleteFramebuffer(fbo);
+    gl.deleteProgram(prog);
+    return tex;
   }
 
   _make1x1(r, g, b) {
@@ -984,65 +1295,19 @@ export class ArteryRenderer {
   }
 
   spawnMuzzleFlash(x, y, z, dirX, dirZ, scale = 1.0) {
-    this.particles.push({
-      x: x + dirX * 0.18, y, z: z + dirZ * 0.18,
-      vx: dirX * 2.5, vy: 0.3, vz: dirZ * 2.5,
-      r: 1.0, g: 0.78, b: 0.28, size: 0.65 * scale, life: 0.075, maxLife: 0.075, grav: 0,
-    });
-    for (let i = 0; i < Math.round(4 * scale); i++) {
-      this.particles.push({
-        x, y, z,
-        vx: dirX * (4 + Math.random()*5) + (Math.random()-0.5)*2.5,
-        vy: (Math.random()-0.2)*2.4,
-        vz: dirZ * (4 + Math.random()*5) + (Math.random()-0.5)*2.5,
-        r: 1.0, g: 0.55 + Math.random()*0.35, b: 0.16,
-        size: 0.26 * scale, life: 0.13, maxLife: 0.13, grav: 4,
-      });
-    }
+    this.flashLight(x + dirX * 0.3, y + 0.15, z + dirZ * 0.3, 5.5 * scale, [1.0, 0.74, 0.28], 0.09);
   }
 
-  spawnSmoke(x, y, z, count = 6, size = 0.9, darkness = 0.22) {
-    for (let i = 0; i < count; i++) {
-      if (this.smoke.length > 180) this.smoke.shift();
-      this.smoke.push({
-        x: x + (Math.random()-0.5)*0.7, y: y + Math.random()*0.4, z: z + (Math.random()-0.5)*0.7,
-        vx: (Math.random()-0.5)*1.4, vy: 1.4 + Math.random()*1.8, vz: (Math.random()-0.5)*1.4,
-        c: darkness * (0.7 + Math.random()*0.5),
-        size: size * (0.7 + Math.random()*0.7), life: 1.0 + Math.random()*0.6, maxLife: 1.5,
-      });
-    }
-  }
+  spawnSmoke() {}
 
   spawnExplosion(x, y, z, scale = 1.0) {
-    this.flashLight(x, y + 1.2, z, 11.0 * scale, [1.0, 0.58, 0.18], 0.26);
-    this.spawnSparks(x, y + 0.35, z, [1.0, 0.85, 0.32], Math.round(24 * scale), 9.5 * scale, 0.55 * scale, 0.45);
-    this.spawnSparks(x, y + 0.25, z, [1.0, 0.38, 0.08], Math.round(18 * scale), 6.5 * scale, 0.85 * scale, 0.55);
-    this.spawnSmoke(x, y + 0.4, z, Math.round(10 * scale), 1.35 * scale, 0.18);
+    this.flashLight(x, y + 1.35, z, 13.5 * scale, [1.0, 0.62, 0.20], 0.32);
   }
 
-  spawnSparks(x, y, z, col, count = 14, speed = 6.5, size = 0.28, life = 0.42) {
-    for (let i = 0; i < count; i++) {
-      if (this.particles.length >= this.maxPart) break;
-      const a = Math.random() * Math.PI * 2;
-      const sp = (0.35 + Math.random() * 0.85) * speed;
-      this.particles.push({
-        x, y, z,
-        vx: Math.cos(a)*sp, vy: (0.4 + Math.random()*0.9)*sp*0.8, vz: Math.sin(a)*sp,
-        r: col[0], g: col[1], b: col[2], size: size*(0.6+Math.random()*0.8),
-        life: life*(0.6+Math.random()*0.6), maxLife: life, grav: 15,
-      });
-    }
-  }
+  spawnSparks() {}
 
-  spawnSlashArc(x, y, z, yaw, col, r = 1.9) {
-    for (let i = 0; i < 14; i++) {
-      const a = yaw - 0.95 + (i / 13) * 1.9;
-      this.particles.push({
-        x: x + Math.cos(a)*r, y: y + 1.35 + Math.sin(i*0.4)*0.35, z: z + Math.sin(a)*r,
-        vx: Math.cos(a)*2.4, vy: 1.0, vz: Math.sin(a)*2.4,
-        r: col[0], g: col[1], b: col[2], size: 0.38, life: 0.22, maxLife: 0.22, grav: 2,
-      });
-    }
+  spawnSlashArc(x, y, z) {
+    this.flashLight(x, y + 1.2, z, 5.5, [1.0, 0.38, 0.10], 0.14);
   }
 
   addPopup(x, y, z, text, col = '#ffe169') {
@@ -1267,7 +1532,8 @@ export class ArteryRenderer {
         this._buildUnitBase(this.tmpModel, u);
         this._drawRigPass(this._unitRig(u.kind), this.tmpModel, false, u);
       }
-      this._renderBattleVfx(vdt, viewState);
+      this.pipeline.copySceneDepthForSoftVfx();
+      this._renderBattleVfx(vdt, viewState, lightRig, flatB);
     }
 
     // 3. Bloom + Selected Shader & Blood 3D LUT Post-Process Composite
@@ -1277,7 +1543,7 @@ export class ArteryRenderer {
     this._renderOverlay(vdt, viewState, isTurntable);
   }
 
-  _renderBattleVfx(vdt, viewState) {
+  _renderBattleVfx(vdt, viewState, lightRig, flatBraziers) {
     const gl = this.gl;
     let dn = 0;
     const pushD = (x, y, z, r, cr, cg, cb, ca, kind) => {
@@ -1324,45 +1590,47 @@ export class ArteryRenderer {
       this.pipeline.recordDraw(dn * 2);
     }
 
-    // Rising Smoke
-    if (viewState.sliceId === 0) {
-      for (const b of BARREL_FIRES) {
-        if (Math.random() < 0.25 && this.smoke.length < 180) {
-          this.smoke.push({
-            x: b[0] + (Math.random()-0.5)*0.4, y: b[1] + 0.3, z: b[2] + (Math.random()-0.5)*0.4,
-            vx: 0.35 + (Math.random()-0.5)*0.4, vy: 1.5 + Math.random()*1.1, vz: (Math.random()-0.5)*0.4,
-            c: 0.14 + Math.random()*0.08, size: 0.95 + Math.random()*0.65, life: 1.5, maxLife: 1.5,
-          });
-        }
-      }
-    }
-    let sn = 0;
-    for (let i = this.smoke.length - 1; i >= 0; i--) {
-      const s = this.smoke[i];
-      s.life -= vdt;
-      if (s.life <= 0) { this.smoke.splice(i, 1); continue; }
-      s.x += s.vx * vdt; s.y += s.vy * vdt; s.z += s.vz * vdt;
-      const t = 1 - s.life / s.maxLife;
-      const a = Math.sin(Math.min(1, s.life / s.maxLife) * Math.PI) * 0.42;
-      if (sn < this.maxPart) {
-        this.partPS.set([s.x, s.y, s.z, s.size * (0.7 + t * 1.15)], sn*4);
-        this.partCol.set([s.c, s.c * 0.95, s.c * 0.95, a], sn*4);
-        sn++;
-      }
-    }
-    if (sn > 0) {
+    // 2. ZERO-GC BLOODLANG 8K SOFT-PARTICLE UBER-PASS (Unified Premultiplied Alpha: Lit Volumetric Smoke + Blackbody Fire + Motion Sparks)
+    const pSnap = viewState.particleSnap;
+    const pCount = pSnap ? pSnap.count : 0;
+    this.pipeline.frameStats.particles = pCount;
+    if (pCount > 0) {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(this.progPart);
-      gl.uniformMatrix4fv(this.uPartVP, false, this.vp);
-      gl.uniform3f(this.uPartR, this.view[0], this.view[4], this.view[8]);
-      gl.uniform3f(this.uPartU, this.view[1], this.view[5], this.view[9]);
+      gl.uniformMatrix4fv(this.uPart.uVP, false, this.vp);
+      gl.uniform3f(this.uPart.uR, this.view[0], this.view[4], this.view[8]);
+      gl.uniform3f(this.uPart.uU, this.view[1], this.view[5], this.view[9]);
+      gl.uniform1i(this.uPart.uVfxNoise, 0);
+      gl.uniform1i(this.uPart.uSceneDepth, 1);
+      gl.uniform2f(this.uPart.uSceneRes, this.pipeline.sceneW, this.pipeline.sceneH);
+      gl.uniform1f(this.uPart.uTime, this.time);
+      gl.uniform3fv(this.uPart.uCamPos, this.camPos);
+      gl.uniform3fv(this.uPart.uSunDir, lightRig.sunDir);
+      gl.uniform3fv(this.uPart.uSunCol, lightRig.sunCol);
+      gl.uniform3fv(this.uPart.uFogCol, lightRig.fogCol);
+      gl.uniform3fv(this.uPart.uBrazierPos, flatBraziers);
+      gl.uniform1f(this.uPart.uFireInt, viewState.sliceId === 0 ? lightRig.fireInt : 0.45);
+      if (this.dynLight.life > 0) {
+        const k = this.dynLight.life / Math.max(0.01, this.dynLight.maxLife);
+        gl.uniform4f(this.uPart.uDynLightPos, this.dynLight.x, this.dynLight.y, this.dynLight.z, this.dynLight.r);
+        gl.uniform3f(this.uPart.uDynLightCol, this.dynLight.cr * k, this.dynLight.cg * k, this.dynLight.cb * k);
+      } else {
+        gl.uniform4f(this.uPart.uDynLightPos, 0, 0, 0, 0);
+      }
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.vfxNoiseTex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.pipeline.sceneDepthCopyTex);
+
       gl.bindVertexArray(this.partVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartPS); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partPS.subarray(0, sn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partCol.subarray(0, sn*4));
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sn);
-      this.pipeline.recordDraw(sn * 2);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bUberPart);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, pSnap.buf);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);
+      this.pipeline.recordDraw(pCount * 2);
     }
 
-    // Additive Tracers, 90mm Shells & Marine AN/PEQ Red Laser Sights
+    // 3. Additive Tracers, 90mm Shells & Marine AN/PEQ Red Laser Sights
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     let bn = 0;
     for (let i = this.tracers.length - 1; i >= 0; i--) {
@@ -1402,44 +1670,6 @@ export class ArteryRenderer {
       this.pipeline.recordDraw(bn * 2);
     }
 
-    if (viewState.sliceId === 0) {
-      for (const b of BARREL_FIRES) {
-        if (Math.random() < 0.70 && this.particles.length < this.maxPart) {
-          this.particles.push({
-            x: b[0] + (Math.random()-0.5)*0.36, y: b[1] - 0.2, z: b[2] + (Math.random()-0.5)*0.36,
-            vx: (Math.random()-0.5)*0.45, vy: 1.7 + Math.random()*2.0, vz: (Math.random()-0.5)*0.45,
-            r: 1.0, g: 0.40 + Math.random()*0.4, b: 0.08,
-            size: 0.44 + Math.random()*0.35, life: 0.50 + Math.random()*0.32, maxLife: 0.80, grav: -0.4,
-          });
-        }
-      }
-    }
-    let pn = 0;
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= vdt;
-      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
-      p.vy -= (p.grav || 0) * vdt;
-      p.x += p.vx * vdt; p.y += p.vy * vdt; p.z += p.vz * vdt;
-      if (p.y < 0.06 && (p.grav || 0) > 2) { p.y = 0.06; p.vy *= -0.35; }
-      const a = Math.max(0, p.life / p.maxLife);
-      if (pn < this.maxPart) {
-        this.partPS.set([p.x, p.y, p.z, p.size * (0.45 + a * 0.65)], pn*4);
-        this.partCol.set([p.r, p.g, p.b, a], pn*4);
-        pn++;
-      }
-    }
-    if (pn > 0) {
-      gl.useProgram(this.progPart);
-      gl.uniformMatrix4fv(this.uPartVP, false, this.vp);
-      gl.uniform3f(this.uPartR, this.view[0], this.view[4], this.view[8]);
-      gl.uniform3f(this.uPartU, this.view[1], this.view[5], this.view[9]);
-      gl.bindVertexArray(this.partVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartPS); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partPS.subarray(0, pn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bPartCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partCol.subarray(0, pn*4));
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pn);
-      this.pipeline.recordDraw(pn * 2);
-    }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);

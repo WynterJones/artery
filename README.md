@@ -6,17 +6,17 @@
 
 **Artery** is a Bloodlang 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
 
-Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `55.7 KB` WebAssembly module (`artery.wasm`)** and a **native `296 KB` CLI (`artery`)** with bit-identical simulation checksums.
+Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, an **8,192-particle zero-GC curl-vortex fire/smoke/sparks solver**, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `93.0 KB` WebAssembly module (`artery.wasm`)** and a **native CLI (`artery`)** with bit-identical simulation checksums.
 
-## Architecture & Five Engine Pipelines
+## Architecture & Six Engine Pipelines
 
 | Crate / Module | Responsibility |
 | --- | --- |
-| `core/` (`artery_core`) | Q16.16 deterministic math & trig LUT (`math.blood`), generational `HandlePool` (`arena.blood`), triangle/AABB `BVH` raycasting & Earcut 2D→3D polygon mesh extrusion (`spatial.blood`), 16×16×16 `.cube` 3D LUTs & 22.05 kHz procedural PCM/WAV SFX synthesizer (`lut_sfx.blood`), and multi-slice 60 Hz game host (`slices.blood`). |
-| `wasm/` (`artery_wasm`) | Zero-import flat C/WASM ABI (`wasm32-unknown-unknown`, `55.7 KB`, `IMPORTS: []`) driving WebGL2 and WebAudio via preallocated `Float32Array` snapshots with zero per-frame GC. |
+| `core/` (`artery_core`) | Q16.16 deterministic math & trig LUT (`math.blood`), generational `HandlePool` (`arena.blood`), triangle/AABB `BVH` raycasting & Earcut 2D→3D polygon mesh extrusion (`spatial.blood`), **8,192-particle zero-GC curl-vortex & O(N) 16-bin radix depth solver (`particles.blood`)**, 16×16×16 `.cube` 3D LUTs & 22.05 kHz procedural PCM/WAV SFX synthesizer (`lut_sfx.blood`), and multi-slice 60 Hz game host (`slices.blood`). |
+| `wasm/` (`artery_wasm`) | Zero-import flat C/WASM ABI (`wasm32-unknown-unknown`, `93.0 KB`, `IMPORTS: []`) driving WebGL2 and WebAudio via preallocated `Float32Array` snapshots with zero per-frame GC (`~0.30 ms` for 4,000+ particles). |
 | `cli/` (`artery`) | Native Blood systems CLI (`artery status`, `artery verify`, `artery lut`, `artery sfx`, `artery new`). |
 | `pipelines/` | AI-sculpted mesh → headless Blender 5.3 (`baku`) PS2 UV/normal-map bake & hard-surface weapon pipeline (`model-ps2.mjs`, `baku-ps2-characters.js`, `baku-ps2-weapons.js`). |
-| `studio/` | Browser WebGL2 look-dev workbench (**Artery Studio**) with live FPS / `1% low` / frame-time sparkline / draw-call / triangle HUD, 10 Shader + Blood 3D LUT presets with `A/B Wipe` & `Like`/`Skip` rating persistence, 5 Lighting Rigs, 360° 3D Model + GPU Barycentric Wireframe Turntable, Blood PCM Waveform Soundboard, and instant Vertical Slice switching. |
+| `studio/` | Browser WebGL2 look-dev workbench (**Artery Studio**) with live FPS / `1% low` / particle-count / draw-call / triangle HUD, 10 Shader + Blood 3D LUT presets (`A/B Wipe` + `Like`/`Skip`), 5 Lighting Rigs, **8 Fire/Smoke/Particle FX presets & 6K stress benchmark** (GPU-baked 4-channel FBM+Worley+Normal atlas, soft-depth fade, premultiplied blackbody fire → 3D-lit smoke, and velocity-stretched ballistic sparks in 1 instanced draw call), 360° 3D Model + Wireframe Turntable, Blood PCM Soundboard, and Vertical Slice switching. |
 
 ## Playable Vertical Slices Included
 

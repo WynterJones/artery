@@ -10,18 +10,22 @@ export class ArteryBloodEngine {
     this.unitStride = this.e.artery_unit_stride(); // 16 floats
     this.projStride = this.e.artery_proj_stride(); // 8 floats
     this.evtStride  = this.e.artery_evt_stride();  // 8 floats
+    this.partStride = this.e.artery_part_stride(); // 12 floats
 
     // Preallocate persistent zero-GC scratch buffers inside Blood WASM linear memory
     this.maxUnits = 32;
     this.maxProjs = 64;
     this.maxEvts  = 64;
+    this.maxParticles = this.e.artery_part_max(); // 8192
     this.unitCapFloats = this.maxUnits * this.unitStride;
     this.projCapFloats = this.maxProjs * this.projStride;
     this.evtCapFloats  = this.maxEvts  * this.evtStride;
+    this.partCapFloats = this.maxParticles * this.partStride;
 
     this.unitPtr = this.e.blood_alloc(this.unitCapFloats * 4, 4);
     this.projPtr = this.e.blood_alloc(this.projCapFloats * 4, 4);
     this.evtPtr  = this.e.blood_alloc(this.evtCapFloats  * 4, 4);
+    this.partPtr = this.e.blood_alloc(this.partCapFloats * 4, 4);
     this.lutPtr  = this.e.blood_alloc(16 * 16 * 16 * 4 * 4, 4);
 
     this.sliceId = 0;
@@ -99,6 +103,27 @@ export class ArteryBloodEngine {
 
   setVehicleInput(throttle, steer, boost, fire, aimX, aimZ) {
     this.e.artery_set_vehicle_input(this.handle, throttle, steer, boost ? 1 : 0, fire ? 1 : 0, aimX, aimZ);
+  }
+
+  particleCount() {
+    return this.e.artery_part_count(this.handle) >>> 0;
+  }
+
+  setVfxTunables(fireMult, smokeMult, windMult, ashMult) {
+    this.e.artery_vfx_set_tunables(this.handle, fireMult, smokeMult, windMult, ashMult);
+  }
+
+  spawnFxPreset(presetId, x, y, z) {
+    this.e.artery_vfx_spawn_preset(this.handle, presetId >>> 0, x, y, z);
+  }
+
+  stepAndPackParticles(dt, camPos) {
+    this.e.artery_vfx_step(this.handle, dt);
+    const count = this.e.artery_vfx_pack(this.handle, camPos[0], camPos[1], camPos[2], this.partPtr, this.partCapFloats) >>> 0;
+    return {
+      count,
+      buf: new Float32Array(this.e.memory.buffer, this.partPtr, count * this.partStride),
+    };
   }
 
   readUnits() {

@@ -59,6 +59,17 @@ export const AUDIO_CATALOG = [
   { id: 'sfx_nitro',     sfxIdx: 5, code: 'A6', name: 'Canyon Turbine Nitro',      tag: '400 ms · Rising turbine spool for Slice 02 vehicle boost' },
 ];
 
+export const FX_CATALOG = [
+  { id: 'fx_ordnance', presetIdx: 0, sfxIdx: 2, code: 'F1', name: 'Fuel-Air Ordnance Blast',   tag: '3600K flash + Mach dust ring + blackbody fireball -> lit soot' },
+  { id: 'fx_inferno',  presetIdx: 1, sfxIdx: 1, code: 'F2', name: 'Roaring Oil-Drum Inferno',  tag: 'Worley-eroded flame tongues + curling black smoke + cinders' },
+  { id: 'fx_napalm',   presetIdx: 2, sfxIdx: 2, code: 'F3', name: 'Napalm / Thermite Carpet',  tag: '5 lingering liquid-fire pools + wind-sheared war smoke' },
+  { id: 'fx_smoke',    presetIdx: 3, sfxIdx: 4, code: 'F4', name: 'Volumetric Diesel Smoke',   tag: '3D normal-lit billowing smoke catching sun & barrel firelight' },
+  { id: 'fx_sparks',   presetIdx: 4, sfxIdx: 3, code: 'F5', name: 'Ballistic Ricochet Sparks', tag: '280 velocity-stretched shrapnel streaks with asphalt bounce' },
+  { id: 'fx_vortex',   presetIdx: 5, sfxIdx: 5, code: 'F6', name: 'Hellfire Magma Vortex',     tag: 'Divergence-free 3D curl-noise plasma spire & volcanic ash' },
+  { id: 'fx_muzzle',   presetIdx: 6, sfxIdx: 1, code: 'F7', name: '90mm Muzzle & Brake Wave',  tag: 'Forward Mach flame cone + lateral brake shock smoke' },
+  { id: 'fx_stress6k', presetIdx: 7, sfxIdx: 2, code: 'F8', name: '6,000-Particle Benchmark',  tag: 'Synchronized carpet bombardment stress test (zero-GC WASM)' },
+];
+
 export const SLICE_CATALOG = [
   {
     id: 'overpass_rts',
@@ -342,12 +353,14 @@ export class ArteryPipelineManager {
     this.gl = gl;
     this.shaders = SHADER_PRESETS;
     this.lightings = LIGHTING_RIGS;
+    this.fxList = FX_CATALOG;
     this.models = MODEL_CATALOG;
     this.audios = AUDIO_CATALOG;
     this.slices = SLICE_CATALOG;
 
     this.shaderIdx = 0;
     this.lightingIdx = 0;
+    this.activeFxIdx = 0;
     this.inspectedModelId = null; // null = live game slice, else model turntable!
     this.meshDebugMode = 0;       // 0=TexturedLit, 1=WireframeOverlay, 2=WorldNormals, 3=ClaySculpt
 
@@ -356,6 +369,7 @@ export class ArteryPipelineManager {
 
     this.votes = this._loadJson('artery_votes_v1', {});
     this.overrides = this._loadJson('artery_shader_overrides_v1', {});
+    this.vfxTunables = this._loadJson('artery_vfx_tune_v1', { fire: 1.0, smoke: 1.0, wind: 1.0, ash: 1.0 });
 
     this.sceneW = 0; this.sceneH = 0;
     this.bloomW = 0; this.bloomH = 0;
@@ -368,7 +382,7 @@ export class ArteryPipelineManager {
     this.historyMs = new Float32Array(72);
     this.histCursor = 0;
     this.histFilled = 0;
-    this.frameStats = { draws: 0, tris: 0, internalW: 0, internalH: 0, resScale: 1, checksum: 0 };
+    this.frameStats = { draws: 0, tris: 0, particles: 0, internalW: 0, internalH: 0, resScale: 1, checksum: 0 };
 
     this._initGL();
   }
@@ -399,6 +413,8 @@ export class ArteryPipelineManager {
     this.sceneColorTex = gl.createTexture();
     this.sceneDepthTex = gl.createTexture();
     this.sceneFbo = gl.createFramebuffer();
+    this.sceneDepthCopyTex = gl.createTexture();
+    this.sceneDepthCopyFbo = gl.createFramebuffer();
     this.bloomTexA = gl.createTexture();
     this.bloomFboA = gl.createFramebuffer();
     this.bloomTexB = gl.createTexture();
@@ -464,18 +480,30 @@ export class ArteryPipelineManager {
     this._saveJson('artery_shader_overrides_v1', this.overrides);
   }
 
+  setVfxTunable(key, val) {
+    this.vfxTunables[key] = val;
+    this._saveJson('artery_vfx_tune_v1', this.vfxTunables);
+  }
+
+  resetVfxTunables() {
+    this.vfxTunables = { fire: 1.0, smoke: 1.0, wind: 1.0, ash: 1.0 };
+    this._saveJson('artery_vfx_tune_v1', this.vfxTunables);
+  }
+
   exportEngineStack() {
     const bucket = (list) => ({
       liked: list.filter((x) => this.votes[x.id] === 'like').map((x) => x.id),
       skipped: list.filter((x) => this.votes[x.id] === 'dislike').map((x) => x.id),
     });
     return {
-      engine: 'Artery v0.1.0 (Bloodlang + WebGL2)',
+      engine: 'Artery v0.2.0 (Bloodlang + WebGL2 + 8K Zero-GC VFX)',
       activeShader: this.getActiveShader(),
       activeLighting: this.getActiveLighting().id,
+      vfxTunables: this.vfxTunables,
       ratings: {
         shaders: bucket(this.shaders),
         lighting: bucket(this.lightings),
+        fx: bucket(this.fxList),
         models: bucket(this.models),
         audio: bucket(this.audios),
         slices: bucket(this.slices),
@@ -511,6 +539,18 @@ export class ArteryPipelineManager {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.sceneColorTex, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.sceneDepthTex, 0);
+
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneDepthCopyTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, sw, sh, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneDepthCopyFbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.sceneDepthCopyTex, 0);
+      gl.drawBuffers([gl.NONE]);
+      gl.readBuffer(gl.NONE);
     } else if (this.lastFilterNearest !== cfg.nearest) {
       this.lastFilterNearest = cfg.nearest;
       gl.bindTexture(gl.TEXTURE_2D, this.sceneColorTex);
@@ -545,6 +585,15 @@ export class ArteryPipelineManager {
     this.frameStats.internalH = this.sceneH;
     this.frameStats.resScale = cfg.resScale;
     return cfg;
+  }
+
+  copySceneDepthForSoftVfx() {
+    const gl = this.gl;
+    if (this.sceneW <= 0 || this.sceneH <= 0) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.sceneFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sceneDepthCopyFbo);
+    gl.blitFramebuffer(0, 0, this.sceneW, this.sceneH, 0, 0, this.sceneW, this.sceneH, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo);
   }
 
   recordDraw(tris) {

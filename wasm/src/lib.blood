@@ -235,3 +235,60 @@ pub fn artery_synth_sfx(sfx_id: u32, mut out: [f32]) -> u32 {
 pub fn artery_extrude_poly(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut out_verts: [f32]) -> u32 {
     artery_core.extrude_poly_3d(pts_xz, y_bot, y_top, uv_scale, mut out_verts)
 }
+
+// ============================================================================
+// ZERO-GC PARTICLE, BLACKBODY FIRE & VOLUMETRIC SMOKE SOLVER EXPORTS
+// ============================================================================
+
+@export("artery_part_stride")
+pub fn artery_part_stride() -> u32 { artery_core.PART_GPU_STRIDE.to_u32() }
+
+@export("artery_part_max")
+pub fn artery_part_max() -> u32 { artery_core.MAX_PARTICLES.to_u32() }
+
+@export("artery_part_count")
+pub fn artery_part_count(h: u64) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let c = w.vfx.live_count
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    c
+}
+
+@export("artery_vfx_set_tunables")
+pub fn artery_vfx_set_tunables(h: u64, fire_m: f32, smoke_m: f32, wind_m: f32, ash_m: f32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    w.vfx.tune = artery_core.VfxTunables {
+        fire_mult: fire_m,
+        smoke_mult: smoke_m,
+        wind_mult: wind_m,
+        ash_mult: ash_m,
+    }
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_vfx_spawn_preset")
+pub fn artery_vfx_spawn_preset(h: u64, preset_id: u32, x: f32, y: f32, z: f32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.vfx_spawn_studio_preset(mut w.vfx, preset_id, x, y, z)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_vfx_step")
+pub fn artery_vfx_step(h: u64, dt: f32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_step_vfx(mut w, dt)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_vfx_pack")
+pub fn artery_vfx_pack(h: u64, cam_x: f32, cam_y: f32, cam_z: f32, mut out: [f32]) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let n = artery_core.vfx_pack_gpu(mut w.vfx, cam_x, cam_y, cam_z, mut out)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    n
+}

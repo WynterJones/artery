@@ -122,6 +122,7 @@ pub struct EngineWorld {
     pub score_kills: u32
     pub wave_num: u32
     pub veh_in: VehicleInput
+    pub vfx: ParticleSystem
 }
 
 fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_4096: i32, scale_milli: i32) -> SimUnit {
@@ -182,6 +183,7 @@ pub fn world_new(seed: u32, slice_id: u32) -> EngineWorld {
         score_kills: 0u32,
         wave_num: 1u32,
         veh_in: VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 },
+        vfx: vfx_new(seed),
     }
     world_reset(mut w, seed, slice_id)
     w
@@ -216,6 +218,7 @@ pub fn world_reset(mut w: EngineWorld, seed: u32, slice_id: u32) {
     w.score_kills = 0u32
     w.wave_num = 1u32
     w.veh_in = VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 }
+    vfx_reset_for_slice(mut w.vfx, slice_id)
 
     if slice_id == SLICE_OVERPASS_RTS {
         // Slice 01: 1 M41 Bulldog Tank + 3 SCAR-H Marines vs 4 Molten-Axe Hellbrutes
@@ -373,6 +376,7 @@ fn fire_tank_shell(mut w: EngineWorld, u_idx: u64, tx_q: i32, tz_q: i32) {
 
     w.units[u_idx].recoil_q = ONE
     push_evt(mut w, EVT_TANK_FIRE, q_to_f32(mx), q_to_f32(my), q_to_f32(mz), q_to_f32(dir_x), 0.0f32, q_to_f32(dir_z), 1.0f32)
+    vfx_spawn_muzzle_blast(mut w.vfx, q_to_f32(mx), q_to_f32(my), q_to_f32(mz), q_to_f32(dir_x), q_to_f32(dir_z), 1.95f32)
 
     let dx = tx_q - mx
     let dz = tz_q - mz
@@ -413,6 +417,8 @@ fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
 
     w.units[u_idx].recoil_q = ONE
     push_evt(mut w, EVT_RIFLE_SHOT, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(hx), 1.24f32, q_to_f32(hz), u.dmg.to_f32())
+    vfx_spawn_muzzle_blast(mut w.vfx, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(dir_x), q_to_f32(dir_z), 0.55f32)
+    vfx_spawn_sparks(mut w.vfx, q_to_f32(hx), 1.24f32, q_to_f32(hz), 7, 6.2f32, 1.45f32)
 
     if w.units[t_idx].alive {
         w.units[t_idx].hp = qmax(0, w.units[t_idx].hp - u.dmg)
@@ -424,6 +430,7 @@ fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
             w.score_kills = w.score_kills + 1u32
             let _freed = pool_free(mut w.pool, w.units[t_idx].handle)
             push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(w.units[t_idx].x), 0.6f32, q_to_f32(w.units[t_idx].z), 0.68f32, 0.0f32, 0.0f32, 0.0f32)
+            vfx_spawn_explosion(mut w.vfx, q_to_f32(w.units[t_idx].x), 0.5f32, q_to_f32(w.units[t_idx].z), 0.82f32)
         }
     }
 }
@@ -431,6 +438,7 @@ fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
 fn detonate_he(mut w: EngineWorld, x: i32, z: i32, dmg: i32, splash_q: i32, stun_ticks: i32, is_artillery: bool) {
     let scale = if is_artillery { 1.28f32 } else { 0.94f32 }
     push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(x), 0.12f32, q_to_f32(z), scale, q_to_f32(splash_q), if is_artillery { 1.0f32 } else { 0.0f32 }, dmg.to_f32())
+    vfx_spawn_explosion(mut w.vfx, q_to_f32(x), 0.12f32, q_to_f32(z), if is_artillery { 1.38f32 } else { 1.02f32 })
 
     let i: u64 = 0u64
     while i < w.units.len() {
@@ -569,8 +577,11 @@ pub fn world_step(mut w: EngineWorld) {
             w.units[0u64].x = nx
             w.units[0u64].z = nz
 
-            if inp.boost && (w.tick % 8u32 == 0u32) {
-                push_evt(mut w, EVT_NITRO, q_to_f32(nx), 0.55f32, q_to_f32(nz), q_to_f32(-fwd_x), 0.0f32, q_to_f32(-fwd_z), 1.0f32)
+            if inp.boost && (w.tick % 4u32 == 0u32) {
+                vfx_spawn_nitro_jet(mut w.vfx, q_to_f32(nx), 0.55f32, q_to_f32(nz), q_to_f32(-fwd_x), q_to_f32(-fwd_z))
+                if w.tick % 8u32 == 0u32 {
+                    push_evt(mut w, EVT_NITRO, q_to_f32(nx), 0.55f32, q_to_f32(nz), q_to_f32(-fwd_x), 0.0f32, q_to_f32(-fwd_z), 1.0f32)
+                }
             }
 
             // Mouse-aimed 360 turret + cannon fire!
@@ -668,12 +679,16 @@ pub fn world_step(mut w: EngineWorld) {
                         w.units[tu].hp = qmax(0, w.units[tu].hp - fdmg)
                         w.units[tu].flash_q = ONE
                         push_evt(mut w, EVT_AXE_CLEAVE, q_to_f32(w.units[i].x), q_to_f32(w.units[tu].x), q_to_f32(w.units[i].z), q_to_f32(w.units[tu].z), ang_4096_to_rad(w.units[i].yaw), fdmg.to_f32(), 0.0f32)
+                        vfx_spawn_slash_arc(mut w.vfx, q_to_f32(w.units[i].x), q_to_f32(w.units[i].z), ang_4096_to_rad(w.units[i].yaw))
+                        vfx_spawn_sparks(mut w.vfx, q_to_f32(w.units[tu].x), 1.18f32, q_to_f32(w.units[tu].z), 16, 8.2f32, 1.6f32)
                         if w.units[tu].hp <= 0 {
                             w.units[tu].alive = false
                             w.units[tu].anim_state = ANIM_DEAD
                             w.units[tu].anim_tick = 0
                             let _freed = pool_free(mut w.pool, w.units[tu].handle)
-                            push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(w.units[tu].x), 0.5f32, q_to_f32(w.units[tu].z), if w.units[tu].kind == KIND_TANK { 1.35f32 } else { 0.7f32 }, 0.0f32, 0.0f32, 0.0f32)
+                            let dscale = if w.units[tu].kind == KIND_TANK { 1.45f32 } else { 0.78f32 }
+                            push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(w.units[tu].x), 0.5f32, q_to_f32(w.units[tu].z), dscale, 0.0f32, 0.0f32, 0.0f32)
+                            vfx_spawn_explosion(mut w.vfx, q_to_f32(w.units[tu].x), 0.5f32, q_to_f32(w.units[tu].z), dscale)
                         } else if w.units[tu].kind != KIND_TANK && w.units[tu].anim_state == ANIM_IDLE {
                             w.units[tu].anim_state = ANIM_HIT
                             w.units[tu].anim_tick = 0

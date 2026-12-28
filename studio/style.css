@@ -91,8 +91,10 @@ input:focus-visible {
 .sd-tabs button,
 .sd-filters button,
 #sd-wipe-btn,
+#sd-spawn-fx,
 #sd-exit-tt,
 #sd-reset-ov,
+#sd-reset-vfx,
 .sd-foot button,
 .v-btn {
   border: 1px solid var(--border-strong);
@@ -115,8 +117,10 @@ input:focus-visible {
 .sd-tabs button:hover,
 .sd-filters button:hover,
 #sd-wipe-btn:hover,
+#sd-spawn-fx:hover,
 #sd-exit-tt:hover,
 #sd-reset-ov:hover,
+#sd-reset-vfx:hover,
 .sd-foot button:hover,
 .v-btn:hover {
   filter: brightness(1.09);
@@ -130,8 +134,10 @@ input:focus-visible {
 .sd-tabs button:active,
 .sd-filters button:active,
 #sd-wipe-btn:active,
+#sd-spawn-fx:active,
 #sd-exit-tt:active,
 #sd-reset-ov:active,
+#sd-reset-vfx:active,
 .sd-foot button:active,
 .v-btn:active {
   transform: translateY(1px);
@@ -143,6 +149,7 @@ input:focus-visible {
 .sd-tabs button.active,
 .sd-filters button.active,
 #sd-wipe-btn.active,
+#sd-spawn-fx.active,
 #sd-exit-tt.active,
 .cmd-btn.active {
   background: linear-gradient(180deg, var(--lime-bright) 0%, var(--lime-deep) 100%);
@@ -556,17 +563,17 @@ input:focus-visible {
 
 .sd-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  padding: 7px 10px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px 8px;
   background: rgba(0, 0, 0, 0.22);
   border-bottom: 1px solid var(--border);
 }
 
 .sd-tabs button {
   min-height: 32px;
-  padding: 0 4px;
-  font-size: 0.74rem;
+  padding: 0 2px;
+  font-size: 0.71rem;
   text-align: center;
   justify-content: center;
 }
@@ -597,9 +604,10 @@ input:focus-visible {
 
 .sd-filters button,
 #sd-wipe-btn,
+#sd-spawn-fx,
 #sd-exit-tt {
   min-height: 28px;
-  padding: 0 7px;
+  padding: 0 8px;
   font-size: 0.7rem;
 }
 
@@ -756,7 +764,8 @@ input:focus-visible {
   color: var(--ink);
 }
 
-#sd-reset-ov {
+#sd-reset-ov,
+#sd-reset-vfx {
   min-height: 24px;
   padding: 0 8px;
   font-size: 0.7rem;

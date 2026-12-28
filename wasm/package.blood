@@ -30,7 +30,14 @@ Package {
             "artery_fill_lut3d",
             "artery_sfx_len",
             "artery_synth_sfx",
-            "artery_extrude_poly"
+            "artery_extrude_poly",
+            "artery_part_stride",
+            "artery_part_max",
+            "artery_part_count",
+            "artery_vfx_set_tunables",
+            "artery_vfx_spawn_preset",
+            "artery_vfx_step",
+            "artery_vfx_pack"
         ]
     }
     deps: [
