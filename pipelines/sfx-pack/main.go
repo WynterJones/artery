@@ -284,10 +284,33 @@ func main() {
 		}
 		fadeOutDur := math.Min(0.038, maxDur*0.22)
 
+		// Category-tuned warm console high-cut + 3.6 kHz anti-shrill de-harshing EQ (zero piercing whistle/ear fatigue!)
+		lpHz := 7600
+		deHarshDB := -3.5
+		bassBoostDB := 0.0
+		switch cue.Category {
+		case "airstrike":
+			lpHz = 2900
+			deHarshDB = -8.5
+			bassBoostDB = 4.5
+		case "explosion", "cannon", "siege":
+			lpHz = 4800
+			deHarshDB = -5.0
+			bassBoostDB = 3.0
+		case "weapon", "melee", "weld", "occult":
+			lpHz = 5800
+			deHarshDB = -4.5
+			bassBoostDB = 1.8
+		case "slot", "jackpot", "ui":
+			lpHz = 6800
+			deHarshDB = -4.5
+			bassBoostDB = 1.5
+		}
+
 		// Normalize BEFORE peak-based leading silence strip so fast transients are never misclassified as silence
 		af := fmt.Sprintf(
-			"highpass=f=32,dynaudnorm=f=75:g=5:p=0.92,silenceremove=start_periods=1:start_duration=0.002:start_threshold=-38dB:detection=peak,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.1fdB,alimiter=limit=0.92,afade=t=in:st=0:d=0.002,areverse,afade=t=in:st=0:d=%.3f,areverse",
-			maxDur, cue.GainDB, fadeOutDur,
+			"highpass=f=32,equalizer=f=110:t=q:w=0.9:g=%.1f,equalizer=f=3600:t=q:w=1.1:g=%.1f,lowpass=f=%d,dynaudnorm=f=75:g=5:p=0.92,silenceremove=start_periods=1:start_duration=0.002:start_threshold=-38dB:detection=peak,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.1fdB,alimiter=limit=0.92,afade=t=in:st=0:d=0.002,areverse,afade=t=in:st=0:d=%.3f,areverse",
+			bassBoostDB, deHarshDB, lpHz, maxDur, cue.GainDB, fadeOutDur,
 		)
 		pcmBytes, err := runCmdStdout("ffmpeg", "-v", "error", "-i", rawPath, "-af", af, "-ar", "44100", "-ac", "2", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1")
 		if err != nil {

@@ -45,6 +45,10 @@ export class ArteryAudioDirector {
     this.sfxHowl = null;
     this.ambienceHowl = null;
     this.ambienceId = null;
+    this.voHowls = new Map();
+    this.activeVoHowl = null;
+    this.activeVoId = null;
+    this.combatGainScale = 1.0;
     this._compressorWired = false;
     this._unlockedByUser = false;
     this._lastPlayMs = new Map();
@@ -209,7 +213,7 @@ export class ArteryAudioDirector {
 
     // Off-screen combat smoothly attenuates with distance instead of cutting off or blasting full volume
     const distGain = absRel <= 1.0 ? 1.0 : Math.max(0.24, 1.0 / (1.0 + (absRel - 1.0) * 0.85));
-    const vol = clamp((opts.volume ?? 0.72) * distGain, 0.03, 1.0);
+    const vol = clamp((opts.volume ?? 0.72) * distGain * this.combatGainScale, 0.02, 1.0);
     if (vol < 0.04) return null;
 
     const pan = clamp(rel, -0.82, 0.82) || 0.0001;
@@ -235,5 +239,71 @@ export class ArteryAudioDirector {
         this.ambienceHowl.fade(duckVol, BASE_AMBIENCE_VOL, 650, this.ambienceId);
       }
     }, holdMs);
+  }
+
+  // Stream & play a dual-codec voiced cutscene (`intro`, `stage2`, `bridge_locked`, `stage3`, `victory`, `gameover`)
+  // Automatically ducks background combat gunfire & ambience so General Vance's voice cuts through crystal-clear!
+  playVoiceScene(sceneId, version = '1', onEnded = null) {
+    this.unlock();
+    this.stopVoiceScene();
+
+    let howl = this.voHowls.get(sceneId);
+    if (!howl) {
+      howl = new Howl({
+        src: [
+          `./assets/audio/vo/${sceneId}.webm?v=${version}`,
+          `./assets/audio/vo/${sceneId}.mp3?v=${version}`,
+        ],
+        volume: 1.0,
+        preload: true,
+      });
+      this.voHowls.set(sceneId, howl);
+    }
+
+    this.combatGainScale = 0.28;
+    this.duckAmbience(0.05, 22000);
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (this.activeVoHowl === howl) {
+        this.activeVoHowl = null;
+        this.activeVoId = null;
+        this.combatGainScale = 1.0;
+        this.duckAmbience(0.12, 200);
+      }
+      if (typeof onEnded === 'function') onEnded();
+    };
+
+    howl.off('end');
+    howl.off('loaderror');
+    howl.off('playerror');
+    howl.once('end', finish);
+    howl.once('loaderror', finish);
+    howl.once('playerror', finish);
+
+    this.activeVoHowl = howl;
+    this.activeVoId = howl.play();
+    return howl;
+  }
+
+  getVoiceSeekMs() {
+    if (!this.activeVoHowl || this.activeVoId === null) return null;
+    if (!this.activeVoHowl.playing(this.activeVoId)) return null;
+    const sec = this.activeVoHowl.seek(this.activeVoId);
+    return typeof sec === 'number' && !Number.isNaN(sec) ? sec * 1000 : null;
+  }
+
+  stopVoiceScene() {
+    if (this.activeVoHowl) {
+      try {
+        this.activeVoHowl.off('end');
+        this.activeVoHowl.stop();
+      } catch (_) {}
+      this.activeVoHowl = null;
+      this.activeVoId = null;
+    }
+    this.combatGainScale = 1.0;
   }
 }
