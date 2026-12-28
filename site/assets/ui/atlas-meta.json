@@ -1,0 +1,57 @@
+{
+  "tileSize": 160,
+  "tileCount": 6,
+  "atlasWidth": 960,
+  "atlasFile": "emblems-atlas.webp",
+  "plateFile": "gunmetal-plate.webp",
+  "emblems": [
+    {
+      "id": 0,
+      "key": "marine",
+      "label": "MARINES",
+      "tone": "army",
+      "index": 0,
+      "bgPosX": "0.0000%"
+    },
+    {
+      "id": 1,
+      "key": "tank",
+      "label": "BULLDOG",
+      "tone": "tank",
+      "index": 1,
+      "bgPosX": "20.0000%"
+    },
+    {
+      "id": 2,
+      "key": "napalm",
+      "label": "NAPALM",
+      "tone": "strike",
+      "index": 2,
+      "bgPosX": "40.0000%"
+    },
+    {
+      "id": 3,
+      "key": "supply",
+      "label": "SUPPLY",
+      "tone": "supply",
+      "index": 3,
+      "bgPosX": "60.0000%"
+    },
+    {
+      "id": 4,
+      "key": "skull",
+      "label": "BREACH",
+      "tone": "skull",
+      "index": 4,
+      "bgPosX": "80.0000%"
+    },
+    {
+      "id": 5,
+      "key": "wild",
+      "label": "WILD",
+      "tone": "wild",
+      "index": 5,
+      "bgPosX": "100.0000%"
+    }
+  ]
+}
