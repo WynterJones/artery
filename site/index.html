@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Artery — Bloodlang 3D Game Engine &amp; 6-Pipeline Look-Dev Studio</title>
+  <meta name="description" content="Deterministic 60 FPS 3D browser and native game engine written in Bloodlang: 93 KB zero-import WASM, 8K fire and smoke particles, PS2 3D LUT shaders, and playable vertical slices." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/" />
+  <link rel="alternate" type="text/markdown" href="/index.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Artery — Bloodlang 3D Game Engine &amp; 6-Pipeline Look-Dev Studio" />
+  <meta property="og:description" content="Deterministic 60 FPS 3D browser and native game engine written in Bloodlang: 93 KB zero-import WASM, 8K fire and smoke particles, PS2 3D LUT shaders, and playable vertical slices." />
+  <meta property="og:url" content="https://artery.wynter.ai/" />
+  <meta property="og:image" content="https://artery.wynter.ai/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Artery — Bloodlang 3D Game Engine &amp; 6-Pipeline Look-Dev Studio" />
+  <meta name="twitter:description" content="Deterministic 60 FPS 3D browser and native game engine written in Bloodlang: 93 KB zero-import WASM, 8K fire and smoke particles, PS2 3D LUT shaders, and playable vertical slices." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-78e70eb8e2.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.2.0","url":"https://artery.wynter.ai/","description":"Bloodlang 3D browser and native game engine with a 93 KB zero-import WebAssembly core, 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model pipeline, 10 post-process shaders with 16x16x16 3D .cube LUTs, 22.05 kHz procedural PCM audio, and multi-slice host.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/" aria-current="page">Overview</a></li>
+          <li><a href="/#pipelines">6 Pipelines</a></li>
+          <li><a href="/#slices">Vertical Slices</a></li>
+          <li><a href="/docs/">Engine Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+        <li><a href="/" aria-current="page">Overview</a></li>
+        <li><a href="/#pipelines">6 Pipelines</a></li>
+        <li><a href="/#slices">Vertical Slices</a></li>
+        <li><a href="/docs/">Engine Docs</a></li>
+        <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- salesfunnels:hero/neon-sales-hero (restyled to Artery Hardware Look-Dev Stage) -->
+    <section class="hero" aria-labelledby="hero-h1">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-h1" class="hero-title">3D browser games in Bloodlang at 60&nbsp;FPS in 93&nbsp;KB.</h1>
+          <p class="lead">
+            Artery is a 3D game engine and look-dev studio written in Bloodlang. Most browser 3D stacks dump a 1.5&nbsp;MB JavaScript bundle on the page, allocate garbage on every frame, and leave you guessing which shader or model budget actually looks good until late in the&nbsp;build.
+          </p>
+          <p class="lead">
+            Here, Q16.16 fixed-point simulation, BVH raycasting, 2D-to-3D polygon extrusion, an 8,192-particle fire and smoke solver, 16&times;16&times;16 <code>.cube</code> 3D LUTs, and 22.05&nbsp;kHz procedural sound effects compile to one 93&nbsp;KB zero-import WebAssembly file and a native CLI with identical frame&nbsp;hashes.
+          </p>
+
+          <div class="install-bar" role="region" aria-label="Artery CLI verification command">
+            <code id="hero-cmd">artery verify   # rts_hash=1251120570 · blitz_hash=589454302</code>
+            <button type="button" class="copy-btn" data-copy-target="#hero-cmd" title="Copy CLI verify command">Copy</button>
+          </div>
+
+          <div class="hero-cta-row">
+            <a class="btn btn-primary" href="/studio/">Launch 3D Studio &rarr;</a>
+            <a class="btn btn-ghost" href="/docs/">Read Engine Docs</a>
+            <a class="btn btn-ghost" href="/studio/?tab=fx&amp;fx=fx_stress6k">Run 6K Fire Benchmark</a>
+          </div>
+
+          <div class="hero-proof-strip" aria-label="Verified engine benchmarks">
+            <span><strong>93 KB</strong> zero-import WASM</span>
+            <span><strong>8,192</strong> curl-vortex particles</span>
+            <span><strong>0.30 ms</strong> WASM particle sort</span>
+            <span><strong>60 FPS</strong> 1% low under fire</span>
+          </div>
+        </div>
+
+        <div class="stage-shell">
+          <div class="stage-toolbar">
+            <span class="stage-status">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Blood 0.0.23 + WebGL2 · click any pipeline&nbsp;below</span>
+            </span>
+            <a id="stage-launch-btn" class="btn btn-ghost btn-sm" href="/studio/?tab=fx&amp;fx=fx_napalm">Try 8K Fire Lab &rarr;</a>
+          </div>
+
+          <div class="stage-frame">
+            <img
+              id="stage-img"
+              src="/img/proof/shot-fire-smoke.webp"
+              srcset="/img/proof/shot-fire-smoke-720.webp 720w, /img/proof/shot-fire-smoke.webp 1280w"
+              sizes="(max-width: 960px) 94vw, 580px"
+              alt="Artery Studio running 2,487 live fire, volumetric smoke, and bouncing spark particles at 60 FPS with 1% low at 60"
+              width="1280"
+              height="787"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </div>
+
+          <div class="node-pills" role="group" aria-label="Inspect Artery engine pipelines">
+            <button type="button" class="node-pill is-active" aria-pressed="true" data-stage-pick="vfx">8K Fire &amp; Smoke</button>
+            <button type="button" class="node-pill" aria-pressed="false" data-stage-pick="core">Q16.16 Core</button>
+            <button type="button" class="node-pill" aria-pressed="false" data-stage-pick="models">PS2 GLBs &amp; Wireframe</button>
+            <button type="button" class="node-pill" aria-pressed="false" data-stage-pick="shaders">10 Shaders + 3D LUT</button>
+            <button type="button" class="node-pill" aria-pressed="false" data-stage-pick="spatial">BVH &amp; 3D Extrude</button>
+            <button type="button" class="node-pill" aria-pressed="false" data-stage-pick="audio">Blood PCM SFX</button>
+          </div>
+
+          <div class="stage-inspector" aria-live="polite">
+            <div class="inspector-head">
+              <h3 id="insp-title">8,192-Particle Zero-GC Fire &amp; Lit Smoke</h3>
+              <span id="insp-tag" class="inspector-tag">core/src/particles.blood</span>
+            </div>
+            <p id="insp-body">Steps 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, and an O(N) 16-bin camera-depth radix sort in ~0.30 ms/frame, drawn in 1 soft-depth WebGL2&nbsp;call.</p>
+            <pre class="inspector-snippet"><code id="insp-code">// O(1) swap-remove + 16-bin camera-depth radix pack (zero heap allocs)
+pub fn vfx_pack_gpu(mut ps: ParticleSystem, cam_x: f32, cam_y: f32, cam_z: f32, mut out: [f32]) -&gt; u32
+// Single premultiplied draw: hot blackbody fire cools into 3D sunlit smoke
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- salesfunnels:content/feature-bento (restyled to 6-Pipeline Visual Inspection Cards) -->
+    <section id="pipelines" class="section-band alt" aria-labelledby="pipe-h2">
+      <div class="wrap">
+        <div class="centered-head">
+          <h2 id="pipe-h2" class="section-title">Test shaders, models, fire, and audio in one live&nbsp;drawer.</h2>
+          <p class="lead">
+            Instead of rebuilding a whole project just to see if cel-ink outlines, bleach-bypass LUTs, or a 4,198-triangle demon rig read cleanly in motion, Artery Studio puts all six look-dev pipelines next to the live 60&nbsp;FPS&nbsp;viewport.
+          </p>
+        </div>
+
+        <div class="proof-grid">
+          <article class="proof-card">
+            <button
+              type="button"
+              class="proof-thumb-btn"
+              data-lightbox-src="/img/proof/shot-fire-smoke.webp"
+              data-lightbox-title="8,192-Particle Blackbody Fire, 3D-Lit Smoke &amp; Bouncing Sparks (60 FPS, 1% low 60)"
+              data-lightbox-alt="Artery Studio showing roaring oil-drum flames, napalm carpet, 3D sunlit smoke billows, and velocity-stretched sparks"
+              title="Open full-size 8K Fire &amp; Smoke capture"
+            >
+              <img src="/img/proof/shot-fire-smoke-720.webp" alt="8K Fire, Smoke, and Sparks pipeline in Artery Studio" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <h3>8K Fire, Smoke &amp; Soft Particles</h3>
+              <p>One preallocated Blood pool drives roaring Worley-eroded flames that cool smoothly into 3D sunlit cauliflower smoke and bouncing asphalt&nbsp;sparks.</p>
+              <dl class="kv-dl">
+                <dt>WASM time</dt><dd><code>0.30 ms</code> for 4,000+ particles</dd>
+                <dt>Draw calls</dt><dd><code>1</code> premultiplied instanced pass</dd>
+                <dt>Soft depth</dt><dd>Depth-blit intersection fade</dd>
+              </dl>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <button
+              type="button"
+              class="proof-thumb-btn"
+              data-lightbox-src="/img/proof/shot-wireframe-rig.webp"
+              data-lightbox-title="AI Sculpt to Baku PS2 GLB &amp; GPU Barycentric Wireframe Turntable"
+              data-lightbox-alt="Hellbrute and 2.05m Molten Obsidian Great-Axe on Artery Studio's 360 turntable in green GPU barycentric wireframe mode"
+              title="Open full-size 3D Wireframe Turntable capture"
+            >
+              <img src="/img/proof/shot-wireframe-rig-720.webp" alt="3D Model Turntable with GPU Barycentric Wireframe overlay" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <h3>AI Sculpt &rarr; Baku PS2 GLBs</h3>
+              <p>Converts 250k-triangle AI character sculpts in headless Blender 5.3 into 972&ndash;4,198-triangle PS2 rigs with zero degenerate faces and locked hand&nbsp;weapons.</p>
+              <dl class="kv-dl">
+                <dt>Budgets</dt><dd><code>3,643</code> Marine · <code>3,800</code> Tank · <code>4,198</code> Demon</dd>
+                <dt>Weapons</dt><dd>SCAR-H / M203 + 2.05m Great-Axe</dd>
+                <dt>Inspectors</dt><dd>Lit · Wireframe · Normals · Clay</dd>
+              </dl>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <button
+              type="button"
+              class="proof-thumb-btn"
+              data-lightbox-src="/img/proof/shot-canyon-nvg.webp"
+              data-lightbox-title="10 Post-Process Shaders + Hardware WebGL2 sampler3D Blood .cube LUTs"
+              data-lightbox-alt="Iron Canyon Tank Blitz running Military Phosphor NVG / Hot-FLIR Blood 3D LUT shader at 60 FPS"
+              title="Open full-size Blood 3D LUT Shader capture"
+            >
+              <img src="/img/proof/shot-canyon-nvg-720.webp" alt="Military NVG / Hot-FLIR Blood 3D LUT shader in Slice 02" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <h3>10 Shaders + Blood 3D LUTs</h3>
+              <p>Compare PS2 Golden Halation, Killzone Bleach-Bypass, Tactical Cel-Ink, 240p Vertex-Dither, Trinitron CRT, and Hot-FLIR with draggable <code>A/B Wipe</code>.</p>
+              <dl class="kv-dl">
+                <dt>Color LUTs</dt><dd>Five <code>16&times;16&times;16</code> <code>TEXTURE_3D</code> tables</dd>
+                <dt>Light Rigs</dt><dd>5 live sun, sky, fog &amp; barrel rigs</dd>
+                <dt>Ratings</dt><dd><code>Like</code> / <code>Skip</code> &rarr; JSON stack export</dd>
+              </dl>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- salesfunnels:proof/metrics-narrative-split (restyled to Two Playable Vertical Slices) -->
+    <section id="slices" class="section-band" aria-labelledby="slices-h2">
+      <div class="wrap">
+        <div class="centered-head">
+          <h2 id="slices-h2" class="section-title">Two playable vertical slices on one Blood&nbsp;core.</h2>
+          <p class="lead">
+            Build one small vertical slice first to prove controls, silhouettes, and frame pacing before building 40 menus. Both slices below share the exact same 93&nbsp;KB <code>artery.wasm</code> binary and 6-pipeline&nbsp;inspector.
+          </p>
+        </div>
+
+        <div class="slice-grid">
+          <article class="proof-card">
+            <img src="/img/proof/shot-overpass-rts.webp" alt="Slice 01 Sector 04 Overpass combined-arms RTS battle" width="1280" height="787" loading="lazy" decoding="async" />
+            <div class="proof-body">
+              <h3>01 &middot; Sector 04 Overpass (C&amp;C Lane RTS)</h3>
+              <p>Command &amp; Conquer style squad micro across a burning military highway bridge: 1 M41 Bulldog Light Tank plus 3 SCAR-H Armored Marines with AN/PEQ red targeting lasers holding off 4 Molten-Axe&nbsp;Hellbrutes.</p>
+              <ul class="proof-asks">
+                <li><code>1/2/3</code> squad groups, drag box-select, right-click kite or focus-fire</li>
+                <li><code>Q</code> calls in a 3-shell HE artillery strike with knockback and suppression</li>
+              </ul>
+              <div style="margin-top: 10px;">
+                <a class="btn btn-primary btn-sm" href="/studio/?slice=0">Play Overpass RTS &rarr;</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <img src="/img/proof/shot-canyon-nvg.webp" alt="Slice 02 Iron Canyon Tank Blitz 3rd-person vehicle combat" width="1280" height="787" loading="lazy" decoding="async" />
+            <div class="proof-body">
+              <h3>02 &middot; Iron Canyon Blitz (3rd-Person Tank Action)</h3>
+              <p>Direct 3rd-person PS2 armored vehicle combat inside a volcanic basalt canyon whose cliffs and spires are triangulated and extruded at boot by <code>artery.wasm</code>.</p>
+              <ul class="proof-asks">
+                <li><code>WASD</code> traction-drift driving + <code>Shift</code> supersonic turbine nitro</li>
+                <li>360&deg; mouse-aimed 90mm turret with recoil rock, Mach muzzle blast, and wave spawns</li>
+              </ul>
+              <div style="margin-top: 10px;">
+                <a class="btn btn-primary btn-sm" href="/studio/?slice=1">Play Canyon Blitz &rarr;</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabbed Source Code & CLI Walkthrough -->
+    <section id="code" class="section-band alt" aria-labelledby="code-h2">
+      <div class="wrap">
+        <div class="centered-head">
+          <h2 id="code-h2" class="section-title">How the Bloodlang and WebGL2 layers&nbsp;connect.</h2>
+          <p class="lead">
+            No WebAssembly glue generators and no per-frame JS object allocation. Blood owns simulation, spatial math, LUTs, audio synthesis, and particle packing, while WebGL2 reads straight from linear&nbsp;memory.
+          </p>
+        </div>
+
+        <div class="tabs-deck" data-tabs>
+          <div class="tab-list" role="tablist" aria-label="Artery implementation layers">
+            <button type="button" role="tab" class="tab-btn" id="t-wasm" aria-controls="p-wasm" aria-selected="true">Zero-Import WASM Bridge</button>
+            <button type="button" role="tab" class="tab-btn" id="t-vfx" aria-controls="p-vfx" aria-selected="false">8K Curl-Vortex Particles</button>
+            <button type="button" role="tab" class="tab-btn" id="t-baku" aria-controls="p-baku" aria-selected="false">AI &rarr; Baku PS2 Pipeline</button>
+            <button type="button" role="tab" class="tab-btn" id="t-cli" aria-controls="p-cli" aria-selected="false">Native artery CLI</button>
+          </div>
+
+          <div id="p-wasm" class="tab-panel" role="tabpanel" aria-labelledby="t-wasm">
+            <div class="code-block-head">
+              <span>Preallocated TypedArray views into zero-import artery.wasm (studio/src/blood-bridge.js)</span>
+              <button type="button" class="copy-btn" data-copy-target="#snip-wasm">Copy</button>
+            </div>
+            <pre class="code-block"><code id="snip-wasm">// Zero imports ({}) — artery.wasm exports blood_alloc and flat C/WASM symbols directly
+const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+const e = instance.exports;
+
+const handle  = e.artery_create(2026, 0);               // u64 handle (BigInt)
+const partCap = e.artery_part_max() * e.artery_part_stride(); // 8192 * 12 floats
+const partPtr = e.blood_alloc(partCap * 4, 4);          // allocated once at boot
+
+// Every 60 Hz frame: step deterministic Q16.16 game world + pack sorted GPU particles
+e.artery_step(handle);
+e.artery_vfx_step(handle, dt);
+const count = e.artery_vfx_pack(handle, camX, camY, camZ, partPtr, partCap);
+const gpuView = new Float32Array(e.memory.buffer, partPtr, count * 12);
+gl.bufferSubData(gl.ARRAY_BUFFER, 0, gpuView);
+gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);</code></pre>
+          </div>
+
+          <div id="p-vfx" class="tab-panel" role="tabpanel" aria-labelledby="t-vfx" hidden>
+            <div class="code-block-head">
+              <span>O(1) swap-remove + 3D curl-vortex + 16-bin radix depth sort (core/src/particles.blood)</span>
+              <button type="button" class="copy-btn" data-copy-target="#snip-vfx">Copy</button>
+            </div>
+            <pre class="code-block"><code id="snip-vfx">// Analytical 3D divergence-free curl shear + thermal buoyancy + ground bounce
+let heat_lift = 0.45f32 + p.heat * 0.75f32
+p.vy = p.vy + (p.buoyancy * heat_lift - p.grav) * dt
+
+let cx = fast_sin_rad(p.y * 1.25f32 + t * 2.1f32 + p.seed * 6.2f32)
+       + fast_cos_rad(p.z * 1.05f32 - t * 1.6f32) * 0.65f32
+let cz = fast_cos_rad(p.y * 1.15f32 - t * 1.8f32 + p.seed * 5.1f32)
+       - fast_sin_rad(p.x * 1.10f32 + t * 1.5f32) * 0.65f32
+p.vx = p.vx + cx * turb_k + (0.65f32 * wind_m * dt)
+p.vz = p.vz + cz * turb_k
+
+// Bins 0..14 sort volumetric smoke back-to-front; Bin 15 draws hot flames &amp; sparks last
+let is_additive = (p.kind == PK_SPARK) || (p.kind == PK_EMBER) || (p.heat &gt; 0.82f32)</code></pre>
+          </div>
+
+          <div id="p-baku" class="tab-panel" role="tabpanel" aria-labelledby="t-baku" hidden>
+            <div class="code-block-head">
+              <span>High-res AI 3D sculpt &rarr; welded PS2 game GLB in headless Blender 5.3 (pipelines/model-ps2.mjs)</span>
+              <button type="button" class="copy-btn" data-copy-target="#snip-baku">Copy</button>
+            </div>
+            <pre class="code-block"><code id="snip-baku"># 1. Generate 250k-tri sculpt from A-pose reference &amp; bake 3,600-4,200 tri PS2 GLB
+node pipelines/model-ps2.mjs \
+  --image refs/marine.png \
+  --tex-img studio/assets/tex/marine_uv.jpg \
+  --name marine \
+  --provider hunyuan-free \
+  --tris 3600 \
+  --height 1.95 \
+  --uv-mode character
+
+# 2. Weld marching-cubes seams first so Collapse Decimate hits PS2 budgets with 0 degenerate faces:
+#    ba.mesh.bmesh_ops({ object: 'marine', ops: [{ op: 'merge_by_distance', distance: 0.0005 }] })</code></pre>
+          </div>
+
+          <div id="p-cli" class="tab-panel" role="tabpanel" aria-labelledby="t-cli" hidden>
+            <div class="code-block-head">
+              <span>Native Blood CLI commands (cli/src/main.blood)</span>
+              <button type="button" class="copy-btn" data-copy-target="#snip-cli">Copy</button>
+            </div>
+            <pre class="code-block"><code id="snip-cli">artery status                         # List crates, 6 pipelines, and registered slices
+artery verify                         # Verify RTS &amp; Blitz checksums, 8K VFX, BVH, LUT &amp; WAV
+artery lut 0 dist/ps2-golden.cube     # Export 16x16x16 3D .cube color-grading LUT
+artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .wav SFX
+artery new mech-bridge "Mech Bridge"  # Scaffold a new vertical slice manifest</code></pre>
+          </div>
+        </div>
+
+        <!-- Builder Note with Official Wynter Signature -->
+        <article class="card" style="margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px;">
+          <div style="max-width: 64ch; display: flex; flex-direction: column; gap: 10px;">
+            <h3>Why I built Artery</h3>
+            <p style="color: var(--muted);">
+              I wanted PS2-era 3D games in the browser that boot in milliseconds, hold 60&nbsp;FPS under heavy fire and smoke, and let me rate shaders, lighting rigs, models, and vertical slices side by side in one drawer before committing to a full game. You can skip the bloated scene editors and third-party audio packs. That's basically the whole&nbsp;idea.
+            </p>
+            <div>
+              <img
+                src="https://dl.wynter.ai/brand/wynter-signature-white.png"
+                alt="Wynter Jones signature"
+                width="1600"
+                height="705"
+                loading="lazy"
+                decoding="async"
+                style="height: 38px; width: auto; margin-top: 6px;"
+              />
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+            <a class="btn btn-primary" href="/docs/">Read Full Docs &rarr;</a>
+            <a class="btn btn-ghost" href="/studio/">Open 3D Studio</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <dialog id="proof-lightbox" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-caption">
+      <div class="lightbox-inner">
+        <div class="lightbox-bar">
+          <h3 id="lightbox-caption">Artery Studio capture</h3>
+          <button id="lightbox-close" type="button" class="btn btn-ghost btn-sm" title="Close enlarged preview">Close</button>
+        </div>
+        <div class="lightbox-img-wrap">
+          <img id="lightbox-img" src="/img/proof/shot-fire-smoke.webp" alt="Enlarged Artery Studio capture" width="1280" height="787" />
+        </div>
+      </div>
+    </dialog>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-aab3700fc2.js"></script>
+</body>
+</html>

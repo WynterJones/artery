@@ -557,7 +557,37 @@ async function boot() {
     getUnits: () => units.map((u) => ({ ...u })),
   };
 
-  // Initial snapshot & Main 60 Hz Loop
+  // Initial snapshot, URL deep-link state (?slice=1&tab=fx&shader=...&model=...&wire=1&fx=...), & Main 60 Hz Loop
+  const qp = new URLSearchParams(window.location.search);
+  if (qp.get('slice') === '1') {
+    switchSlice(1);
+  }
+  if (qp.get('shader')) {
+    renderer.pipeline.setShaderById(qp.get('shader'));
+  }
+  if (qp.get('lighting')) {
+    renderer.pipeline.setLightingById(qp.get('lighting'));
+  }
+  if (qp.get('tab')) {
+    studioUI.setTab(qp.get('tab'));
+    studioUI.setDrawerOpen(true);
+  }
+  if (qp.get('model')) {
+    renderer.pipeline.inspectedModelId = qp.get('model');
+    renderer.pipeline.meshDebugMode = qp.get('wire') === '1' ? 1 : Number(qp.get('mesh') || '0');
+    studioUI.setTab('models');
+    studioUI.setDrawerOpen(true);
+  }
+  if (qp.get('fx')) {
+    const idx = renderer.pipeline.fxList.findIndex((f) => f.id === qp.get('fx'));
+    const fx = renderer.pipeline.fxList[Math.max(0, idx)] || renderer.pipeline.fxList[0];
+    renderer.pipeline.activeFxIdx = Math.max(0, idx);
+    blood.spawnFxPreset(fx.presetIdx, 0.5, 0.1, 0.0);
+    renderer.flashLight(0.5, 1.8, 0.0, 18.0, [1.0, 0.62, 0.20], 0.36);
+    studioUI.setTab('fx');
+    studioUI.setDrawerOpen(true);
+  }
+  studioUI.render();
   syncSnapshotFromWasm();
   updateHudDom();
 

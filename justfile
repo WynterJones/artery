@@ -8,11 +8,16 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build native Artery CLI (~/.local/bin/artery) and zero-import artery.wasm
+# Build native Artery CLI (~/.local/bin/artery), zero-import artery.wasm, and artery.wynter.ai static site
 build:
     blood build cli --release -o dist/artery
     cp dist/artery ~/.local/bin/artery
     BLOOD_WASM_LD="$PWD/scripts/wasm-ld.sh" blood build wasm --target wasm32-unknown-unknown --emit cdylib --release --opt s -o studio/assets/artery.wasm
+    node scripts/build-site.mjs
+
+# Build content-hashed static site & sync studio/ into site/studio/
+site:
+    node scripts/build-site.mjs
 
 # Run Blood typecheck, static lint, and deterministic engine unit tests
 test:

@@ -1,9 +1,11 @@
 # Artery — DESIGN.md
 
 ## Job and visual direction
-**Artery Studio** is a single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`). Developers and players test playable Bloodlang+WebGL2 vertical slices live in the main 3D viewport while switching and rating **Shaders & 3D LUTs**, **Lighting Rigs**, **3D Model Turntables/Wireframes**, **Blood Procedural SFX**, and **Vertical Slices** in a collapsible right-hand Studio Inspector.
+Artery ships two dark-obsidian hardware surfaces on `https://artery.wynter.ai`:
+1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Explains the Bloodlang 3D engine, interactive 6-pipeline hero stage, 8K fire/smoke particle solver, AI-to-Baku PS2 model budget, zero-import WASM ABI, and playable vertical slices, finished with `<wynter-ecosystem theme="dark">` and the single-row `Created by Wynter Jones` footer.
+2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players test playable Bloodlang+WebGL2 vertical slices live in the main 3D viewport while switching and rating **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Model Turntables/Wireframes**, **Blood Procedural SFX**, and **Vertical Slices** in a collapsible right-hand Studio Inspector.
 
-Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `#12161A` elevated dock, `#1A2026` tactile controls) paired with **Artery Crimson (`#EF4444`)** brand accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** live telemetry & active selection fills.
+Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `#10141A` alternating bands, `#151A22` elevated cards) paired with **Artery Crimson (`#EF4444`)** unified wordmark accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** tactile primary actions, live telemetry, and solid active selection fills.
 
 ## Existing design system
 - **Pulled & restyled Snow foundations:** `snow:kpi-telemetry-strip` (live FPS, frame-time `ms`, `1% low`, sparkline, draw calls, triangles) and `snow:structured-detail-panel` (collapsible right-hand Pipeline Inspector drawer with `<dl>` asset specs and tactile rating actions).
@@ -18,7 +20,51 @@ Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `
 
 ## Acceptance
 
-```bloodline
+```bloodline /
+target header_logo .site-header .brand-sticker
+expect header_logo.count == 1
+expect header_logo.width >= 150px
+
+target hero_heading #hero-h1
+expect hero_heading.count == 1
+expect hero_heading.clipped == 0
+
+target hero_cta .hero-cta-row .btn-primary
+expect hero_cta.count == 1
+expect hero_cta.height >= 44px
+
+target stage_preview #stage-img
+expect stage_preview.count == 1
+
+target proof_cards .proof-grid .proof-card
+expect proof_cards.count == 3
+
+target ecosystem_band wynter-ecosystem
+expect ecosystem_band.count == 1
+
+target site_footer footer.site-footer
+expect site_footer.count == 1
+```
+
+```bloodline /docs/
+target header_logo .site-header .brand-sticker
+expect header_logo.count == 1
+
+target docs_heading .sub-hero .hero-title
+expect docs_heading.count == 1
+expect docs_heading.clipped == 0
+
+target docs_sections .docs-stack article.card
+expect docs_sections.count == 7
+
+target ecosystem_band wynter-ecosystem
+expect ecosystem_band.count == 1
+
+target site_footer footer.site-footer
+expect site_footer.count == 1
+```
+
+```bloodline /studio/
 target viewport_canvas #gl
 expect viewport_canvas.count == 1
 

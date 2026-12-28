@@ -1,0 +1,45 @@
+# Artery (https://artery.wynter.ai)
+
+> Deterministic 60 FPS 3D browser and native game engine written in Bloodlang. Compiles one pure-Bloodlang core (`artery_core`) into a 93.0 KB zero-import WebAssembly runtime (`artery.wasm`) and a native CLI (`artery`) with bit-identical Q16.16 simulation hashes, an 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model baking, 10 post-process shaders with 16x16x16 `.cube` 3D LUTs, 22.05 kHz procedural PCM audio, and a live 6-pipeline WebGL2 look-dev workbench (`Artery Studio`).
+
+## Key URLs
+
+- [Overview & Interactive 6-Pipeline Stage](https://artery.wynter.ai/)
+- [Live 60 FPS 3D Engine Workbench (`Artery Studio`)](https://artery.wynter.ai/studio/)
+- [Full Engine & WASM ABI Documentation](https://artery.wynter.ai/docs/)
+- [Markdown Overview (`index.md`)](https://artery.wynter.ai/index.md)
+- [Markdown Technical Reference (`docs.md`)](https://artery.wynter.ai/docs.md)
+- [Terms of Use](https://artery.wynter.ai/terms/)
+- [Privacy Policy](https://artery.wynter.ai/privacy/)
+
+## Six Integrated Engine Pipelines
+
+1. **Blood Core & Zero-Import WASM (`93.0 KB`):** Q16.16 fixed-point physics (`ONE = 65536`), generational `HandlePool` (`Handle { index, gen }`), median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, and `earcut_2d` + `extrude_poly_3d` runtime geometry. Zero WebAssembly imports (`WebAssembly.instantiate(bytes, {})`).
+2. **8,192-Particle Fire, Smoke & Sparks (`0.30 ms/frame`):** Preallocated 8,192-particle + 32-emitter zero-GC solver in `core/src/particles.blood` with 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, O(N) 16-bin camera-depth radix sorting, and 1-draw-call WebGL2 instanced soft particles (`gl.ONE, gl.ONE_MINUS_SRC_ALPHA` Premultiplied Alpha + MSAA depth reconstruction + dual-octave FBM erosion + 1300K-6500K blackbody LUT + 3D soot hemisphere lighting).
+3. **10 Post-Process Shaders & 3D `.cube` LUTs:** Pure-Blood `16x16x16` RGBA8 `sampler3D` LUT generator (PS2 Amber War, Bleached Steel, Hellfire Rift, Matrix Ops, Clean Neutral) plus PS2 16-bit Ordered Bayer Dither, Sobel Comic Ink, CRT Trinitron, Night-Vision Recon, and Split A/B comparison slider.
+4. **6 Lighting Rigs & Real PCF Shadows:** `2048x2048` depth shadow map with 9-tap Percentage-Closer Filtering, hemisphere sky/ground bounce, specular rim, and 4 flickering point lights.
+5. **AI-to-Baku PS2 Model Pipeline:** Concept art -> image-to-3D mesh -> Blender quadric decimation (2,800-4,200 triangles), zero-degenerate-face stripping, hard-surface vertex normals, weapon socket welding, and 16-color indexed PS2 palette quantization. Includes 360-degree wireframe turntable inspector.
+6. **22.05 kHz Procedural PCM Audio & Vertical Slices:** 6 zero-asset 16-bit PCM waveforms synthesized in Blood (`rifle_burst`, `cannon_boom`, `cleaver_hit`, `airstrike_siren`, `demon_roar`, `ui_click`) driving two playable vertical slices (`01 Overpass RTS` and `02 Canyon Tank Blitz`).
+
+## Studio Deep-Link Query Parameters
+
+- `https://artery.wynter.ai/studio/?slice=0` — Overpass RTS (C&C lane micro)
+- `https://artery.wynter.ai/studio/?slice=1` — Canyon Tank Blitz (WASD + turret aim)
+- `https://artery.wynter.ai/studio/?tab=fx&fx=fx_napalm` — 8K Fire & Volumetric Smoke Lab
+- `https://artery.wynter.ai/studio/?tab=fx&fx=fx_stress6k` — 6,000-particle 60 FPS stress benchmark
+- `https://artery.wynter.ai/studio/?tab=shaders&shader=ps2_lut_amber` — PS2 Amber 3D LUT + Split A/B
+- `https://artery.wynter.ai/studio/?tab=models&model=hellbrute&wire=1` — 360-degree wireframe model inspector
+
+## CLI Quick Reference
+
+```sh
+artery status                         # Print workspace health, crates, and pipeline inventory
+artery verify                         # Run 120-tick deterministic RTS + Blitz hash & 4.4K particle verification
+artery lut <preset> [out.cube]        # Export 16x16x16 Adobe/Resolve .cube 3D color-grading LUT
+artery sfx <preset> [out.wav]         # Synthesize 22.05 kHz 16-bit mono RIFF WAV effect
+artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest under slices/<slug>/
+```
+
+## Contact
+
+Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com

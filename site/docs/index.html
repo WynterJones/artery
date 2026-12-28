@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines</title>
+  <meta name="description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/docs/" />
+  <link rel="alternate" type="text/markdown" href="/docs.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines" />
+  <meta property="og:description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <meta property="og:url" content="https://artery.wynter.ai/docs/" />
+  <meta property="og:image" content="https://artery.wynter.ai/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines" />
+  <meta name="twitter:description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-78e70eb8e2.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Artery Engine Architecture, Zero-Import WASM ABI & 6-Pipeline Reference","url":"https://artery.wynter.ai/docs/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does artery.wasm have zero WebAssembly imports?","acceptedAnswer":{"@type":"Answer","text":"All trigonometry, PRNG, fixed-point physics, 3D curl turbulence, .cube LUT math, and 22.05 kHz PCM audio synthesis run in pure Bloodlang without libm or host callbacks, so WebAssembly.instantiate(bytes, {}) boots anywhere with zero host shims."}},{"@type":"Question","name":"How does Artery render both dark occluding smoke and bright glowing fire in one draw call?","acceptedAnswer":{"@type":"Answer","text":"Artery sorts particles in O(N) using a 16-bin camera-depth radix pass in Blood and renders them with unified Premultiplied Alpha (gl.ONE, gl.ONE_MINUS_SRC_ALPHA). Hot flames keep low soot alpha for additive HDR bloom, then smoothly gain soot opacity as they cool into 3D sunlit smoke."}},{"@type":"Question","name":"What Content-Security-Policy header is required to host Artery Studio?","acceptedAnswer":{"@type":"Answer","text":"Include 'wasm-unsafe-eval' in script-src inside your _headers file so browsers allow WebAssembly compilation without enabling unsafe-eval for JavaScript."}},{"@type":"Question","name":"Why does the particle solver use a separate RNG from gameplay simulation?","acceptedAnswer":{"@type":"Answer","text":"Keeping visual particle turbulence on its own PRNG allows particles to step smoothly at variable 60-144 Hz monitor refresh rates while 60 Hz Q16.16 gameplay simulation checksums stay bit-identical between native CLI and WebAssembly."}}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/#pipelines">6 Pipelines</a></li>
+          <li><a href="/#slices">Vertical Slices</a></li>
+          <li><a href="/docs/" aria-current="page">Engine Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+        <li><a href="/">Overview</a></li>
+        <li><a href="/#pipelines">6 Pipelines</a></li>
+        <li><a href="/#slices">Vertical Slices</a></li>
+        <li><a href="/docs/" aria-current="page">Engine Docs</a></li>
+        <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="sub-hero">
+      <div class="wrap">
+        <h1 class="hero-title">Artery Engine &amp; 6-Pipeline Reference</h1>
+        <p class="lead">
+          How every crate, zero-import WebAssembly export, 8,192-particle fire and smoke pass, Baku PS2 model bake, 3D <code>.cube</code> LUT, and vertical slice fits&nbsp;together.
+        </p>
+      </div>
+    </section>
+
+    <section class="prose-section">
+      <div class="wrap docs-stack">
+
+        <article class="card" id="architecture">
+          <h2 class="section-title">1. Workspace Layout &amp; Build&nbsp;Targets</h2>
+          <p>
+            Artery compiles one pure-Bloodlang simulation and asset kernel (<code>artery_core</code>) to two targets: a native systems CLI (<code>artery</code>) and a <code>93.0 KB</code> zero-import browser WebAssembly module (<code>artery.wasm</code>).
+          </p>
+          <div class="table-shell" style="margin-top: 16px;">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Path</th>
+                  <th>Crate / Layer</th>
+                  <th>What Lives Here</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>core/src/math.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Q16.16 fixed-point arithmetic (<code>ONE = 65536</code>), 64-bit integer Newton <code>sqrt</code>, Bhaskara-refined 4096-step parabolic sine/cosine, xorshift32 PRNG, and 3-octave 2D FBM noise.</td>
+                </tr>
+                <tr>
+                  <td><code>core/src/arena.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Generational <code>HandlePool</code> (<code>Handle { index, gen }</code>) with free-list slot recycling that rejects stale entity references and double frees in O(1).</td>
+                </tr>
+                <tr>
+                  <td><code>core/src/spatial.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Median-split AABB/triangle <code>BvhTree</code> with M&ouml;ller&ndash;Trumbore raycasting plus <code>earcut_2d</code> concave polygon triangulation and <code>extrude_poly_3d</code> runtime mesh generation.</td>
+                </tr>
+                <tr>
+                  <td><code>core/src/particles.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Preallocated <code>8,192</code>-particle &amp; <code>32</code>-emitter zero-GC solver: 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, damaged-unit smoke/fire, and O(N) 16-bin camera-depth radix packing.</td>
+                </tr>
+                <tr>
+                  <td><code>core/src/lut_sfx.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Five <code>16&times;16&times;16</code> 3D color-grading LUT generators (WebGL2 <code>RGBA8</code> + Adobe <code>.cube</code> text) and six <code>22,050 Hz</code> procedural PCM/RIFF WAV game sound synthesizers.</td>
+                </tr>
+                <tr>
+                  <td><code>core/src/slices.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Deterministic 60&nbsp;Hz multi-slice game host running Slice&nbsp;01 (<em>Sector 04 Overpass RTS</em>) and Slice&nbsp;02 (<em>Iron Canyon Tank Blitz</em>) with FNV-1a world state checksums.</td>
+                </tr>
+                <tr>
+                  <td><code>wasm/src/lib.blood</code></td>
+                  <td><code>artery_wasm</code></td>
+                  <td><code>wasm32-unknown-unknown</code> C-ABI cdylib (<code>93.0 KB</code>, <code>IMPORTS: []</code>) exporting 35 symbols for zero-copy WebGL2 and WebAudio integration.</td>
+                </tr>
+                <tr>
+                  <td><code>cli/src/main.blood</code></td>
+                  <td><code>artery_cli</code></td>
+                  <td>Native CLI binary (<code>artery status</code>, <code>verify</code>, <code>lut</code>, <code>sfx</code>, <code>new</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>pipelines/</code></td>
+                  <td>Asset Baker</td>
+                  <td><code>model-ps2.mjs</code>, <code>baku-ps2-characters.js</code>, and <code>baku-ps2-weapons.js</code> for turning AI 3D sculpts into clean PS2 <code>.glb</code> rigs in headless Blender 5.3.</td>
+                </tr>
+                <tr>
+                  <td><code>studio/</code></td>
+                  <td>WebGL2 Workbench</td>
+                  <td>6-pipeline look-dev UI + multi-pass WebGL2 renderer (<a href="/studio/">live at /studio/</a>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>just verify   # blood check + blood lint (0 findings) + blood test (7/7) + artery verify
+just build    # builds dist/artery (~/.local/bin/artery) and studio/assets/artery.wasm
+just studio   # serves Artery Studio locally on port 4888</code></pre>
+        </article>
+
+        <article class="card" id="wasm-abi">
+          <h2 class="section-title">2. Zero-Import WebAssembly ABI &amp; Stride&nbsp;Contracts</h2>
+          <p>
+            <code>artery.wasm</code> compiles with <code>--target wasm32-unknown-unknown --emit cdylib --release --opt s</code> and requires zero JavaScript import functions (<code>WebAssembly.instantiate(bytes, {})</code>). In Blood <code>0.0.23</code> on <code>wasm32</code>, <code>u64</code> handles cross the boundary as JavaScript <code>BigInt</code> values, while slice parameters (<code>[f32]</code> / <code>mut [f32]</code>) lower to <code>(ptr: i32, len: i32)</code> plain&nbsp;JS&nbsp;numbers.
+          </p>
+          <div class="table-shell" style="margin-top: 16px;">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Exported Symbol</th>
+                  <th>WASM Signature</th>
+                  <th>Stride / Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>artery_create(seed, slice_id)</code></td>
+                  <td><code>(i32, i32) -&gt; i64</code></td>
+                  <td>Allocates an <code>EngineWorld</code> + pre-warmed 8K <code>ParticleSystem</code> on the Blood heap and returns its <code>BigInt</code> handle.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_step(h)</code></td>
+                  <td><code>(i64) -&gt; void</code></td>
+                  <td>Advances one deterministic <code>1/60s</code> Q16.16 simulation tick (AI targeting, bursts, projectiles, vehicle drift, soft collision).</td>
+                </tr>
+                <tr>
+                  <td><code>artery_checksum(h)</code></td>
+                  <td><code>(i64) -&gt; i32</code></td>
+                  <td>Returns deterministic 32-bit FNV-1a world hash (verified equal to native CLI: <code>1251120570</code> on RTS, <code>589454302</code> on Blitz).</td>
+                </tr>
+                <tr>
+                  <td><code>artery_copy_units(h, ptr, cap)</code></td>
+                  <td><code>(i64, i32, i32) -&gt; i32</code></td>
+                  <td>Writes <code>16 floats/unit</code>: <code>[id, team, kind, alive, x, z, yaw, turretYaw, hp, maxHp, animState, animT, recoil, flash, selected, targetIdx]</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_copy_projs(h, ptr, cap)</code></td>
+                  <td><code>(i64, i32, i32) -&gt; i32</code></td>
+                  <td>Writes <code>8 floats/projectile</code>: <code>[kind, x, y, z, vx, vy, vz, lifeTicks]</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_copy_events(h, ptr, cap)</code></td>
+                  <td><code>(i64, i32, i32) -&gt; i32</code></td>
+                  <td>Writes <code>8 floats/event</code>: <code>[kind, x0, y0, z0, x1, y1, z1, val]</code> for dynamic lights, tracers, damage popups, and WebAudio triggers.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_vfx_step(h, dt)</code></td>
+                  <td><code>(i64, f32) -&gt; void</code></td>
+                  <td>Steps emitters, damaged-tank smoke/fire, projectile trails, and up to <code>8,192</code> particles at variable display refresh rate without altering gameplay RNG.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_vfx_pack(h, cx, cy, cz, ptr, cap)</code></td>
+                  <td><code>(i64, f32, f32, f32, i32, i32) -&gt; i32</code></td>
+                  <td>Runs O(N) 16-bin camera-depth radix sort and writes <code>12 floats/particle</code> (<code>48 B</code>) ready for <code>gl.bufferSubData</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_vfx_spawn_preset(h, id, x, y, z)</code></td>
+                  <td><code>(i64, i32, f32, f32, f32) -&gt; void</code></td>
+                  <td>Spawns any of the 8 built-in FX presets (<code>0</code> Ordnance Blast .. <code>7</code> 6,000-Particle Benchmark) at world <code>(x, y, z)</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_fill_lut3d(preset, ptr, len)</code></td>
+                  <td><code>(i32, i32, i32) -&gt; i32</code></td>
+                  <td>Fills <code>16 &times; 16 &times; 16 &times; 4 = 16,384</code> RGBA floats for WebGL2 <code>texImage3D(TEXTURE_3D)</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_synth_sfx(id, ptr, len)</code></td>
+                  <td><code>(i32, i32, i32) -&gt; i32</code></td>
+                  <td>Synthesizes mono <code>22,050 Hz</code> <code>Float32</code> PCM audio directly into linear memory for WebAudio <code>AudioBuffer</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_extrude_poly(...)</code></td>
+                  <td><code>(i32, i32, f32, f32, f32, i32, i32) -&gt; i32</code></td>
+                  <td>Triangulates any 2D polygon via Earcut and extrudes a 3D mesh (<code>[px,py,pz, nx,ny,nz, u,v]</code> per vertex).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card" id="particles">
+          <h2 class="section-title">3. 8,192-Particle Fire, Volumetric Smoke &amp; Soft-Depth&nbsp;Pipeline</h2>
+          <p>
+            Game particles usually bottleneck in two places: JavaScript GC pauses from allocating/splicing particle objects, and GPU fragment overdraw from evaluating multi-octave noise and point lights per pixel. Artery eliminates both:
+          </p>
+          <ul class="proof-asks" style="margin-top: 12px;">
+            <li><strong>Zero-GC Blood Pool + O(N) 16-Bin Radix Sort (<code>0.30 ms</code>):</strong> <code>ParticleSystem</code> preallocates <code>8,192</code> slots once at boot, expires dead particles via O(1) swap-remove, and buckets volumetric smoke into 15 back-to-front camera-distance bins (<code>0..14</code>) while placing incandescent sparks, embers, and plasma cores in bin <code>15</code>.</li>
+            <li><strong>Boot-Baked 256&times;256 4-Channel Noise &amp; Normal Atlas:</strong> On startup, WebGL2 bakes one tileable <code>RGBA8</code> texture where <code>R</code> stores 4-octave periodic FBM billow density, <code>G</code> stores 2-octave inverted Worley cellular flame tongues, and <code>B,A</code> store finite-difference puff surface normals.</li>
+            <li><strong>Per-Vertex Point-Light &amp; Mie Evaluation:</strong> Barrel fire lights, dynamic explosion flashes, distance fog, and sun Mie backscatter evaluate per-vertex in <code>UBER_PART_VS</code> (4 vertices per quad instead of millions of overlapping pixels), cutting fragment shader cost by over 70%.</li>
+            <li><strong>Feedback-Free Soft Particles &amp; Unified Premultiplied Alpha:</strong> After opaque rigs render, <code>gl.blitFramebuffer</code> copies <code>DEPTH_BUFFER_BIT</code> into <code>sceneDepthCopyTex</code> so particles fade smoothly near asphalt, barriers, and armor. One <code>gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)</code> instanced draw call renders both glowing Planck blackbody fire and 3D-lit dark cauliflower smoke.</li>
+          </ul>
+          <div style="margin-top: 16px;">
+            <a class="btn btn-primary btn-sm" href="/studio/?tab=fx&amp;fx=fx_napalm">Open Live 8K Fire &amp; Smoke Lab &rarr;</a>
+          </div>
+        </article>
+
+        <article class="card" id="models">
+          <h2 class="section-title">4. AI Sculpt &rarr; Baku Blender 5.3 PS2 3D Model &amp; Weapon&nbsp;Pipeline</h2>
+          <p>
+            Raw image-to-3D meshes output 200,000&ndash;340,000 disconnected marching-cubes triangles that look melted and run slowly if dropped straight into a browser. Artery routes every character and vehicle through headless Blender 5.3 (<code>ba</code>) in three deterministic steps:
+          </p>
+          <div class="table-shell" style="margin-top: 16px;">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Source Pipeline</th>
+                  <th class="num">Triangles</th>
+                  <th class="num">GLB Size</th>
+                  <th>GPU Vertex Skinning Rig</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>tank.glb</code> (M41 Bulldog)</td>
+                  <td>Hunyuan3D-2.1 &rarr; Baku Weld + Box UV</td>
+                  <td class="num">3,800</td>
+                  <td class="num">365.8 KB</td>
+                  <td><code>uRigType=3</code>: 360&deg; independent turret yaw + 90mm barrel slide &amp; hull recoil rock</td>
+                </tr>
+                <tr>
+                  <td><code>marine.glb</code> (Armored Rifleman)</td>
+                  <td>Hunyuan3D-2.1 &rarr; Baku Silhouette UV</td>
+                  <td class="num">3,643</td>
+                  <td class="num">224.2 KB</td>
+                  <td><code>uRigType=1</code>: Bipedal hip/knee run cycle, waist lean, 2-handed rifle shoulder/foregrip pose</td>
+                </tr>
+                <tr>
+                  <td><code>assault_rifle.glb</code> (SCAR-H/M203)</td>
+                  <td>Baku Blender 5.3 Hard-Surface</td>
+                  <td class="num">1,952</td>
+                  <td class="num">260.6 KB</td>
+                  <td><code>uRigType=4</code>: Locked to Marine hands + glowing green EOTech lens &amp; AN/PEQ red laser rail</td>
+                </tr>
+                <tr>
+                  <td><code>hellbrute.glb</code> (Demon Warrior)</td>
+                  <td>Hunyuan3D-2.1 &rarr; Baku Silhouette UV</td>
+                  <td class="num">4,198</td>
+                  <td class="num">244.4 KB</td>
+                  <td><code>uRigType=2</code>: Heavy stride, waist twist, overhead 2-stage melee cleave, pulsing magma veins</td>
+                </tr>
+                <tr>
+                  <td><code>hell_cleaver.glb</code> (2.05m Great-Axe)</td>
+                  <td>Baku Blender 5.3 Profile Extrusion</td>
+                  <td class="num">972</td>
+                  <td class="num">243.0 KB</td>
+                  <td><code>uRigType=5</code>: Locked to Hellbrute right clawed fist through full windup and down-cleave arc</td>
+                </tr>
+                <tr>
+                  <td><code>military_bridge.glb</code> (Overpass)</td>
+                  <td>Baku Blender 5.3 Modular Kit</td>
+                  <td class="num">4,096</td>
+                  <td class="num">409.9 KB</td>
+                  <td><code>uRigType=0</code>: Cracked highway deck, jersey barriers, steel gantry, HESCO bunkers, hell spires</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top: 16px;">
+            <a class="btn btn-ghost btn-sm" href="/studio/?model=hellbrute&amp;wire=1">Inspect 3D Wireframes &rarr;</a>
+          </div>
+        </article>
+
+        <article class="card" id="shaders">
+          <h2 class="section-title">5. 10 Post-Process Shaders, 3D <code>.cube</code> LUTs &amp; Procedural&nbsp;Audio</h2>
+          <p>
+            Every frame renders a <code>2048&times;2048</code> PCF directional shadow pass, an internal-resolution scene FBO (<code>0.40x</code> to <code>1.00x</code>), a quarter-resolution separable Gaussian halation bloom pass, and a final composite shader with hardware WebGL2 <code>sampler3D</code> color grading and split-screen&nbsp;<code>A/B&nbsp;Wipe</code>:
+          </p>
+          <div class="table-shell" style="margin-top: 16px;">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Shader Preset</th>
+                  <th>Internal Res</th>
+                  <th>Blood 3D LUT</th>
+                  <th>Techniques</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>01</code></td><td>PS2 Golden Era</td><td><code>0.78x</code> Linear</td><td>LUT 0 (Golden)</td><td>Sub-pixel GS accumulation ghosting + warm bloom + 4&times;4 Bayer dither</td></tr>
+                <tr><td><code>02</code></td><td>Clean WebGL2 Baseline</td><td><code>1.00x</code> Linear</td><td>Reference</td><td>Directional luma FXAA + neutral filmic tone map</td></tr>
+                <tr><td><code>03</code></td><td>Killzone Bleach-Bypass</td><td><code>0.90x</code> Linear</td><td>LUT 1 (Silver)</td><td>Chromatic aberration + silver retention LUT + animated 35mm grain</td></tr>
+                <tr><td><code>04</code></td><td>Tactical Cel-Ink</td><td><code>1.00x</code> Linear</td><td>&mdash;</td><td>3-band surface toon quantization + linearized-depth &amp; luma Sobel ink</td></tr>
+                <tr><td><code>05</code></td><td>Retro 240p Vertex-Dither</td><td><code>0.40x</code> Nearest</td><td>&mdash;</td><td>Clip-space vertex grid snapping + 15-bit RGB555 ordered Bayer dither</td></tr>
+                <tr><td><code>06</code></td><td>Sony PVM Trinitron CRT</td><td><code>0.68x</code> Linear</td><td>LUT 0 (Golden)</td><td>Barrel curvature + RGB aperture-grille phosphor triads + scanlines</td></tr>
+                <tr><td><code>07</code></td><td>Grimdark Hellfire</td><td><code>0.95x</code> Linear</td><td>LUT 2 (Hellfire)</td><td>Cold moonlight steel shadows vs high-bloom molten ember reds</td></tr>
+                <tr><td><code>08</code></td><td>Valkyria Ink Cross-Hatch</td><td><code>1.00x</code> Linear</td><td>&mdash;</td><td>Warm canvas paper tint + dual-angle shadow hatching + sepia ink</td></tr>
+                <tr><td><code>09</code></td><td>Blood &amp; Ember Noir</td><td><code>0.96x</code> Linear</td><td>LUT 3 (Noir)</td><td>Crushed monochrome B&amp;W isolating only gunfire, lasers, and magma</td></tr>
+                <tr><td><code>10</code></td><td>Military NVG / Hot-FLIR</td><td><code>0.82x</code> Linear</td><td>LUT 4 (NVG/FLIR)</td><td>Phosphor green tube vignette + white-hot thermal demon targets</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card" id="csp">
+          <h2 class="section-title">6. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
+          <p>
+            Artery deploys as zero-backend static files on Cloudflare Pages or any static CDN. Allow <code>'wasm-unsafe-eval'</code> in <code>script-src</code> so browsers compile <code>artery.wasm</code> under strict Content Security Policy:
+          </p>
+          <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://stats.wynter.ai https://wynter.ai; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://wynter.ai; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://wynter.ai https://dl.wynter.ai https: data:; connect-src 'self' https://stats.wynter.ai https://wynter.ai</code></pre>
+          <p style="margin-top: 14px;">
+            To prototype a new game idea on the same engine stack, scaffold a slice manifest with <code>artery new &lt;slug&gt; "Title"</code>, register its spawn/input loop in <code>core/src/slices.blood</code>, rebuild <code>just build</code>, and test every shader, light rig, and FX preset against it in <a href="/studio/">Artery Studio</a>.
+          </p>
+        </article>
+
+        <article class="card" id="faq">
+          <h2 class="section-title">7. Frequently Asked&nbsp;Questions</h2>
+          <div class="faq-grid">
+            <div class="faq-item">
+              <h3>Why does artery.wasm have zero imports?</h3>
+              <p>Every math routine, PRNG, curl-noise field, 3D LUT curve, and 22.05&nbsp;kHz audio waveform runs in pure Bloodlang without <code>libm</code> or JS host callbacks, so <code>WebAssembly.instantiate(bytes, {})</code> works anywhere.</p>
+            </div>
+            <div class="faq-item">
+              <h3>How do dark smoke and bright fire share 1 draw call?</h3>
+              <p>Blood sorts particles in O(N) into 16 depth/emission bins and draws them with Premultiplied Alpha (<code>ONE, ONE_MINUS_SRC_ALPHA</code>). Hot flames output near-zero alpha (pure additive glow) and smoothly gain soot opacity as they cool.</p>
+            </div>
+            <div class="faq-item">
+              <h3>Does particle refresh rate affect deterministic replay?</h3>
+              <p>No. Gameplay simulation runs on a strict 60&nbsp;Hz Q16.16 fixed-point loop with its own PRNG, while <code>ParticleSystem</code> uses an isolated visual PRNG that steps smoothly at 60&ndash;144&nbsp;Hz.</p>
+            </div>
+            <div class="faq-item">
+              <h3>How do I export my favorite shaders and FX settings?</h3>
+              <p>Click thumbs-up or thumbs-down on any shader, light rig, FX preset, model, audio clip, or slice in Artery Studio, then click <strong>Copy Liked Stack</strong> to copy the JSON manifest.</p>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-aab3700fc2.js"></script>
+</body>
+</html>

@@ -1,0 +1,672 @@
+// Artery Studio — Main Deterministic 60 Hz Simulation & Multi-Pipeline Workbench Loop
+// Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
+// and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
+
+import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js';
+import { ArteryRenderer } from './renderer.js';
+import { mountArteryStudioUI } from './studio-ui.js';
+
+const FIXED_DT = 1 / 60;
+
+async function boot() {
+  const glCanvas = document.getElementById('gl');
+  const hudCanvas = document.getElementById('hud-canvas');
+  const loaderEl = document.getElementById('loader');
+  const loaderFill = document.getElementById('loader-fill');
+  const loaderMsg = document.getElementById('loader-msg');
+
+  const setProgress = (pct, msg) => {
+    if (loaderFill) loaderFill.style.width = `${Math.round(Math.max(0.08, Math.min(1, pct)) * 100)}%`;
+    if (loaderMsg && msg) loaderMsg.textContent = msg;
+  };
+
+  const renderer = new ArteryRenderer(glCanvas, hudCanvas);
+  let blood = null;
+  let audio = null;
+
+  // Mount Studio UI synchronously before async WASM/GLB fetches so HUD targets exist immediately at load
+  let switchSlice = () => {};
+  let triggerFxPreset = () => {};
+  let syncVfxTunables = () => {};
+  const studioUI = mountArteryStudioUI({
+    pipeline: renderer.pipeline,
+    getBlood: () => blood,
+    getAudio: () => audio,
+    onSelectSlice: (sliceIdx) => switchSlice(sliceIdx),
+    onTriggerFx: (fx, atCursor) => triggerFxPreset(fx, atCursor),
+    onSyncVfxTunables: () => syncVfxTunables(),
+  });
+
+  setProgress(0.1, 'Instantiating zero-import artery.wasm…');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm');
+  audio = new ArteryAudioBank(blood);
+
+  syncVfxTunables = () => {
+    if (!blood) return;
+    const vt = renderer.pipeline.vfxTunables;
+    blood.setVfxTunables(vt.fire, vt.smoke, vt.wind, vt.ash);
+  };
+  syncVfxTunables();
+
+  await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
+  if (loaderEl) loaderEl.hidden = true;
+
+  // Reusable view-state containers (minimal per-frame churn)
+  const units = [];
+  const projectiles = [];
+  const lasers = [];
+  const orderPings = [];
+  let airstrikeMarker = null;
+  let boxDrag = null;
+  let attackMoveArmed = false;
+  let paused = false;
+  let waveResetTimer = 0;
+
+  // Slice 02 direct vehicle input state
+  const keys = new Set();
+  let mouseCssX = window.innerWidth * 0.62;
+  let mouseCssY = window.innerHeight * 0.48;
+  let mouseFireDown = false;
+  let lastRifleSfxAt = 0;
+  let lastNitroSfxAt = 0;
+
+  // Camera orbit drag state (middle-mouse or Alt+Left-Drag)
+  let camDragging = false;
+  let camLastX = 0;
+  let camLastY = 0;
+
+  // DOM HUD references
+  const sliceBtns = Array.from(document.querySelectorAll('.slice-btn'));
+  const statusModeEl = document.getElementById('status-mode');
+  const statusScoreEl = document.getElementById('status-score');
+  const selCountEl = document.getElementById('sel-count');
+  const selLabelEl = document.getElementById('sel-label');
+  const btnModeA = document.getElementById('btn-mode-a');
+  const lblModeA = document.getElementById('lbl-mode-a');
+  const btnStrike = document.getElementById('btn-strike');
+  const lblStrike = document.getElementById('lbl-strike');
+  const cdStrikeEl = document.getElementById('cd-strike');
+  const btnCam = document.getElementById('btn-cam');
+  const lblCam = document.getElementById('lbl-cam');
+  const btnReset = document.getElementById('btn-reset');
+
+  function applyCameraPresetForSlice(sliceId, closeUp = false) {
+    renderer.camPreset = closeUp ? 'closeup' : 'rts';
+    if (sliceId === 1) {
+      renderer.camYaw = -0.12;
+      renderer.camPitch = closeUp ? 0.44 : 0.58;
+      renderer.camDist = closeUp ? 13.0 : 19.0;
+      renderer.camTarget = [-5.0, 1.0, 0.0];
+    } else {
+      renderer.camYaw = closeUp ? 0.14 : -0.06;
+      renderer.camPitch = closeUp ? 0.36 : 0.54;
+      renderer.camDist = closeUp ? 13.0 : 22.0;
+      renderer.camTarget = [-1.5, 1.0, 0.0];
+    }
+    lblCam.textContent = closeUp ? 'Tactical' : 'Close-Up';
+    btnCam.classList.toggle('active', closeUp);
+  }
+
+  switchSlice = function (sliceIdx, seed = 2026) {
+    blood.reset(sliceIdx, seed);
+    syncVfxTunables();
+    orderPings.length = 0;
+    airstrikeMarker = null;
+    attackMoveArmed = false;
+    waveResetTimer = 0;
+    renderer.decals.length = 0;
+    renderer.tracers.length = 0;
+    renderer.popups.length = 0;
+    applyCameraPresetForSlice(sliceIdx, false);
+
+    sliceBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.slice) === sliceIdx));
+    if (sliceIdx === 1) {
+      statusModeEl.textContent = '3RD-PERSON TANK';
+      lblModeA.textContent = 'Shift Nitro';
+      lblStrike.textContent = 'HE Salvo';
+    } else {
+      statusModeEl.textContent = 'C&C LANE MICRO';
+      lblModeA.textContent = 'Attack-Move';
+      lblStrike.textContent = 'HE Airstrike';
+    }
+    btnModeA.classList.remove('active');
+    studioUI.render();
+  };
+
+  sliceBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      renderer.pipeline.inspectedModelId = null;
+      switchSlice(Number(btn.dataset.slice));
+    });
+  });
+
+  function syncSnapshotFromWasm() {
+    const { count, buf } = blood.readUnits();
+    units.length = count;
+    for (let i = 0; i < count; i++) {
+      const o = i * 16;
+      const prev = units[i] || {};
+      prev.id = Math.round(buf[o]);
+      prev.team = Math.round(buf[o + 1]);
+      prev.kind = Math.round(buf[o + 2]);
+      prev.alive = buf[o + 3] > 0.5;
+      prev.x = buf[o + 4];
+      prev.z = buf[o + 5];
+      prev.yaw = buf[o + 6];
+      prev.turretYaw = buf[o + 7];
+      prev.hp = buf[o + 8];
+      prev.maxHp = buf[o + 9];
+      prev.animState = Math.round(buf[o + 10]);
+      prev.animT = buf[o + 11];
+      prev.recoil = buf[o + 12];
+      prev.flash = buf[o + 13];
+      prev.selected = buf[o + 14] > 0.5;
+      prev.targetIdx = Math.round(buf[o + 15]);
+      units[i] = prev;
+    }
+
+    const pSnap = blood.readProjectiles();
+    projectiles.length = pSnap.count;
+    for (let i = 0; i < pSnap.count; i++) {
+      const o = i * 8;
+      const pr = projectiles[i] || {};
+      pr.kind = Math.round(pSnap.buf[o]);
+      pr.x = pSnap.buf[o + 1];
+      pr.y = pSnap.buf[o + 2];
+      pr.z = pSnap.buf[o + 3];
+      pr.vx = pSnap.buf[o + 4];
+      pr.vy = pSnap.buf[o + 5];
+      pr.vz = pSnap.buf[o + 6];
+      pr.life = pSnap.buf[o + 7];
+      projectiles[i] = pr;
+    }
+
+    lasers.length = 0;
+    for (const u of units) {
+      if (!u.alive || u.team !== 0 || u.kind !== 0 || u.targetIdx < 0 || u.targetIdx >= units.length) continue;
+      const tgt = units[u.targetIdx];
+      if (!tgt || !tgt.alive) continue;
+      const cy = Math.cos(u.yaw), sy = Math.sin(u.yaw);
+      lasers.push({
+        x0: u.x + cy * 1.05 - sy * 0.05,
+        y0: 1.29,
+        z0: u.z + sy * 1.05 + cy * 0.05,
+        x1: tgt.x,
+        y1: 1.26,
+        z1: tgt.z,
+      });
+    }
+  }
+
+  function processSimEvents(nowMs) {
+    const evts = blood.drainEvents();
+    for (const e of evts) {
+      if (e.kind === 1) {
+        // Marine SCAR-H 5.56mm round
+        const dx = e.x1 - e.x0, dz = e.z1 - e.z0;
+        const len = Math.hypot(dx, dz) || 1;
+        renderer.spawnMuzzleFlash(e.x0, e.y0, e.z0, dx / len, dz / len, 0.75);
+        renderer.spawnTracer(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, [1.0, 0.88, 0.42], 0.055, 0.065);
+        renderer.spawnSparks(e.x1, e.y1, e.z1, [1.0, 0.54, 0.16], 5, 4.0, 0.18, 0.22);
+        if (nowMs - lastRifleSfxAt > 58) {
+          lastRifleSfxAt = nowMs;
+          audio.play(0, 0.13, 0.06);
+        }
+      } else if (e.kind === 2) {
+        // M41 Bulldog 90mm cannon fire
+        renderer.spawnMuzzleFlash(e.x0, e.y0, e.z0, e.x1, e.z1, 2.05);
+        renderer.flashLight(e.x0, e.y0, e.z0, 9.2, [1.0, 0.72, 0.28], 0.16);
+        renderer.spawnSmoke(e.x0, e.y0, e.z0, 5, 0.85, 0.26);
+        renderer.addShake(0.24);
+        audio.play(1, 0.28, 0.03);
+      } else if (e.kind === 3) {
+        // HE Shell / Artillery detonation
+        const isArt = e.z1 > 0.5;
+        renderer.spawnExplosion(e.x0, e.y0, e.z0, e.x1);
+        renderer.addDecal(e.x0, e.z0, 1.45 * e.x1, [0.06, 0.05, 0.05], 0, 11.0);
+        renderer.addShake(0.30 * e.x1);
+        if (e.val > 0.5) {
+          renderer.addPopup(e.x0, 1.95, e.z0, isArt ? `-${Math.round(e.val)} HE` : `-${Math.round(e.val)}`, '#fde047');
+        }
+        audio.play(isArt ? 2 : 1, 0.26, 0.05);
+      } else if (e.kind === 4) {
+        // Hellbrute Molten Great-Axe cleave
+        renderer.spawnSlashArc(e.x0, 0.0, e.z0, e.y1, [1.0, 0.36, 0.08], 1.85);
+        renderer.spawnSparks(e.y0, 1.15, e.x1, [1.0, 0.42, 0.12], 12, 5.5, 0.26, 0.30);
+        renderer.addPopup(e.y0, 2.0, e.x1, `-${Math.round(e.z1)}`, '#f87171');
+        renderer.addShake(0.16);
+        audio.play(3, 0.24, 0.05);
+      } else if (e.kind === 5) {
+        // HE Airstrike target lock
+        airstrikeMarker = { x: e.x0, z: e.z0, r: e.x1, life: 1.2 };
+        audio.play(4, 0.20, 0.02);
+        audio.play(2, 0.22, 0.02);
+      } else if (e.kind === 6) {
+        // Slice 02 Canyon Turbine Nitro exhaust
+        renderer.spawnMuzzleFlash(e.x0 + e.x1 * 1.65, 0.62, e.z0 + e.z1 * 1.65, e.x1, e.z1, 1.15);
+        renderer.spawnSmoke(e.x0 + e.x1 * 1.75, 0.55, e.z0 + e.z1 * 1.75, 2, 0.65, 0.20);
+        if (nowMs - lastNitroSfxAt > 360) {
+          lastNitroSfxAt = nowMs;
+          audio.play(5, 0.16, 0.04);
+        }
+      }
+    }
+  }
+
+  triggerFxPreset = (fxObj, atCursor = false) => {
+    if (!blood) return;
+    audio.unlock();
+    renderer.pipeline.inspectedModelId = null;
+    const hit = atCursor ? renderer.pickGround(mouseCssX, mouseCssY) : null;
+    const tx = hit ? hit.x : (blood.sliceId === 1 ? renderer.camTarget[0] + 3.5 : 0.5);
+    const tz = hit ? hit.z : 0.0;
+    blood.spawnFxPreset(fxObj.presetIdx, tx, 0.1, tz);
+
+    if (fxObj.presetIdx === 0 || fxObj.presetIdx === 2 || fxObj.presetIdx === 7) {
+      const sc = fxObj.presetIdx === 7 ? 2.2 : 1.45;
+      renderer.flashLight(tx, 1.8, tz, 16.0 * sc, [1.0, 0.62, 0.20], 0.36);
+      renderer.addDecal(tx, tz, 2.2 * sc, [0.05, 0.04, 0.04], 0, 12.0);
+      renderer.addShake(0.32 * Math.min(1.5, sc));
+    } else if (fxObj.presetIdx === 1 || fxObj.presetIdx === 5) {
+      renderer.flashLight(tx, 1.6, tz, 12.0, [1.0, 0.44, 0.16], 0.28);
+    }
+    if (fxObj.sfxIdx !== undefined) {
+      audio.play(fxObj.sfxIdx, 0.26, 0.04);
+    }
+  };
+
+  function triggerStrikeAtCursor() {
+    audio.unlock();
+    const hit = renderer.pickGround(mouseCssX, mouseCssY);
+    let tx = hit ? hit.x : 4.5;
+    let tz = hit ? hit.z : 0.0;
+    if (!hit) {
+      const aliveEnemy = units.find((u) => u.alive && u.team === 1);
+      if (aliveEnemy) { tx = aliveEnemy.x; tz = aliveEnemy.z; }
+    }
+    blood.cmdAirstrike(tx, tz);
+  }
+
+  // Pointer & Tactical / Vehicle Controls on WebGL2 Canvas
+  glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  glCanvas.addEventListener('pointerdown', (e) => {
+    audio.unlock();
+    mouseCssX = e.clientX;
+    mouseCssY = e.clientY;
+
+    if (e.button === 1 || (e.button === 0 && e.altKey)) {
+      camDragging = true;
+      camLastX = e.clientX;
+      camLastY = e.clientY;
+      return;
+    }
+
+    if (renderer.pipeline.inspectedModelId) {
+      camDragging = true;
+      camLastX = e.clientX;
+      camLastY = e.clientY;
+      return;
+    }
+
+    if (blood.sliceId === 1) {
+      if (e.button === 0) mouseFireDown = true;
+      else if (e.button === 2) triggerStrikeAtCursor();
+      return;
+    }
+
+    // Slice 01: C&C RTS Squad Controls
+    if (e.button === 2 || (e.button === 0 && attackMoveArmed)) {
+      const clickedEnemy = renderer.screenToWorldUnit(e.clientX, e.clientY, units, 1);
+      if (clickedEnemy && !attackMoveArmed) {
+        blood.cmdFocus(clickedEnemy.id);
+        orderPings.push({ x: clickedEnemy.x, z: clickedEnemy.z, col: [1.0, 0.26, 0.18], life: 0.48, maxLife: 0.48 });
+        audio.play(4, 0.18, 0.03);
+      } else {
+        const g = renderer.pickGround(e.clientX, e.clientY);
+        if (g) {
+          blood.cmdMove(g.x, g.z, attackMoveArmed);
+          orderPings.push({
+            x: g.x,
+            z: g.z,
+            col: attackMoveArmed ? [1.0, 0.62, 0.20] : [0.29, 0.87, 0.50],
+            life: 0.5,
+            maxLife: 0.5,
+          });
+          audio.play(4, 0.15, 0.04);
+        }
+        attackMoveArmed = false;
+        btnModeA.classList.remove('active');
+      }
+      return;
+    }
+
+    if (e.button === 0) {
+      boxDrag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    mouseCssX = e.clientX;
+    mouseCssY = e.clientY;
+    if (camDragging) {
+      const dx = e.clientX - camLastX;
+      const dy = e.clientY - camLastY;
+      camLastX = e.clientX;
+      camLastY = e.clientY;
+      if (renderer.pipeline.inspectedModelId) {
+        renderer.turntableYaw -= dx * 0.01;
+      } else {
+        renderer.camYaw -= dx * 0.007;
+        renderer.camPitch = Math.max(0.20, Math.min(1.15, renderer.camPitch + dy * 0.006));
+      }
+      return;
+    }
+    if (boxDrag) {
+      boxDrag.x1 = e.clientX;
+      boxDrag.y1 = e.clientY;
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (e.button === 0) mouseFireDown = false;
+    if (camDragging) { camDragging = false; return; }
+    if (!boxDrag) return;
+    const { x0, y0, x1, y1 } = boxDrag;
+    boxDrag = null;
+    const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+    if (w < 7 && h < 7) {
+      const enemy = renderer.screenToWorldUnit(x1, y1, units, 1);
+      if (enemy) {
+        blood.cmdFocus(enemy.id);
+        orderPings.push({ x: enemy.x, z: enemy.z, col: [1.0, 0.26, 0.18], life: 0.45, maxLife: 0.45 });
+        audio.play(4, 0.18, 0.03);
+        return;
+      }
+      const ally = renderer.screenToWorldUnit(x1, y1, units, 0);
+      if (ally) {
+        blood.selectSingle(ally.id);
+        audio.play(4, 0.14, 0.02);
+      }
+      return;
+    }
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
+    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    let mask = 0;
+    for (const u of units) {
+      if (!u.alive || u.team !== 0) continue;
+      const p = renderer.getUnitScreenPos(u);
+      if (p && p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY) {
+        mask |= (1 << u.id);
+      }
+    }
+    if (mask !== 0) {
+      blood.selectBox(mask);
+      audio.play(4, 0.16, 0.02);
+    }
+  });
+
+  glCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    renderer.camDist = Math.max(8.0, Math.min(34.0, renderer.camDist + e.deltaY * 0.014));
+  }, { passive: false });
+
+  // Keyboard shortcuts & Slice 02 WASD Tank Driving
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    keys.add(e.code);
+
+    if (e.code === 'Digit1') {
+      if (blood.sliceId === 0) { blood.selectMode(0); audio.unlock(); audio.play(4, 0.15, 0.02); }
+    } else if (e.code === 'Digit2') {
+      if (blood.sliceId === 0) { blood.selectMode(1); audio.unlock(); audio.play(4, 0.15, 0.02); }
+    } else if (e.code === 'Digit3') {
+      if (blood.sliceId === 0) { blood.selectMode(2); audio.unlock(); audio.play(4, 0.15, 0.02); }
+    } else if (e.code === 'KeyA' && blood.sliceId === 0) {
+      attackMoveArmed = !attackMoveArmed;
+      btnModeA.classList.toggle('active', attackMoveArmed);
+    } else if (e.code === 'KeyQ') {
+      triggerStrikeAtCursor();
+    } else if (e.code === 'KeyF') {
+      const fx = renderer.pipeline.fxList[renderer.pipeline.activeFxIdx] || renderer.pipeline.fxList[0];
+      triggerFxPreset(fx, true);
+    } else if (e.code === 'KeyV') {
+      applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup');
+    } else if (e.code === 'KeyR') {
+      switchSlice(blood.sliceId, blood.seed + 1);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+
+  // Command bar tactile buttons
+  btnModeA.addEventListener('click', () => {
+    audio.unlock();
+    if (blood.sliceId === 0) {
+      attackMoveArmed = !attackMoveArmed;
+      btnModeA.classList.toggle('active', attackMoveArmed);
+    } else {
+      // Short manual boost pulse in Slice 02 for touch/button testing
+      keys.add('ShiftLeft');
+      btnModeA.classList.add('active');
+      setTimeout(() => { keys.delete('ShiftLeft'); btnModeA.classList.remove('active'); }, 650);
+    }
+  });
+
+  btnStrike.addEventListener('click', () => triggerStrikeAtCursor());
+  btnCam.addEventListener('click', () => applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup'));
+  btnReset.addEventListener('click', () => switchSlice(blood.sliceId, blood.seed + 1));
+
+  function updateHudDom() {
+    const kills = blood.kills();
+    const wave = blood.wave();
+    statusScoreEl.textContent = `${kills} Kills · Wave ${wave}`;
+
+    const cd = blood.strikeCdSec();
+    cdStrikeEl.textContent = cd > 0.05 ? `${cd.toFixed(1)}s` : 'READY';
+    btnStrike.disabled = cd > 0.05;
+    btnStrike.style.opacity = cd > 0.05 ? '0.68' : '1';
+
+    if (blood.sliceId === 1) {
+      const hero = units[0];
+      const hpPct = hero && hero.alive ? Math.round((hero.hp / Math.max(1, hero.maxHp)) * 100) : 0;
+      selCountEl.textContent = `${hpPct}%`;
+      selLabelEl.textContent = 'M41 Interceptor';
+      btnModeA.classList.toggle('active', keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    } else {
+      let selN = 0, hasTank = false, hasMarine = false;
+      for (const u of units) {
+        if (u.alive && u.team === 0 && u.selected) {
+          selN++;
+          if (u.kind === 1) hasTank = true;
+          else hasMarine = true;
+        }
+      }
+      selCountEl.textContent = String(selN);
+      selLabelEl.textContent = hasTank && hasMarine
+        ? 'Combined Squad'
+        : hasTank
+          ? 'M41 Bulldog Tank'
+          : hasMarine
+            ? 'SCAR-H Marines'
+            : 'No Unit Selected';
+    }
+  }
+
+  function feedVehicleInputToBlood() {
+    if (blood.sliceId !== 1) return;
+    const throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const fire = mouseFireDown || keys.has('Space');
+    const g = renderer.pickGround(mouseCssX, mouseCssY);
+    const hero = units[0];
+    const aimX = g ? g.x : (hero ? hero.x + 9.0 : 8.0);
+    const aimZ = g ? g.z : (hero ? hero.z : 0.0);
+    blood.setVehicleInput(throttle, steer, boost, fire, aimX, aimZ);
+
+    // Smooth chase camera tracks the player M41 Interceptor Tank in Slice 02
+    if (hero && hero.alive && !renderer.pipeline.inspectedModelId) {
+      renderer.camTarget[0] += (hero.x * 0.72 - renderer.camTarget[0]) * 0.10;
+      renderer.camTarget[2] += (hero.z * 0.65 - renderer.camTarget[2]) * 0.10;
+    }
+  }
+
+  // Expose deterministic automation & inspection handle for tests and look-dev scripting
+  window.__artery = {
+    blood,
+    renderer,
+    pipeline: renderer.pipeline,
+    studioUI,
+    setSlice: (idx) => switchSlice(idx),
+    setShader: (id) => { renderer.pipeline.setShaderById(id); studioUI.render(); },
+    setLighting: (id) => { renderer.pipeline.setLightingById(id); studioUI.render(); },
+    inspectModel: (id, meshDebug = 0) => {
+      renderer.pipeline.inspectedModelId = id;
+      renderer.pipeline.meshDebugMode = meshDebug;
+      studioUI.setTab('models');
+    },
+    setMeshDebug: (m) => { renderer.pipeline.meshDebugMode = m; studioUI.render(); },
+    setSplit: (enabled, x = 0.5) => {
+      renderer.pipeline.splitEnabled = Boolean(enabled);
+      renderer.pipeline.splitX = x;
+      studioUI.render();
+    },
+    vote: (id, v) => { renderer.pipeline.setVote(id, v); studioUI.render(); },
+    spawnFx: (idOrIdx, x = 0.0, z = 0.0) => {
+      const idx = typeof idOrIdx === 'number'
+        ? idOrIdx
+        : renderer.pipeline.fxList.findIndex((f) => f.id === idOrIdx);
+      const fx = renderer.pipeline.fxList[Math.max(0, idx)] || renderer.pipeline.fxList[0];
+      renderer.pipeline.activeFxIdx = Math.max(0, idx);
+      blood.spawnFxPreset(fx.presetIdx, x, 0.1, z);
+      renderer.flashLight(x, 1.8, z, 16.0, [1.0, 0.62, 0.20], 0.35);
+      studioUI.setTab('fx');
+      return blood.particleCount();
+    },
+    setPaused: (v) => { paused = Boolean(v); },
+    getPerf: () => ({
+      fps: renderer.pipeline.fps,
+      avgMs: renderer.pipeline.avgMs,
+      low1Fps: renderer.pipeline.low1Fps,
+      ...renderer.pipeline.frameStats,
+    }),
+    getUnits: () => units.map((u) => ({ ...u })),
+  };
+
+  // Initial snapshot, URL deep-link state (?slice=1&tab=fx&shader=...&model=...&wire=1&fx=...), & Main 60 Hz Loop
+  const qp = new URLSearchParams(window.location.search);
+  if (qp.get('slice') === '1') {
+    switchSlice(1);
+  }
+  if (qp.get('shader')) {
+    renderer.pipeline.setShaderById(qp.get('shader'));
+  }
+  if (qp.get('lighting')) {
+    renderer.pipeline.setLightingById(qp.get('lighting'));
+  }
+  if (qp.get('tab')) {
+    studioUI.setTab(qp.get('tab'));
+    studioUI.setDrawerOpen(true);
+  }
+  if (qp.get('model')) {
+    renderer.pipeline.inspectedModelId = qp.get('model');
+    renderer.pipeline.meshDebugMode = qp.get('wire') === '1' ? 1 : Number(qp.get('mesh') || '0');
+    studioUI.setTab('models');
+    studioUI.setDrawerOpen(true);
+  }
+  if (qp.get('fx')) {
+    const idx = renderer.pipeline.fxList.findIndex((f) => f.id === qp.get('fx'));
+    const fx = renderer.pipeline.fxList[Math.max(0, idx)] || renderer.pipeline.fxList[0];
+    renderer.pipeline.activeFxIdx = Math.max(0, idx);
+    blood.spawnFxPreset(fx.presetIdx, 0.5, 0.1, 0.0);
+    renderer.flashLight(0.5, 1.8, 0.0, 18.0, [1.0, 0.62, 0.20], 0.36);
+    studioUI.setTab('fx');
+    studioUI.setDrawerOpen(true);
+  }
+  studioUI.render();
+  syncSnapshotFromWasm();
+  updateHudDom();
+
+  let acc = 0;
+  let lastTs = performance.now();
+
+  function frame(now) {
+    const rawDtMs = Math.max(0.5, now - lastTs);
+    const dt = Math.min(0.1, rawDtMs / 1000);
+    lastTs = now;
+
+    if (!paused && !renderer.pipeline.inspectedModelId) {
+      acc += dt;
+      let steps = 0;
+      while (acc >= FIXED_DT && steps < 4) {
+        feedVehicleInputToBlood();
+        blood.step();
+        processSimEvents(now);
+        acc -= FIXED_DT;
+        steps++;
+      }
+      syncSnapshotFromWasm();
+
+      // Auto-advance skirmish wave in Slice 01 if one side clears the bridge so look-dev stays alive
+      let alliesAlive = 0, demonsAlive = 0;
+      for (const u of units) {
+        if (!u.alive) continue;
+        if (u.team === 0) alliesAlive++;
+        else demonsAlive++;
+      }
+      if (alliesAlive === 0 || demonsAlive === 0) {
+        waveResetTimer += dt;
+        if (waveResetTimer > 2.2) {
+          waveResetTimer = 0;
+          blood.reset(blood.sliceId, blood.seed + 1);
+          syncSnapshotFromWasm();
+        }
+      } else {
+        waveResetTimer = 0;
+      }
+    }
+
+    for (let i = orderPings.length - 1; i >= 0; i--) {
+      orderPings[i].life -= dt;
+      if (orderPings[i].life <= 0) orderPings.splice(i, 1);
+    }
+    if (airstrikeMarker) {
+      airstrikeMarker.life -= dt;
+      if (airstrikeMarker.life <= 0) airstrikeMarker = null;
+    }
+
+    let particleSnap = null;
+    if (!renderer.pipeline.inspectedModelId) {
+      particleSnap = blood.stepAndPackParticles(paused ? 0.001 : dt, renderer.camPos);
+    }
+
+    renderer.render(dt, {
+      sliceId: blood.sliceId,
+      checksum: blood.checksum(),
+      focusIdx: blood.focusIdx(),
+      units,
+      projectiles,
+      lasers,
+      orderPings,
+      airstrikeMarker,
+      particleSnap,
+      box: boxDrag,
+    }, rawDtMs);
+
+    studioUI.updateTelemetry(now);
+    updateHudDom();
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+boot().catch((err) => {
+  console.error('Artery boot failed:', err);
+  const msg = document.getElementById('loader-msg');
+  if (msg) msg.textContent = `Boot error: ${err.message}`;
+});
