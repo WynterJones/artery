@@ -1,0 +1,11 @@
+{
+  "commands": {
+    "test": null,
+    "build": null,
+    "lint": null
+  },
+  "name": "artery",
+  "packageManager": null,
+  "stack": "generic",
+  "version": "3.5.0-go"
+}

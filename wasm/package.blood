@@ -1,0 +1,39 @@
+Package {
+    name: "artery_wasm"
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "artery_create",
+            "artery_destroy",
+            "artery_reset",
+            "artery_step",
+            "artery_checksum",
+            "artery_tick",
+            "artery_kills",
+            "artery_wave",
+            "artery_strike_cd_ms",
+            "artery_focus_idx",
+            "artery_select_mode",
+            "artery_select_single",
+            "artery_select_box",
+            "artery_cmd_move",
+            "artery_cmd_focus",
+            "artery_cmd_airstrike",
+            "artery_set_vehicle_input",
+            "artery_unit_stride",
+            "artery_proj_stride",
+            "artery_evt_stride",
+            "artery_copy_units",
+            "artery_copy_projs",
+            "artery_copy_events",
+            "artery_clear_events",
+            "artery_fill_lut3d",
+            "artery_sfx_len",
+            "artery_synth_sfx",
+            "artery_extrude_poly"
+        ]
+    }
+    deps: [
+        Dep { name: "artery_core", source: .Path { path: "../core" } }
+    ]
+}

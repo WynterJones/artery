@@ -1,0 +1,920 @@
+namespace artery_core;
+
+// Artery Multi-Slice Deterministic Simulation Host (60 Hz Q16.16 Fixed-Point)
+// Runs multiple playable vertical slices inside one shared Blood WASM & Native engine:
+//   - SLICE_OVERPASS_RTS (0): "Sector 04 Overpass" — C&C Combined-Arms Lane Micro (1 M41 Tank + 3 SCAR-H Marines vs 4 Molten-Axe Hellbrutes)
+//   - SLICE_CANYON_BLITZ (1): "Iron Canyon Blitz" — Direct 3rd-Person PS2 Armored Tank Action (WASD Drive + Nitro Drift + 360 Mouse Turret vs Demon Ambushers)
+
+pub const SLICE_OVERPASS_RTS: u32 = 0u32
+pub const SLICE_CANYON_BLITZ: u32 = 1u32
+
+pub const KIND_MARINE: u8 = 0u8
+pub const KIND_TANK: u8 = 1u8
+pub const KIND_HELLBRUTE: u8 = 2u8
+
+pub const ANIM_IDLE: u8 = 0u8
+pub const ANIM_RUN: u8 = 1u8
+pub const ANIM_ATTACK: u8 = 2u8
+pub const ANIM_ABILITY: u8 = 3u8
+pub const ANIM_HIT: u8 = 4u8
+pub const ANIM_STUN: u8 = 5u8
+pub const ANIM_DEAD: u8 = 6u8
+
+pub const EVT_RIFLE_SHOT: u8 = 1u8
+pub const EVT_TANK_FIRE: u8 = 2u8
+pub const EVT_HE_EXPLODE: u8 = 3u8
+pub const EVT_AXE_CLEAVE: u8 = 4u8
+pub const EVT_AIRSTRIKE: u8 = 5u8
+pub const EVT_NITRO: u8 = 6u8
+
+// Flat snapshot strides across WASM TypedArray boundary (zero GC!)
+pub const UNIT_STRIDE: u64 = 16u64
+pub const PROJ_STRIDE: u64 = 8u64
+pub const EVT_STRIDE: u64  = 8u64
+
+@derive(Copy)
+pub struct SimUnit {
+    pub handle: Handle
+    pub alive: bool
+    pub team: u8
+    pub kind: u8
+    pub x: i32          // Q16.16 meters
+    pub z: i32          // Q16.16 meters
+    pub vx: i32         // Q16.16 m/s (vehicle momentum in Slice 02)
+    pub vz: i32
+    pub yaw: i32        // 0..4095
+    pub turret_yaw: i32 // 0..4095
+    pub hp: i32
+    pub max_hp: i32
+    pub spd: i32        // Q16.16 m/s
+    pub range_q: i32
+    pub radius_q: i32
+    pub dmg: i32
+    pub atk_cd: i32     // ticks remaining (60 ticks = 1.0s)
+    pub burst_left: i32
+    pub burst_gap: i32
+    pub anim_state: u8
+    pub anim_tick: i32
+    pub anim_dur: i32
+    pub recoil_q: i32
+    pub flash_q: i32
+    pub stun_ticks: i32
+    pub selected: bool
+    pub has_move: bool
+    pub attack_move: bool
+    pub tx: i32
+    pub tz: i32
+    pub target_idx: i32 // -1 = none
+    pub hit_pending: bool
+    pub scale_q: i32
+}
+
+@derive(Copy)
+pub struct SimProj {
+    pub active: bool
+    pub kind: u8 // 0 = tank_he, 1 = artillery_shell
+    pub delay_ticks: i32
+    pub x: i32
+    pub y: i32
+    pub z: i32
+    pub vx: i32
+    pub vy: i32
+    pub vz: i32
+    pub life_ticks: i32
+    pub dmg: i32
+    pub splash_q: i32
+    pub stun_ticks: i32
+}
+
+@derive(Copy)
+pub struct SimEvent {
+    pub kind: u8
+    pub x0: f32
+    pub y0: f32
+    pub z0: f32
+    pub x1: f32
+    pub y1: f32
+    pub z1: f32
+    pub val: f32
+}
+
+@derive(Copy)
+pub struct VehicleInput {
+    pub throttle: i32 // -1..+1
+    pub steer: i32    // -1..+1
+    pub boost: bool
+    pub fire: bool
+    pub aim_x_q: i32
+    pub aim_z_q: i32
+}
+
+pub struct EngineWorld {
+    pub slice_id: u32
+    pub seed: u32
+    pub rng: u32
+    pub tick: u32
+    pub pool: HandlePool
+    pub units: Vec<SimUnit>
+    pub projs: Vec<SimProj>
+    pub events: Vec<SimEvent>
+    pub focus_enemy_idx: i32
+    pub strike_cd_ticks: i32
+    pub score_kills: u32
+    pub wave_num: u32
+    pub veh_in: VehicleInput
+}
+
+fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_4096: i32, scale_milli: i32) -> SimUnit {
+    let hp = if kind == KIND_TANK { 760 } else if kind == KIND_HELLBRUTE { 440 } else { 225 }
+    let spd_m = if kind == KIND_TANK { 3600 } else if kind == KIND_HELLBRUTE { 4350 } else { 5350 }
+    let rng_m = if kind == KIND_TANK { 13800 } else if kind == KIND_HELLBRUTE { 2450 } else { 10400 }
+    let rad_m = if kind == KIND_TANK { 1550 } else if kind == KIND_HELLBRUTE { 920 } else { 680 }
+    let dmg   = if kind == KIND_TANK { 96 } else if kind == KIND_HELLBRUTE { 34 } else { 15 }
+    SimUnit {
+        handle: h,
+        alive: true,
+        team: team,
+        kind: kind,
+        x: milli_to_q(xm_milli),
+        z: milli_to_q(zm_milli),
+        vx: 0,
+        vz: 0,
+        yaw: yaw_4096,
+        turret_yaw: yaw_4096,
+        hp: hp,
+        max_hp: hp,
+        spd: milli_to_q(spd_m),
+        range_q: milli_to_q(rng_m),
+        radius_q: milli_to_q(rad_m),
+        dmg: dmg,
+        atk_cd: 12,
+        burst_left: 0,
+        burst_gap: 0,
+        anim_state: ANIM_IDLE,
+        anim_tick: 0,
+        anim_dur: 60,
+        recoil_q: 0,
+        flash_q: 0,
+        stun_ticks: 0,
+        selected: team == 0u8,
+        has_move: false,
+        attack_move: team == 1u8,
+        tx: 0,
+        tz: 0,
+        target_idx: -1,
+        hit_pending: false,
+        scale_q: milli_to_q(scale_milli),
+    }
+}
+
+pub fn world_new(seed: u32, slice_id: u32) -> EngineWorld {
+    let w = EngineWorld {
+        slice_id: slice_id,
+        seed: seed,
+        rng: if seed == 0u32 { 1337u32 } else { seed },
+        tick: 0u32,
+        pool: pool_new(32u32),
+        units: Vec.new<SimUnit>(),
+        projs: Vec.new<SimProj>(),
+        events: Vec.new<SimEvent>(),
+        focus_enemy_idx: -1,
+        strike_cd_ticks: 0,
+        score_kills: 0u32,
+        wave_num: 1u32,
+        veh_in: VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 },
+    }
+    world_reset(mut w, seed, slice_id)
+    w
+}
+
+fn spawn_world_unit(mut w: EngineWorld, team: u8, kind: u8, xm: i32, zm: i32, yaw: i32, scale_m: i32) -> u32 {
+    let h = pool_alloc(mut w.pool)
+    let u = make_unit(h, team, kind, xm, zm, yaw, scale_m)
+    let idx = h.index.to_u64()
+    let need = idx + 1u64
+    if w.units.len() < need {
+        w.units.reserve(need - w.units.len())
+        while w.units.len() < need {
+            w.units.push(u)
+        }
+    }
+    w.units[idx] = u
+    h.index
+}
+
+pub fn world_reset(mut w: EngineWorld, seed: u32, slice_id: u32) {
+    w.slice_id = slice_id
+    w.seed = seed
+    w.rng = if seed == 0u32 { 1337u32 } else { seed }
+    w.tick = 0u32
+    w.pool = pool_new(32u32)
+    w.units.clear()
+    w.projs.clear()
+    w.events.clear()
+    w.focus_enemy_idx = -1
+    w.strike_cd_ticks = 0
+    w.score_kills = 0u32
+    w.wave_num = 1u32
+    w.veh_in = VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 }
+
+    if slice_id == SLICE_OVERPASS_RTS {
+        // Slice 01: 1 M41 Bulldog Tank + 3 SCAR-H Marines vs 4 Molten-Axe Hellbrutes
+        let _t0 = spawn_world_unit(mut w, 0u8, KIND_TANK,   -7000,   200,    0,  960)
+        let _m1 = spawn_world_unit(mut w, 0u8, KIND_MARINE, -9800, -2400,    0, 1040)
+        let _m2 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-10400,     0,    0, 1060)
+        let _m3 = spawn_world_unit(mut w, 0u8, KIND_MARINE, -9800,  2400,    0, 1040)
+        w.units[1u64].atk_cd = 9
+        w.units[2u64].atk_cd = 24
+        w.units[3u64].atk_cd = 38
+
+        let _d1 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 5800, -2500, 2048, 1040)
+        let d2  = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 4200,   100, 2048, 1140)
+        let _d3 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 6200,  2600, 2048, 1040)
+        let _d4 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 9200,  -600, 2048, 1060)
+        w.units[d2.to_u64()].hp = 540
+        w.units[d2.to_u64()].max_hp = 540
+        w.units[d2.to_u64()].dmg = 40
+    } else {
+        // Slice 02: Iron Canyon Tank Blitz — Heavy Hero M41 Interceptor Tank + Wingman Marine Escort vs Canyon Demon Pack!
+        let t0 = spawn_world_unit(mut w, 0u8, KIND_TANK, -11500, 0, 0, 1040)
+        w.units[t0.to_u64()].hp = 1200
+        w.units[t0.to_u64()].max_hp = 1200
+        w.units[t0.to_u64()].spd = milli_to_q(7400)
+        w.units[t0.to_u64()].range_q = milli_to_q(18000)
+
+        let _d1 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  2500, -3100, 2048, 1050)
+        let _d2 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  5500,  2800, 2048, 1080)
+        let _d3 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  9800,  -400, 2048, 1150)
+        let _d4 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 13200,  2100, 2048, 1050)
+    }
+}
+
+fn clamp_arena(slice_id: u32, kind: u8, x: i32, z: i32) -> (i32, i32) {
+    let max_x = if slice_id == SLICE_CANYON_BLITZ { 16500 * ONE / 1000 } else { 15200 * ONE / 1000 }
+    let max_z_m = if slice_id == SLICE_CANYON_BLITZ {
+        if kind == KIND_TANK { 5200 } else { 5600 }
+    } else {
+        if kind == KIND_TANK { 3800 } else { 4600 }
+    }
+    let max_z = milli_to_q(max_z_m)
+    (qclamp(x, -max_x, max_x), qclamp(z, -max_z, max_z))
+}
+
+fn push_evt(mut w: EngineWorld, kind: u8, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, val: f32) {
+    if w.events.len() < 64u64 {
+        w.events.push(SimEvent { kind: kind, x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, val: val })
+    }
+}
+
+pub fn world_trigger_airstrike(mut w: EngineWorld, tx_q: i32, tz_q: i32) {
+    if w.strike_cd_ticks > 0 { return }
+    w.strike_cd_ticks = 330 // 5.5s cooldown
+    let cx = qclamp(tx_q, -14 * ONE, 14 * ONE)
+    let cz = qclamp(tz_q, -4 * ONE, 4 * ONE)
+    push_evt(mut w, EVT_AIRSTRIKE, q_to_f32(cx), 0.1f32, q_to_f32(cz), 3.6f32, 0.0f32, 0.0f32, 1.0f32)
+
+    let u_i: u64 = 0u64
+    while u_i < w.units.len() {
+        if w.units[u_i].alive && w.units[u_i].team == 0u8 && w.units[u_i].selected && w.units[u_i].kind == KIND_MARINE {
+            w.units[u_i].anim_state = ANIM_ABILITY
+            w.units[u_i].anim_tick = 0
+            w.units[u_i].anim_dur = 28
+        }
+        u_i = u_i + 1u64
+    }
+
+    let k: i32 = 0
+    while k < 3 {
+        let ox = if k == 0 { 0 } else if k == 1 { milli_to_q(1350) } else { milli_to_q(-1150) }
+        let oz = if k == 0 { 0 } else if k == 1 { milli_to_q(-1150) } else { milli_to_q(1300) }
+        let ix = qclamp(cx + ox, -14 * ONE, 14 * ONE)
+        let iz = qclamp(cz + oz, -4 * ONE, 4 * ONE)
+        // 20 ticks flight from (-9m, +16.5m, -1.5m)
+        w.projs.push(SimProj {
+            active: true,
+            kind: 1u8,
+            delay_ticks: 13 + k * 9,
+            x: ix - 9 * ONE,
+            y: milli_to_q(16500),
+            z: iz - milli_to_q(1500),
+            vx: (9 * ONE) / 20,
+            vy: -milli_to_q(16500) / 20,
+            vz: milli_to_q(1500) / 20,
+            life_ticks: 21,
+            dmg: 92,
+            splash_q: milli_to_q(3800),
+            stun_ticks: 90,
+        })
+        k = k + 1
+    }
+}
+
+pub fn world_issue_move(mut w: EngineWorld, wx_q: i32, wz_q: i32, attack_move: bool) {
+    w.focus_enemy_idx = -1
+    let has_tank = false
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if w.units[i].alive && w.units[i].team == 0u8 && w.units[i].selected && w.units[i].kind == KIND_TANK {
+            has_tank = true
+        }
+        i = i + 1u64
+    }
+
+    let m_slot: i32 = 0
+    let k: u64 = 0u64
+    while k < w.units.len() {
+        if w.units[k].alive && w.units[k].team == 0u8 && w.units[k].selected {
+            let ox = 0
+            let oz = 0
+            if w.units[k].kind == KIND_TANK {
+                ox = milli_to_q(900)
+            } else {
+                let base_x = if has_tank { -1950 } else { -800 }
+                ox = milli_to_q(base_x - (m_slot % 2) * 350)
+                oz = if m_slot == 0 { milli_to_q(-2050) } else if m_slot == 1 { 0 } else { milli_to_q(2050) }
+                m_slot = m_slot + 1
+            }
+            let (cx, cz) = clamp_arena(w.slice_id, w.units[k].kind, wx_q + ox, wz_q + oz)
+            w.units[k].tx = cx
+            w.units[k].tz = cz
+            w.units[k].has_move = true
+            w.units[k].attack_move = attack_move
+            w.units[k].target_idx = -1
+        }
+        k = k + 1u64
+    }
+}
+
+pub fn world_issue_focus(mut w: EngineWorld, enemy_idx: i32) {
+    if enemy_idx < 0 || enemy_idx.to_u64() >= w.units.len() { return }
+    if !w.units[enemy_idx.to_u64()].alive { return }
+    w.focus_enemy_idx = enemy_idx
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if w.units[i].alive && w.units[i].team == 0u8 && w.units[i].selected {
+            w.units[i].target_idx = enemy_idx
+            w.units[i].has_move = false
+            w.units[i].attack_move = false
+        }
+        i = i + 1u64
+    }
+}
+
+fn fire_tank_shell(mut w: EngineWorld, u_idx: u64, tx_q: i32, tz_q: i32) {
+    let u = w.units[u_idx]
+    let ty = u.turret_yaw
+    let dir_x = qcos_4096(ty)
+    let dir_z = qsin_4096(ty)
+    let piv_x = u.x - qmul(qcos_4096(u.yaw), milli_to_q(350))
+    let piv_z = u.z - qmul(qsin_4096(u.yaw), milli_to_q(350))
+    let mx = piv_x + qmul(dir_x, milli_to_q(3020))
+    let mz = piv_z + qmul(dir_z, milli_to_q(3020))
+    let my = milli_to_q(1280)
+
+    w.units[u_idx].recoil_q = ONE
+    push_evt(mut w, EVT_TANK_FIRE, q_to_f32(mx), q_to_f32(my), q_to_f32(mz), q_to_f32(dir_x), 0.0f32, q_to_f32(dir_z), 1.0f32)
+
+    let dx = tx_q - mx
+    let dz = tz_q - mz
+    let dist = qmax(HALF, qdist(mx, mz, tx_q, tz_q))
+    // Speed ~34 m/s -> 0.567 m/tick
+    let step_q = milli_to_q(567)
+    let ticks = qmax(3, qdiv(dist, step_q) / ONE + 1)
+    w.projs.push(SimProj {
+        active: true,
+        kind: 0u8,
+        delay_ticks: 0,
+        x: mx,
+        y: my,
+        z: mz,
+        vx: (dx - 0) / ticks,
+        vy: (milli_to_q(900) - my) / ticks,
+        vz: (dz - 0) / ticks,
+        life_ticks: ticks + 2,
+        dmg: u.dmg,
+        splash_q: milli_to_q(2900),
+        stun_ticks: 26,
+    })
+}
+
+fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
+    let u = w.units[u_idx]
+    let dir_x = qcos_4096(u.yaw)
+    let dir_z = qsin_4096(u.yaw)
+    let mx = u.x + qmul(dir_x, milli_to_q(1280)) - qmul(dir_z, milli_to_q(40))
+    let mz = u.z + qmul(dir_z, milli_to_q(1280)) + qmul(dir_x, milli_to_q(40))
+
+    w.rng = rng_next(w.rng)
+    let jx = (((w.rng & 255u32).to_i32() - 128) * ONE) / 480
+    w.rng = rng_next(w.rng)
+    let jz = (((w.rng & 255u32).to_i32() - 128) * ONE) / 480
+    let hx = w.units[t_idx].x + jx
+    let hz = w.units[t_idx].z + jz
+
+    w.units[u_idx].recoil_q = ONE
+    push_evt(mut w, EVT_RIFLE_SHOT, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(hx), 1.24f32, q_to_f32(hz), u.dmg.to_f32())
+
+    if w.units[t_idx].alive {
+        w.units[t_idx].hp = qmax(0, w.units[t_idx].hp - u.dmg)
+        w.units[t_idx].flash_q = milli_to_q(480)
+        if w.units[t_idx].hp <= 0 {
+            w.units[t_idx].alive = false
+            w.units[t_idx].anim_state = ANIM_DEAD
+            w.units[t_idx].anim_tick = 0
+            w.score_kills = w.score_kills + 1u32
+            let _freed = pool_free(mut w.pool, w.units[t_idx].handle)
+            push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(w.units[t_idx].x), 0.6f32, q_to_f32(w.units[t_idx].z), 0.68f32, 0.0f32, 0.0f32, 0.0f32)
+        }
+    }
+}
+
+fn detonate_he(mut w: EngineWorld, x: i32, z: i32, dmg: i32, splash_q: i32, stun_ticks: i32, is_artillery: bool) {
+    let scale = if is_artillery { 1.28f32 } else { 0.94f32 }
+    push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(x), 0.12f32, q_to_f32(z), scale, q_to_f32(splash_q), if is_artillery { 1.0f32 } else { 0.0f32 }, dmg.to_f32())
+
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if w.units[i].alive && w.units[i].team == 1u8 {
+            let d = qdist(x, z, w.units[i].x, w.units[i].z)
+            if d <= splash_q {
+                let ratio = qdiv(d, splash_q)
+                let mult = ONE - qmul(ratio, milli_to_q(450))
+                let hit_dmg = qmax(8, (dmg * mult) / ONE)
+                w.units[i].hp = qmax(0, w.units[i].hp - hit_dmg)
+                w.units[i].flash_q = ONE
+                // Knockback
+                let ang = qatan2_4096(w.units[i].z - z, w.units[i].x - x)
+                let push_q = qmul(ONE - qmul(ratio, HALF), milli_to_q(1150))
+                let (nx, nz) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(ang), push_q), w.units[i].z + qmul(qsin_4096(ang), push_q))
+                w.units[i].x = nx
+                w.units[i].z = nz
+
+                if w.units[i].hp <= 0 {
+                    w.units[i].alive = false
+                    w.units[i].anim_state = ANIM_DEAD
+                    w.units[i].anim_tick = 0
+                    w.score_kills = w.score_kills + 1u32
+                    let _freed = pool_free(mut w.pool, w.units[i].handle)
+                } else if stun_ticks > 30 {
+                    if stun_ticks > w.units[i].stun_ticks {
+                        w.units[i].stun_ticks = stun_ticks
+                    }
+                    w.units[i].anim_state = ANIM_STUN
+                    w.units[i].anim_tick = 0
+                }
+            }
+        }
+        i = i + 1u64
+    }
+}
+
+fn step_projectiles(mut w: EngineWorld) {
+    let i: u64 = 0u64
+    while i < w.projs.len() {
+        if w.projs[i].active {
+            if w.projs[i].delay_ticks > 0 {
+                w.projs[i].delay_ticks = w.projs[i].delay_ticks - 1
+            } else {
+                w.projs[i].x = w.projs[i].x + w.projs[i].vx
+                w.projs[i].y = w.projs[i].y + w.projs[i].vy
+                w.projs[i].z = w.projs[i].z + w.projs[i].vz
+                w.projs[i].life_ticks = w.projs[i].life_ticks - 1
+
+                let hit = w.projs[i].y <= milli_to_q(240) || w.projs[i].life_ticks <= 0
+                if !hit && w.projs[i].kind == 0u8 {
+                    let e: u64 = 0u64
+                    while e < w.units.len() {
+                        if w.units[e].alive && w.units[e].team == 1u8 {
+                            if qdist(w.projs[i].x, w.projs[i].z, w.units[e].x, w.units[e].z) < milli_to_q(1150) {
+                                hit = true
+                            }
+                        }
+                        e = e + 1u64
+                    }
+                }
+                if hit {
+                    let px = w.projs[i].x
+                    let pz = w.projs[i].z
+                    let pdmg = w.projs[i].dmg
+                    let pspl = w.projs[i].splash_q
+                    let pstn = w.projs[i].stun_ticks
+                    let is_art = w.projs[i].kind == 1u8
+                    w.projs[i].active = false
+                    detonate_he(mut w, px, pz, pdmg, pspl, pstn, is_art)
+                }
+            }
+        }
+        i = i + 1u64
+    }
+}
+
+pub fn world_step(mut w: EngineWorld) {
+    w.tick = w.tick + 1u32
+    if w.strike_cd_ticks > 0 { w.strike_cd_ticks = w.strike_cd_ticks - 1 }
+    step_projectiles(mut w)
+
+    // In Slice 02 (Iron Canyon Blitz), auto-spawn fresh Hellbrute ambushers when wave clears!
+    if w.slice_id == SLICE_CANYON_BLITZ {
+        let alive_demons: u32 = 0u32
+        let c: u64 = 0u64
+        while c < w.units.len() {
+            if w.units[c].alive && w.units[c].team == 1u8 { alive_demons = alive_demons + 1u32 }
+            c = c + 1u64
+        }
+        if alive_demons == 0u32 && w.units.len() > 0u64 && w.units[0u64].alive {
+            w.wave_num = w.wave_num + 1u32
+            let s: i32 = 0
+            while s < 4 {
+                w.rng = rng_next(w.rng)
+                let rx = 7500 + ((w.rng & 7u32).to_i32() * 1100)
+                w.rng = rng_next(w.rng)
+                let rz = ((w.rng & 15u32).to_i32() - 8) * 580
+                let _ni = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, rx, rz, 2048, 1060)
+                s = s + 1
+            }
+        }
+    }
+
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if !w.units[i].alive {
+            if w.units[i].anim_tick < 60 { w.units[i].anim_tick = w.units[i].anim_tick + 1 }
+            i = i + 1u64
+            continue
+        }
+
+        let rec_decay = if w.units[i].kind == KIND_TANK { 3500 } else { 10500 }
+        w.units[i].recoil_q = qmax(0, w.units[i].recoil_q - rec_decay)
+        w.units[i].flash_q = qmax(0, w.units[i].flash_q - 8800)
+        if w.units[i].atk_cd > 0 { w.units[i].atk_cd = w.units[i].atk_cd - 1 }
+
+        // Direct Player Vehicle Physics in Slice 02 (Unit 0 = Hero Interceptor Tank!)
+        if w.slice_id == SLICE_CANYON_BLITZ && i == 0u64 {
+            let inp = w.veh_in
+            let turn_rate = if inp.boost { 34 } else { 24 }
+            if inp.steer != 0 {
+                let dir_sign = if inp.throttle < 0 { -1 } else { 1 }
+                w.units[0u64].yaw = wrap_ang_4096(w.units[0u64].yaw + inp.steer * turn_rate * dir_sign)
+            }
+            let top_spd = if inp.boost { milli_to_q(11800) } else { w.units[0u64].spd }
+            let target_v = inp.throttle * (top_spd / 60)
+            let fwd_x = qcos_4096(w.units[0u64].yaw)
+            let fwd_z = qsin_4096(w.units[0u64].yaw)
+            let des_vx = qmul(fwd_x, target_v)
+            let des_vz = qmul(fwd_z, target_v)
+            // Smooth traction drift blend
+            w.units[0u64].vx = (w.units[0u64].vx * 7 + des_vx * 3) / 10
+            w.units[0u64].vz = (w.units[0u64].vz * 7 + des_vz * 3) / 10
+            let (nx, nz) = clamp_arena(w.slice_id, KIND_TANK, w.units[0u64].x + w.units[0u64].vx, w.units[0u64].z + w.units[0u64].vz)
+            w.units[0u64].x = nx
+            w.units[0u64].z = nz
+
+            if inp.boost && (w.tick % 8u32 == 0u32) {
+                push_evt(mut w, EVT_NITRO, q_to_f32(nx), 0.55f32, q_to_f32(nz), q_to_f32(-fwd_x), 0.0f32, q_to_f32(-fwd_z), 1.0f32)
+            }
+
+            // Mouse-aimed 360 turret + cannon fire!
+            let aim_ang = qatan2_4096(inp.aim_z_q - nz, inp.aim_x_q - nx)
+            w.units[0u64].turret_yaw = ang_turn_toward(w.units[0u64].turret_yaw, aim_ang, 54)
+            if inp.fire && w.units[0u64].atk_cd <= 0 {
+                fire_tank_shell(mut w, 0u64, inp.aim_x_q, inp.aim_z_q)
+                w.units[0u64].atk_cd = 68
+            }
+            i = i + 1u64
+            continue
+        }
+
+        if w.units[i].stun_ticks > 0 {
+            w.units[i].stun_ticks = w.units[i].stun_ticks - 1
+            w.units[i].anim_state = ANIM_STUN
+            w.units[i].anim_tick = (w.units[i].anim_tick + 1) % 60
+            i = i + 1u64
+            continue
+        }
+
+        if w.units[i].anim_state == ANIM_ABILITY || w.units[i].anim_state == ANIM_HIT {
+            w.units[i].anim_tick = w.units[i].anim_tick + 1
+            if w.units[i].anim_tick >= w.units[i].anim_dur {
+                w.units[i].anim_state = ANIM_IDLE
+                w.units[i].anim_tick = 0
+            }
+            if w.units[i].anim_state == ANIM_HIT {
+                i = i + 1u64
+                continue
+            }
+        }
+
+        // Resolve target enemy
+        let tgt_i = w.units[i].target_idx
+        if tgt_i >= 0 {
+            if tgt_i.to_u64() >= w.units.len() || !w.units[tgt_i.to_u64()].alive {
+                tgt_i = -1
+                w.units[i].target_idx = -1
+            }
+        }
+
+        if tgt_i < 0 && (!w.units[i].has_move || w.units[i].attack_move || w.units[i].team == 1u8 || w.units[i].kind == KIND_TANK) {
+            let best_d = if w.units[i].team == 1u8 { 28 * ONE } else { w.units[i].range_q + 3 * ONE }
+            let best_idx: i32 = -1
+            let o: u64 = 0u64
+            while o < w.units.len() {
+                if w.units[o].alive && w.units[o].team != w.units[i].team {
+                    let d = qdist(w.units[i].x, w.units[i].z, w.units[o].x, w.units[o].z)
+                    if d < best_d {
+                        best_d = d
+                        best_idx = o.to_i32()
+                    }
+                }
+                o = o + 1u64
+            }
+            tgt_i = best_idx
+        }
+
+        // Tank turret continuously slews toward target
+        if w.units[i].kind == KIND_TANK {
+            let des_ty = if tgt_i >= 0 {
+                qatan2_4096(w.units[tgt_i.to_u64()].z - w.units[i].z, w.units[tgt_i.to_u64()].x - w.units[i].x)
+            } else {
+                w.units[i].yaw
+            }
+            w.units[i].turret_yaw = ang_turn_toward(w.units[i].turret_yaw, des_ty, 28)
+        }
+
+        // Active Marine 3-round burst
+        if w.units[i].kind == KIND_MARINE && w.units[i].burst_left > 0 {
+            w.units[i].burst_gap = w.units[i].burst_gap - 1
+            if w.units[i].burst_gap <= 0 {
+                if tgt_i >= 0 && w.units[tgt_i.to_u64()].alive {
+                    let aim = qatan2_4096(w.units[tgt_i.to_u64()].z - w.units[i].z, w.units[tgt_i.to_u64()].x - w.units[i].x)
+                    w.units[i].yaw = ang_turn_toward(w.units[i].yaw, aim, 130)
+                    fire_marine_round(mut w, i, tgt_i.to_u64())
+                }
+                w.units[i].burst_left = w.units[i].burst_left - 1
+                w.units[i].burst_gap = 5
+            }
+        }
+
+        // Active Hellbrute Great-Axe melee cleave animation
+        if w.units[i].team == 1u8 && w.units[i].anim_state == ANIM_ATTACK {
+            w.units[i].anim_tick = w.units[i].anim_tick + 1
+            if w.units[i].hit_pending && w.units[i].anim_tick >= 19 {
+                w.units[i].hit_pending = false
+                if tgt_i >= 0 && w.units[tgt_i.to_u64()].alive {
+                    let tu = tgt_i.to_u64()
+                    let reach = w.units[i].range_q + w.units[tu].radius_q + milli_to_q(850)
+                    if qdist(w.units[i].x, w.units[i].z, w.units[tu].x, w.units[tu].z) <= reach {
+                        let raw_d = w.units[i].dmg
+                        let fdmg = if w.units[tu].kind == KIND_TANK { (raw_d * 65) / 100 } else { raw_d }
+                        w.units[tu].hp = qmax(0, w.units[tu].hp - fdmg)
+                        w.units[tu].flash_q = ONE
+                        push_evt(mut w, EVT_AXE_CLEAVE, q_to_f32(w.units[i].x), q_to_f32(w.units[tu].x), q_to_f32(w.units[i].z), q_to_f32(w.units[tu].z), ang_4096_to_rad(w.units[i].yaw), fdmg.to_f32(), 0.0f32)
+                        if w.units[tu].hp <= 0 {
+                            w.units[tu].alive = false
+                            w.units[tu].anim_state = ANIM_DEAD
+                            w.units[tu].anim_tick = 0
+                            let _freed = pool_free(mut w.pool, w.units[tu].handle)
+                            push_evt(mut w, EVT_HE_EXPLODE, q_to_f32(w.units[tu].x), 0.5f32, q_to_f32(w.units[tu].z), if w.units[tu].kind == KIND_TANK { 1.35f32 } else { 0.7f32 }, 0.0f32, 0.0f32, 0.0f32)
+                        } else if w.units[tu].kind != KIND_TANK && w.units[tu].anim_state == ANIM_IDLE {
+                            w.units[tu].anim_state = ANIM_HIT
+                            w.units[tu].anim_tick = 0
+                            w.units[tu].anim_dur = 15
+                        }
+                    }
+                }
+            }
+            if w.units[i].anim_tick >= w.units[i].anim_dur {
+                w.units[i].anim_state = ANIM_IDLE
+                w.units[i].anim_tick = 0
+            }
+            i = i + 1u64
+            continue
+        }
+
+        // Pure kiting / reposition move order
+        if w.units[i].team == 0u8 && w.units[i].has_move && !w.units[i].attack_move {
+            let d = qdist(w.units[i].x, w.units[i].z, w.units[i].tx, w.units[i].tz)
+            if d > milli_to_q(280) {
+                let myaw = qatan2_4096(w.units[i].tz - w.units[i].z, w.units[i].tx - w.units[i].x)
+                let turn_step = if w.units[i].kind == KIND_TANK { 34 } else { 110 }
+                w.units[i].yaw = ang_turn_toward(w.units[i].yaw, myaw, turn_step)
+                let step = w.units[i].spd / 60
+                let (nx, nz) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(myaw), step), w.units[i].z + qmul(qsin_4096(myaw), step))
+                w.units[i].x = nx
+                w.units[i].z = nz
+                if w.units[i].anim_state != ANIM_ABILITY { w.units[i].anim_state = ANIM_RUN }
+                // Tank fires on the move while repositioning!
+                if w.units[i].kind == KIND_TANK && tgt_i >= 0 {
+                    let tu = tgt_i.to_u64()
+                    let td = qdist(nx, nz, w.units[tu].x, w.units[tu].z)
+                    let aim = qatan2_4096(w.units[tu].z - nz, w.units[tu].x - nx)
+                    if td <= w.units[i].range_q && w.units[i].atk_cd <= 0 && qabs(ang_diff_4096(w.units[i].turret_yaw, aim)) < 140 {
+                        fire_tank_shell(mut w, i, w.units[tu].x, w.units[tu].z)
+                        w.units[i].atk_cd = 128
+                    }
+                }
+                i = i + 1u64
+                continue
+            } else {
+                w.units[i].has_move = false
+            }
+        }
+
+        // Engage Target
+        if tgt_i >= 0 {
+            let tu = tgt_i.to_u64()
+            let d = qdist(w.units[i].x, w.units[i].z, w.units[tu].x, w.units[tu].z)
+            let aim = qatan2_4096(w.units[tu].z - w.units[i].z, w.units[tu].x - w.units[i].x)
+            let eff_range = w.units[i].range_q + (if w.units[i].team == 1u8 { (w.units[tu].radius_q * 65) / 100 } else { 0 })
+
+            if d <= eff_range {
+                if w.units[i].kind == KIND_TANK {
+                    if w.units[i].atk_cd <= 0 && qabs(ang_diff_4096(w.units[i].turret_yaw, aim)) < 140 {
+                        fire_tank_shell(mut w, i, w.units[tu].x, w.units[tu].z)
+                        w.units[i].atk_cd = 128
+                    }
+                    w.units[i].anim_state = ANIM_IDLE
+                } else if w.units[i].kind == KIND_MARINE {
+                    w.units[i].yaw = ang_turn_toward(w.units[i].yaw, aim, 130)
+                    if w.units[i].atk_cd <= 0 {
+                        w.units[i].burst_left = 3
+                        w.units[i].burst_gap = 0
+                        w.rng = rng_next(w.rng)
+                        w.units[i].atk_cd = 52 + (w.rng & 7u32).to_i32()
+                    }
+                    if w.units[i].anim_state != ANIM_ABILITY { w.units[i].anim_state = ANIM_ATTACK }
+                    w.units[i].target_idx = tgt_i
+                } else {
+                    w.units[i].yaw = ang_turn_toward(w.units[i].yaw, aim, 95)
+                    if w.units[i].atk_cd <= 0 {
+                        w.units[i].anim_state = ANIM_ATTACK
+                        w.units[i].anim_tick = 0
+                        w.units[i].anim_dur = 45
+                        w.units[i].hit_pending = true
+                        w.units[i].target_idx = tgt_i
+                        w.units[i].atk_cd = 74
+                    } else {
+                        w.units[i].anim_state = ANIM_IDLE
+                    }
+                }
+                i = i + 1u64
+                continue
+            }
+
+            // Chase into range
+            let turn_step = if w.units[i].kind == KIND_TANK { 34 } else { 95 }
+            w.units[i].yaw = ang_turn_toward(w.units[i].yaw, aim, turn_step)
+            let step = w.units[i].spd / 60
+            let (nx, nz) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(aim), step), w.units[i].z + qmul(qsin_4096(aim), step))
+            w.units[i].x = nx
+            w.units[i].z = nz
+            w.units[i].anim_state = ANIM_RUN
+            i = i + 1u64
+            continue
+        }
+
+        // Attack-move destination advance
+        if w.units[i].has_move {
+            let d = qdist(w.units[i].x, w.units[i].z, w.units[i].tx, w.units[i].tz)
+            if d > milli_to_q(280) {
+                let myaw = qatan2_4096(w.units[i].tz - w.units[i].z, w.units[i].tx - w.units[i].x)
+                w.units[i].yaw = ang_turn_toward(w.units[i].yaw, myaw, 95)
+                let step = w.units[i].spd / 60
+                let (nx, nz) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(myaw), step), w.units[i].z + qmul(qsin_4096(myaw), step))
+                w.units[i].x = nx
+                w.units[i].z = nz
+                w.units[i].anim_state = ANIM_RUN
+            } else {
+                w.units[i].has_move = false
+                w.units[i].attack_move = false
+                w.units[i].anim_state = ANIM_IDLE
+            }
+        } else if w.units[i].anim_state != ANIM_ABILITY {
+            w.units[i].anim_state = ANIM_IDLE
+        }
+        i = i + 1u64
+    }
+
+    // Soft mass-weighted collision separation
+    let a: u64 = 0u64
+    while a < w.units.len() {
+        if w.units[a].alive {
+            let b = a + 1u64
+            while b < w.units.len() {
+                if w.units[b].alive {
+                    let min_d = w.units[a].radius_q + w.units[b].radius_q
+                    let d = qdist(w.units[a].x, w.units[a].z, w.units[b].x, w.units[b].z)
+                    if d > 64 && d < min_d {
+                        let overlap = min_d - d
+                        let ang = qatan2_4096(w.units[b].z - w.units[a].z, w.units[b].x - w.units[a].x)
+                        let wa = if w.units[a].kind == KIND_TANK { 15 } else { 50 }
+                        let wb = if w.units[b].kind == KIND_TANK { 15 } else { 50 }
+                        let wsum = wa + wb
+                        let push_a = (overlap * wa) / wsum
+                        let push_b = (overlap * wb) / wsum
+                        let (ax, az) = clamp_arena(w.slice_id, w.units[a].kind, w.units[a].x - qmul(qcos_4096(ang), push_a), w.units[a].z - qmul(qsin_4096(ang), push_a))
+                        let (bx, bz) = clamp_arena(w.slice_id, w.units[b].kind, w.units[b].x + qmul(qcos_4096(ang), push_b), w.units[b].z + qmul(qsin_4096(ang), push_b))
+                        w.units[a].x = ax
+                        w.units[a].z = az
+                        w.units[b].x = bx
+                        w.units[b].z = bz
+                    }
+                }
+                b = b + 1u64
+            }
+        }
+        a = a + 1u64
+    }
+}
+
+pub fn world_checksum(w: EngineWorld) -> u32 {
+    let h: u32 = 2166136261u32
+    h = hash_mix(h, w.tick)
+    h = hash_mix(h, w.rng)
+    h = hash_mix(h, w.score_kills)
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        let u = w.units[i]
+        h = hash_mix(h, if u.alive { 1u32 } else { 0u32 })
+        h = hash_i32(h, u.x)
+        h = hash_i32(h, u.z)
+        h = hash_i32(h, u.hp)
+        h = hash_i32(h, u.yaw)
+        h = hash_i32(h, u.turret_yaw)
+        i = i + 1u64
+    }
+    h
+}
+
+pub fn world_copy_units(w: EngineWorld, mut out: [f32]) -> u32 {
+    let written: u32 = 0u32
+    let cap = (out.len() / UNIT_STRIDE).to_u32()
+    let i: u64 = 0u64
+    while i < w.units.len() && written < cap {
+        let u = w.units[i]
+        let base = written.to_u64() * UNIT_STRIDE
+        let anim_t = if u.anim_dur > 0 { u.anim_tick.to_f32() / u.anim_dur.to_f32() } else { 0.0f32 }
+        out[base]         = i.to_f32()
+        out[base + 1u64]  = u.team.to_f32()
+        out[base + 2u64]  = u.kind.to_f32()
+        out[base + 3u64]  = if u.alive { 1.0f32 } else { 0.0f32 }
+        out[base + 4u64]  = q_to_f32(u.x)
+        out[base + 5u64]  = q_to_f32(u.z)
+        out[base + 6u64]  = ang_4096_to_rad(u.yaw)
+        out[base + 7u64]  = ang_4096_to_rad(u.turret_yaw)
+        out[base + 8u64]  = u.hp.to_f32()
+        out[base + 9u64]  = u.max_hp.to_f32()
+        out[base + 10u64] = u.anim_state.to_f32()
+        out[base + 11u64] = anim_t
+        out[base + 12u64] = q_to_f32(u.recoil_q)
+        out[base + 13u64] = q_to_f32(u.flash_q)
+        out[base + 14u64] = if u.selected { 1.0f32 } else { 0.0f32 }
+        out[base + 15u64] = u.target_idx.to_f32()
+        written = written + 1u32
+        i = i + 1u64
+    }
+    written
+}
+
+pub fn world_copy_projs(w: EngineWorld, mut out: [f32]) -> u32 {
+    let written: u32 = 0u32
+    let cap = (out.len() / PROJ_STRIDE).to_u32()
+    let i: u64 = 0u64
+    while i < w.projs.len() && written < cap {
+        let p = w.projs[i]
+        if p.active && p.delay_ticks <= 0 {
+            let base = written.to_u64() * PROJ_STRIDE
+            out[base]        = p.kind.to_f32()
+            out[base + 1u64] = q_to_f32(p.x)
+            out[base + 2u64] = q_to_f32(p.y)
+            out[base + 3u64] = q_to_f32(p.z)
+            out[base + 4u64] = q_to_f32(p.vx) * 60.0f32
+            out[base + 5u64] = q_to_f32(p.vy) * 60.0f32
+            out[base + 6u64] = q_to_f32(p.vz) * 60.0f32
+            out[base + 7u64] = p.life_ticks.to_f32()
+            written = written + 1u32
+        }
+        i = i + 1u64
+    }
+    written
+}
+
+pub fn world_copy_events(w: EngineWorld, mut out: [f32]) -> u32 {
+    let written: u32 = 0u32
+    let cap = (out.len() / EVT_STRIDE).to_u32()
+    let i: u64 = 0u64
+    while i < w.events.len() && written < cap {
+        let e = w.events[i]
+        let base = written.to_u64() * EVT_STRIDE
+        out[base]        = e.kind.to_f32()
+        out[base + 1u64] = e.x0
+        out[base + 2u64] = e.y0
+        out[base + 3u64] = e.z0
+        out[base + 4u64] = e.x1
+        out[base + 5u64] = e.y1
+        out[base + 6u64] = e.z1
+        out[base + 7u64] = e.val
+        written = written + 1u32
+        i = i + 1u64
+    }
+    written
+}

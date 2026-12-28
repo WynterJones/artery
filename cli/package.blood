@@ -1,0 +1,7 @@
+Package {
+    name: "artery_cli"
+    entry: "artery_cli.main"
+    deps: [
+        Dep { name: "artery_core", source: .Path { path: "../core" } }
+    ]
+}

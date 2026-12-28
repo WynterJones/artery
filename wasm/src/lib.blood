@@ -1,0 +1,237 @@
+namespace artery_wasm;
+
+// Artery Engine — Zero-Import WASM32 ABI Bridge
+// Exposes deterministic multi-slice simulation, 3D .cube LUT generation,
+// procedural PCM SFX synthesis, and 2D->3D Earcut mesh extrusion over TypedArrays.
+
+@export("artery_unit_stride")
+pub fn artery_unit_stride() -> u32 { artery_core.UNIT_STRIDE.to_u32() }
+
+@export("artery_proj_stride")
+pub fn artery_proj_stride() -> u32 { artery_core.PROJ_STRIDE.to_u32() }
+
+@export("artery_evt_stride")
+pub fn artery_evt_stride() -> u32 { artery_core.EVT_STRIDE.to_u32() }
+
+@export("artery_create")
+pub fn artery_create(seed: u32, slice_id: u32) -> u64 {
+    let w = artery_core.world_new(seed, slice_id)
+    std.hot.box_new<artery_core.EngineWorld>(move w)
+}
+
+@export("artery_destroy")
+pub fn artery_destroy(h: u64) {
+    if h != 0u64 {
+        std.hot.box_drop<artery_core.EngineWorld>(h)
+    }
+}
+
+@export("artery_reset")
+pub fn artery_reset(h: u64, seed: u32, slice_id: u32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_reset(mut w, seed, slice_id)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_step")
+pub fn artery_step(h: u64) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_step(mut w)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_checksum")
+pub fn artery_checksum(h: u64) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let c = artery_core.world_checksum(w)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    c
+}
+
+@export("artery_tick")
+pub fn artery_tick(h: u64) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let t = w.tick
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    t
+}
+
+@export("artery_kills")
+pub fn artery_kills(h: u64) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let k = w.score_kills
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    k
+}
+
+@export("artery_wave")
+pub fn artery_wave(h: u64) -> u32 {
+    if h == 0u64 { return 1u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let v = w.wave_num
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    v
+}
+
+@export("artery_strike_cd_ms")
+pub fn artery_strike_cd_ms(h: u64) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let ms = ((w.strike_cd_ticks * 1000) / 60).to_u32()
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    ms
+}
+
+@export("artery_focus_idx")
+pub fn artery_focus_idx(h: u64) -> i32 {
+    if h == 0u64 { return -1 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let f = w.focus_enemy_idx
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    f
+}
+
+@export("artery_select_mode")
+pub fn artery_select_mode(h: u64, mode: u32) {
+    // 0 = Marines, 1 = Tank, 2 = All
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if w.units[i].team == 0u8 && w.units[i].alive {
+            w.units[i].selected = if mode == 2u32 { true }
+                else if mode == 1u32 { w.units[i].kind == artery_core.KIND_TANK }
+                else { w.units[i].kind == artery_core.KIND_MARINE }
+        }
+        i = i + 1u64
+    }
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_select_single")
+pub fn artery_select_single(h: u64, idx: i32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let i: u64 = 0u64
+    while i < w.units.len() {
+        if w.units[i].team == 0u8 {
+            w.units[i].selected = (i.to_i32() == idx) && w.units[i].alive
+        }
+        i = i + 1u64
+    }
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_select_box")
+pub fn artery_select_box(h: u64, mask: u32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let i: u64 = 0u64
+    while i < w.units.len() && i < 31u64 {
+        if w.units[i].team == 0u8 {
+            let bit = (mask >> i.to_u32()) & 1u32
+            w.units[i].selected = (bit == 1u32) && w.units[i].alive
+        }
+        i = i + 1u64
+    }
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_cmd_move")
+pub fn artery_cmd_move(h: u64, wx: f32, wz: f32, attack_move: u32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_issue_move(mut w, artery_core.f32_to_q(wx), artery_core.f32_to_q(wz), attack_move != 0u32)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_cmd_focus")
+pub fn artery_cmd_focus(h: u64, enemy_idx: i32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_issue_focus(mut w, enemy_idx)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_cmd_airstrike")
+pub fn artery_cmd_airstrike(h: u64, wx: f32, wz: f32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    artery_core.world_trigger_airstrike(mut w, artery_core.f32_to_q(wx), artery_core.f32_to_q(wz))
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_set_vehicle_input")
+pub fn artery_set_vehicle_input(h: u64, throttle: i32, steer: i32, boost: u32, fire: u32, aim_x: f32, aim_z: f32) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    w.veh_in = artery_core.VehicleInput {
+        throttle: throttle,
+        steer: steer,
+        boost: boost != 0u32,
+        fire: fire != 0u32,
+        aim_x_q: artery_core.f32_to_q(aim_x),
+        aim_z_q: artery_core.f32_to_q(aim_z),
+    }
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_copy_units")
+pub fn artery_copy_units(h: u64, mut out: [f32]) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let n = artery_core.world_copy_units(w, mut out)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    n
+}
+
+@export("artery_copy_projs")
+pub fn artery_copy_projs(h: u64, mut out: [f32]) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let n = artery_core.world_copy_projs(w, mut out)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    n
+}
+
+@export("artery_copy_events")
+pub fn artery_copy_events(h: u64, mut out: [f32]) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let n = artery_core.world_copy_events(w, mut out)
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    n
+}
+
+@export("artery_clear_events")
+pub fn artery_clear_events(h: u64) {
+    if h == 0u64 { return }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    w.events.clear()
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+}
+
+@export("artery_fill_lut3d")
+pub fn artery_fill_lut3d(preset: u32, mut out: [f32]) -> u32 {
+    artery_core.fill_lut3d_rgba(preset, mut out)
+}
+
+@export("artery_sfx_len")
+pub fn artery_sfx_len(sfx_id: u32) -> u32 {
+    artery_core.sfx_sample_count(sfx_id)
+}
+
+@export("artery_synth_sfx")
+pub fn artery_synth_sfx(sfx_id: u32, mut out: [f32]) -> u32 {
+    artery_core.synth_sfx_f32(sfx_id, mut out)
+}
+
+@export("artery_extrude_poly")
+pub fn artery_extrude_poly(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut out_verts: [f32]) -> u32 {
+    artery_core.extrude_poly_3d(pts_xz, y_bot, y_top, uv_scale, mut out_verts)
+}

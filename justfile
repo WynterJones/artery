@@ -1,0 +1,58 @@
+# artery — Bloodlang 3D Game Engine & Multi-Pipeline Studio Justfile
+
+set shell := ["bash", "-cu"]
+set dotenv-load
+
+# Show all available recipes
+[default]
+help:
+    @just --list --unsorted
+
+# Build native Artery CLI (~/.local/bin/artery) and zero-import artery.wasm (55.7 KB)
+build:
+    blood build cli -o dist/artery
+    cp dist/artery ~/.local/bin/artery
+    BLOOD_WASM_LD="$PWD/scripts/wasm-ld.sh" blood build wasm --target wasm32-unknown-unknown --crate-type=cdylib -o studio/assets/artery.wasm
+
+# Run Blood typecheck, static lint, and deterministic engine unit tests
+test:
+    blood check
+    blood lint
+    blood test
+
+# Run deterministic native <-> WASM simulation checksum & pipeline verification
+verify: test
+    ./dist/artery verify
+
+# Serve Artery Studio locally on http://localhost:4888
+studio port="4888":
+    python3 -m http.server {{port}} --bind 0.0.0.0 --directory studio
+
+# Run full quality & security verification gates
+check: test
+    farmwork gates
+
+# Run deterministic secrets & dependency security scan
+security:
+    farmwork security
+
+# Refresh _AUDIT/FARMHOUSE.md and tend the Idea Garden
+audit:
+    farmwork audit
+
+# Show project health score & status
+status:
+    ./dist/artery status
+    farmwork status
+
+# Show unblocked Beads issues ready to work on
+ready:
+    bd ready
+
+# List open Beads issues
+issues:
+    bd list --status open
+
+# Snapshot Beads to .bleeds/backup/
+sync:
+    bd backup

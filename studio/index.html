@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Artery Studio — Bloodlang 3D Game Engine &amp; Multi-Pipeline Workbench</title>
+  <meta name="description" content="Artery: deterministic Bloodlang + WebGL2 3D game engine with PS2 shader &amp; 3D LUT pipelines, model turntable inspection, procedural PCM audio, and playable vertical slices.">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/brand/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="viewport-shell">
+    <canvas id="gl" aria-label="Artery 3D Game Viewport"></canvas>
+    <canvas id="hud-canvas" aria-hidden="true"></canvas>
+
+    <header id="top-bar">
+      <div class="brand-lockup">
+        <img
+          src="./assets/brand/artery-logo-transparent.png"
+          alt="Artery"
+          class="brand-logo"
+          width="186"
+          height="62"
+          decoding="async"
+        >
+      </div>
+
+      <div id="slice-switcher" role="group" aria-label="Vertical Slices">
+        <button type="button" class="slice-btn active" data-slice="0">
+          <span class="sc-num">01</span>
+          <span>Overpass RTS</span>
+        </button>
+        <button type="button" class="slice-btn" data-slice="1">
+          <span class="sc-num">02</span>
+          <span>Canyon Blitz</span>
+        </button>
+      </div>
+
+      <div id="status-pill" aria-live="polite">
+        <span id="status-mode">C&amp;C LANE MICRO</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span id="status-score">0 Kills · Wave 1</span>
+      </div>
+    </header>
+
+    <section id="cmd-bar" aria-label="Active Slice Controls">
+      <div class="sel-readout">
+        <span id="sel-count">4</span>
+        <span id="sel-label">Combined Squad</span>
+      </div>
+      <button type="button" id="btn-mode-a" class="cmd-btn">
+        <kbd>A</kbd>
+        <span id="lbl-mode-a">Attack-Move</span>
+      </button>
+      <button type="button" id="btn-strike" class="cmd-btn cmd-primary">
+        <kbd>Q</kbd>
+        <span id="lbl-strike">HE Airstrike</span>
+        <small id="cd-strike">READY</small>
+      </button>
+      <button type="button" id="btn-cam" class="cmd-btn">
+        <kbd>V</kbd>
+        <span id="lbl-cam">Close-Up</span>
+      </button>
+      <button type="button" id="btn-reset" class="cmd-btn">
+        <kbd>R</kbd>
+        <span>Reset</span>
+      </button>
+    </section>
+
+    <div id="loader" role="status" aria-live="polite">
+      <div class="loader-card">
+        <img src="./assets/brand/artery-icon-transparent.png" alt="" width="76" height="76" class="loader-icon">
+        <h1>ARTERY ENGINE</h1>
+        <p id="loader-msg">Linking artery.wasm &amp;&nbsp;PS2&nbsp;rigs…</p>
+        <div class="loader-track">
+          <div id="loader-fill"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

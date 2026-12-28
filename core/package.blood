@@ -1,0 +1,4 @@
+Package {
+    name: "artery_core"
+    caps: []
+}

@@ -1,0 +1,15 @@
+# Blood compiler local stores & build outputs
+.blood/
+**/.blood/
+target/
+dist/*.o
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+
+# Node / Temp / Logs
+node_modules/
+*.log
+_SCRATCH/
+.bloodline/

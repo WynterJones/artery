@@ -1,0 +1,193 @@
+namespace artery_core;
+
+// Artery Engine — Deterministic Q16.16 Fixed-Point Math, Trig LUT, PRNG & Procedural FBM Noise
+// Zero heap allocations, bit-identical across arm64 native and wasm32-unknown-unknown.
+
+pub const ONE: i32 = 65536
+pub const HALF: i32 = 32768
+pub const ONE_I64: i64 = 65536i64
+pub const ANG_FULL: i32 = 4096
+pub const ANG_HALF: i32 = 2048
+pub const ANG_QUARTER: i32 = 1024
+
+pub fn qmul(a: i32, b: i32) -> i32 {
+    ((a.to_i64() * b.to_i64()) / ONE_I64).to_i32()
+}
+
+pub fn qdiv(a: i32, b: i32) -> i32 {
+    if b == 0 { return 0 }
+    ((a.to_i64() * ONE_I64) / b.to_i64()).to_i32()
+}
+
+pub fn qabs(a: i32) -> i32 {
+    if a < 0 { -a } else { a }
+}
+
+pub fn qmin(a: i32, b: i32) -> i32 {
+    if a < b { a } else { b }
+}
+
+pub fn qmax(a: i32, b: i32) -> i32 {
+    if a > b { a } else { b }
+}
+
+pub fn qclamp(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+pub fn f32_clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+pub fn i64_sqrt(n: i64) -> i64 {
+    if n <= 0i64 { return 0i64 }
+    let cur_x = n
+    let cur_y = (n + 1i64) / 2i64
+    let guard: i32 = 0
+    while cur_y < cur_x && guard < 64 {
+        cur_x = cur_y
+        cur_y = (cur_x + n / cur_x) / 2i64
+        guard = guard + 1
+    }
+    cur_x
+}
+
+pub fn qdist(x0: i32, z0: i32, x1: i32, z1: i32) -> i32 {
+    let dx = (x1 - x0).to_i64()
+    let dz = (z1 - z0).to_i64()
+    i64_sqrt(dx * dx + dz * dz).to_i32()
+}
+
+pub fn milli_to_q(m: i32) -> i32 {
+    ((m.to_i64() * ONE_I64) / 1000i64).to_i32()
+}
+
+pub fn q_to_f32(q: i32) -> f32 {
+    q.to_f32() / 65536.0f32
+}
+
+pub fn f32_to_q(v: f32) -> i32 {
+    (v * 65536.0f32).to_i32()
+}
+
+pub fn wrap_ang_4096(a: i32) -> i32 {
+    let r = a % ANG_FULL
+    if r < 0 { r + ANG_FULL } else { r }
+}
+
+/// Signed shortest angular difference (target - cur) in -2048..2047.
+pub fn ang_diff_4096(cur: i32, target: i32) -> i32 {
+    let d = wrap_ang_4096(target - cur)
+    if d >= ANG_HALF { d - ANG_FULL } else { d }
+}
+
+pub fn ang_turn_toward(cur: i32, target: i32, max_step: i32) -> i32 {
+    let d = ang_diff_4096(cur, target)
+    if qabs(d) <= max_step {
+        wrap_ang_4096(target)
+    } else if d > 0 {
+        wrap_ang_4096(cur + max_step)
+    } else {
+        wrap_ang_4096(cur - max_step)
+    }
+}
+
+/// Deterministic smooth parabolic sine in Q16.16 (-65536..65536) for angle 0..4095.
+/// Uses Bhaskara-refined parabola (< 0.15% max error, 100% integer deterministic!).
+pub fn qsin_4096(ang: i32) -> i32 {
+    let a = wrap_ang_4096(ang)
+    let sign = if a >= ANG_HALF { -1i64 } else { 1i64 }
+    let h = if a >= ANG_HALF { a - ANG_HALF } else { a }
+    // h in 0..2048; parabola p = 4 * h * (2048 - h) / 2048^2 in Q16.16
+    let num = (h.to_i64() * (2048i64 - h.to_i64())) * 4i64
+    // Divide by 2048*2048 / 65536 = 64
+    let p = num / 64i64 // 0..65536
+    // Refine: 0.225 * p * (p - ONE) + p
+    let corr = (225i64 * p * (p - ONE_I64)) / (1000i64 * ONE_I64)
+    (sign * (p + corr)).to_i32()
+}
+
+pub fn qcos_4096(ang: i32) -> i32 {
+    qsin_4096(ang + ANG_QUARTER)
+}
+
+pub fn ang_4096_to_rad(ang: i32) -> f32 {
+    // Map 0..4096 -> -PI..PI or 0..2PI radians
+    let w = wrap_ang_4096(ang)
+    let signed = if w >= ANG_HALF { w - ANG_FULL } else { w }
+    (signed.to_f32() / 2048.0f32) * 3.14159265f32
+}
+
+pub fn rad_to_ang_4096(rad: f32) -> i32 {
+    let a = ((rad / 3.14159265f32) * 2048.0f32).to_i32()
+    wrap_ang_4096(a)
+}
+
+pub fn qatan2_4096(dz: i32, dx: i32) -> i32 {
+    if dx == 0 && dz == 0 { return 0 }
+    let ax = qabs(dx).to_i64()
+    let az = qabs(dz).to_i64()
+    let mn = if ax < az { ax } else { az }
+    let mx = if ax > az { ax } else { az }
+    let r = (mn * 512i64) / mx
+    let ang = if ax >= az { r } else { 1024i64 - r }
+    let res = if dx >= 0 {
+        if dz >= 0 { ang } else { 4096i64 - ang }
+    } else {
+        if dz >= 0 { 2048i64 - ang } else { 2048i64 + ang }
+    }
+    wrap_ang_4096(res.to_i32())
+}
+
+@overflow(wrap)
+pub fn rng_next(s: u32) -> u32 {
+    let x = if s == 0u32 { 2463534242u32 } else { s }
+    let a = x ^ (x << 13u32)
+    let b = a ^ (a >> 17u32)
+    b ^ (b << 5u32)
+}
+
+@overflow(wrap)
+pub fn hash_mix(h: u32, v: u32) -> u32 {
+    (h ^ v) * 16777619u32
+}
+
+pub fn hash_i32(h: u32, v: i32) -> u32 {
+    hash_mix(h, v.to_u32())
+}
+
+/// Deterministic integer lattice hash -> Q16.16 in 0..65535 (inspired by pkg/noise & serum).
+@overflow(wrap)
+pub fn lattice_hash2d(ix: i32, iz: i32, seed: u32) -> i32 {
+    let h = seed ^ (ix.to_u32() * 374761393u32) ^ (iz.to_u32() * 668265263u32)
+    let m = (h ^ (h >> 13u32)) * 1274126177u32
+    ((m ^ (m >> 16u32)) & 65535u32).to_i32()
+}
+
+/// Smooth 2D Value Noise in Q16.16 (0..65536).
+pub fn noise2d_q(x_q: i32, z_q: i32, seed: u32) -> i32 {
+    let ix = if x_q >= 0 { x_q / ONE } else { (x_q - ONE + 1) / ONE }
+    let iz = if z_q >= 0 { z_q / ONE } else { (z_q - ONE + 1) / ONE }
+    let fx = x_q - ix * ONE
+    let fz = z_q - iz * ONE
+    // Smoothstep u = fx*fx*(3 - 2*fx)
+    let ux = qmul(qmul(fx, fx), 3 * ONE - 2 * fx)
+    let uz = qmul(qmul(fz, fz), 3 * ONE - 2 * fz)
+
+    let v00 = lattice_hash2d(ix, iz, seed)
+    let v10 = lattice_hash2d(ix + 1, iz, seed)
+    let v01 = lattice_hash2d(ix, iz + 1, seed)
+    let v11 = lattice_hash2d(ix + 1, iz + 1, seed)
+
+    let nx0 = v00 + qmul(v10 - v00, ux)
+    let nx1 = v01 + qmul(v11 - v01, ux)
+    nx0 + qmul(nx1 - nx0, uz)
+}
+
+/// 3-octave Fractional Brownian Motion in Q16.16 (0..65536) for procedural canyon hills & trauma shake!
+pub fn fbm2d_q(x_q: i32, z_q: i32, seed: u32) -> i32 {
+    let o0 = noise2d_q(x_q, z_q, seed)
+    let o1 = noise2d_q(x_q * 2, z_q * 2, seed + 101u32)
+    let o2 = noise2d_q(x_q * 4, z_q * 4, seed + 211u32)
+    (o0 * 4 + o1 * 2 + o2) / 7
+}

@@ -1,0 +1,435 @@
+namespace artery_core;
+
+// Artery Spatial & Procedural Geometry Crate (inspired by MIT bloodvh & blood-earcut):
+//   1. Flat Triangle & AABB Bounding Volume Hierarchy (BVH) with Ray-AABB & Moller-Trumbore Raycast
+//   2. 2D Concave/Convex Polygon Ear-Clipping Triangulation + 3D Bevelled Mesh Extrusion
+
+@derive(Copy)
+pub struct Vec3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+pub fn v3(x: f32, y: f32, z: f32) -> Vec3 { Vec3 { x: x, y: y, z: z } }
+pub fn v3_add(a: Vec3, b: Vec3) -> Vec3 { v3(a.x + b.x, a.y + b.y, a.z + b.z) }
+pub fn v3_sub(a: Vec3, b: Vec3) -> Vec3 { v3(a.x - b.x, a.y - b.y, a.z - b.z) }
+pub fn v3_scale(a: Vec3, s: f32) -> Vec3 { v3(a.x * s, a.y * s, a.z * s) }
+pub fn v3_dot(a: Vec3, b: Vec3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn v3_cross(a: Vec3, b: Vec3) -> Vec3 {
+    v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+
+@derive(Copy)
+pub struct Aabb {
+    pub min: Vec3
+    pub max: Vec3
+}
+
+pub fn aabb_empty() -> Aabb {
+    Aabb { min: v3(1.0e9f32, 1.0e9f32, 1.0e9f32), max: v3(-1.0e9f32, -1.0e9f32, -1.0e9f32) }
+}
+
+pub fn aabb_grow_pt(b: Aabb, p: Vec3) -> Aabb {
+    let mn = v3(
+        if p.x < b.min.x { p.x } else { b.min.x },
+        if p.y < b.min.y { p.y } else { b.min.y },
+        if p.z < b.min.z { p.z } else { b.min.z }
+    )
+    let mx = v3(
+        if p.x > b.max.x { p.x } else { b.max.x },
+        if p.y > b.max.y { p.y } else { b.max.y },
+        if p.z > b.max.z { p.z } else { b.max.z }
+    )
+    Aabb { min: mn, max: mx }
+}
+
+pub fn aabb_union(a: Aabb, b: Aabb) -> Aabb {
+    aabb_grow_pt(aabb_grow_pt(a, b.min), b.max)
+}
+
+/// Fast slab Ray-AABB intersection test; returns entry t >= 0 or -1.0f32 on miss.
+pub fn ray_aabb_hit(orig: Vec3, dir: Vec3, box: Aabb, max_t: f32) -> f32 {
+    let tmin = 0.0f32
+    let tmax = max_t
+
+    // X slab
+    if dir.x > -1.0e-6f32 && dir.x < 1.0e-6f32 {
+        if orig.x < box.min.x || orig.x > box.max.x { return -1.0f32 }
+    } else {
+        let inv = 1.0f32 / dir.x
+        let t1 = (box.min.x - orig.x) * inv
+        let t2 = (box.max.x - orig.x) * inv
+        let near_x = if t1 < t2 { t1 } else { t2 }
+        let far_x  = if t1 > t2 { t1 } else { t2 }
+        if near_x > tmin { tmin = near_x }
+        if far_x < tmax { tmax = far_x }
+        if tmin > tmax { return -1.0f32 }
+    }
+
+    // Y slab
+    if dir.y > -1.0e-6f32 && dir.y < 1.0e-6f32 {
+        if orig.y < box.min.y || orig.y > box.max.y { return -1.0f32 }
+    } else {
+        let inv = 1.0f32 / dir.y
+        let t1 = (box.min.y - orig.y) * inv
+        let t2 = (box.max.y - orig.y) * inv
+        let near_y = if t1 < t2 { t1 } else { t2 }
+        let far_y  = if t1 > t2 { t1 } else { t2 }
+        if near_y > tmin { tmin = near_y }
+        if far_y < tmax { tmax = far_y }
+        if tmin > tmax { return -1.0f32 }
+    }
+
+    // Z slab
+    if dir.z > -1.0e-6f32 && dir.z < 1.0e-6f32 {
+        if orig.z < box.min.z || orig.z > box.max.z { return -1.0f32 }
+    } else {
+        let inv = 1.0f32 / dir.z
+        let t1 = (box.min.z - orig.z) * inv
+        let t2 = (box.max.z - orig.z) * inv
+        let near_z = if t1 < t2 { t1 } else { t2 }
+        let far_z  = if t1 > t2 { t1 } else { t2 }
+        if near_z > tmin { tmin = near_z }
+        if far_z < tmax { tmax = far_z }
+        if tmin > tmax { return -1.0f32 }
+    }
+    tmin
+}
+
+@derive(Copy)
+pub struct BvhTri {
+    pub a: Vec3
+    pub b: Vec3
+    pub c: Vec3
+    pub tag: u32
+}
+
+/// Moller-Trumbore ray-triangle intersection; returns hit distance t > 0 or -1.0f32.
+pub fn ray_tri_hit(orig: Vec3, dir: Vec3, tri: BvhTri) -> f32 {
+    let e1 = v3_sub(tri.b, tri.a)
+    let e2 = v3_sub(tri.c, tri.a)
+    let pvec = v3_cross(dir, e2)
+    let det = v3_dot(e1, pvec)
+    if det > -1.0e-6f32 && det < 1.0e-6f32 { return -1.0f32 }
+    let inv_det = 1.0f32 / det
+    let tvec = v3_sub(orig, tri.a)
+    let u = v3_dot(tvec, pvec) * inv_det
+    if u < 0.0f32 || u > 1.0f32 { return -1.0f32 }
+    let qvec = v3_cross(tvec, e1)
+    let v = v3_dot(dir, qvec) * inv_det
+    if v < 0.0f32 || u + v > 1.0f32 { return -1.0f32 }
+    let t = v3_dot(e2, qvec) * inv_det
+    if t > 1.0e-4f32 { t } else { -1.0f32 }
+}
+
+@derive(Copy)
+pub struct BvhNode {
+    pub bounds: Aabb
+    pub left: u32      // child node index (or first tri index if count > 0)
+    pub right: u32
+    pub count: u32     // > 0 means leaf node
+}
+
+pub struct BvhTree {
+    pub tris: Vec<BvhTri>
+    pub nodes: Vec<BvhNode>
+}
+
+@derive(Copy)
+pub struct RayHit {
+    pub hit: bool
+    pub t: f32
+    pub tag: u32
+    pub point: Vec3
+}
+
+fn tri_bounds(t: BvhTri) -> Aabb {
+    aabb_grow_pt(aabb_grow_pt(aabb_grow_pt(aabb_empty(), t.a), t.b), t.c)
+}
+
+fn tri_axis_center(t: BvhTri, axis: u32) -> f32 {
+    if axis == 0u32 { (t.a.x + t.b.x + t.c.x) / 3.0f32 }
+    else if axis == 1u32 { (t.a.y + t.b.y + t.c.y) / 3.0f32 }
+    else { (t.a.z + t.b.z + t.c.z) / 3.0f32 }
+}
+
+fn bvh_build_rec(mut tris: Vec<BvhTri>, mut nodes: Vec<BvhNode>, start: u32, count: u32) -> u32 {
+    let box = aabb_empty()
+    let i: u32 = 0u32
+    while i < count {
+        box = aabb_union(box, tri_bounds(tris[(start + i).to_u64()]))
+        i = i + 1u32
+    }
+    let node_idx = nodes.len().to_u32()
+    nodes.push(BvhNode { bounds: box, left: start, right: 0u32, count: count })
+
+    if count <= 4u32 {
+        return node_idx
+    }
+
+    let sx = box.max.x - box.min.x
+    let sy = box.max.y - box.min.y
+    let sz = box.max.z - box.min.z
+    let axis = if sx >= sy && sx >= sz { 0u32 } else if sy >= sz { 1u32 } else { 2u32 }
+    let split = if axis == 0u32 { (box.min.x + box.max.x) * 0.5f32 }
+        else if axis == 1u32 { (box.min.y + box.max.y) * 0.5f32 }
+        else { (box.min.z + box.max.z) * 0.5f32 }
+
+    // Partition tris[start..start+count] around spatial midpoint
+    let mid = start
+    let k = start
+    let end = start + count
+    while k < end {
+        let tk = tris[k.to_u64()]
+        if tri_axis_center(tk, axis) < split {
+            let tm = tris[mid.to_u64()]
+            tris[mid.to_u64()] = tk
+            tris[k.to_u64()] = tm
+            mid = mid + 1u32
+        }
+        k = k + 1u32
+    }
+    if mid == start || mid == end {
+        mid = start + count / 2u32
+    }
+
+    let left_cnt = mid - start
+    let right_cnt = count - left_cnt
+    let left_id = bvh_build_rec(mut tris, mut nodes, start, left_cnt)
+    let right_id = bvh_build_rec(mut tris, mut nodes, mid, right_cnt)
+    nodes[node_idx.to_u64()] = BvhNode { bounds: box, left: left_id, right: right_id, count: 0u32 }
+    node_idx
+}
+
+pub fn bvh_build(move tris: Vec<BvhTri>) -> BvhTree {
+    let nodes = Vec.new<BvhNode>()
+    let n = tris.len().to_u32()
+    if n > 0u32 {
+        let _root = bvh_build_rec(mut tris, mut nodes, 0u32, n)
+    }
+    BvhTree { tris: move tris, nodes: move nodes }
+}
+
+pub fn bvh_raycast(tree: BvhTree, orig: Vec3, dir: Vec3, max_dist: f32) -> RayHit {
+    if tree.nodes.len() == 0u64 {
+        return RayHit { hit: false, t: max_dist, tag: 0u32, point: orig }
+    }
+    let best_t = max_dist
+    let best_tag: u32 = 0u32
+    let found = false
+
+    let stack = Vec.new<u32>()
+    stack.push(0u32)
+    while stack.len() > 0u64 {
+        let nid = stack.pop() catch { NotFound { .. } => 0u32 }
+        let node = tree.nodes[nid.to_u64()]
+        let box_t = ray_aabb_hit(orig, dir, node.bounds, best_t)
+        if box_t >= 0.0f32 && box_t <= best_t {
+            if node.count > 0u32 {
+                let i: u32 = 0u32
+                while i < node.count {
+                    let tri = tree.tris[(node.left + i).to_u64()]
+                    let th = ray_tri_hit(orig, dir, tri)
+                    if th > 0.0f32 && th < best_t {
+                        best_t = th
+                        best_tag = tri.tag
+                        found = true
+                    }
+                    i = i + 1u32
+                }
+            } else {
+                stack.push(node.right)
+                stack.push(node.left)
+            }
+        }
+    }
+    RayHit {
+        hit: found,
+        t: best_t,
+        tag: best_tag,
+        point: v3_add(orig, v3_scale(dir, best_t)),
+    }
+}
+
+// ---- 2D Polygon Ear-Clipping Triangulation & 3D Extrusion (inspired by blood-earcut) ----
+
+fn cross2d(ax: f32, az: f32, bx: f32, bz: f32, cx: f32, cz: f32) -> f32 {
+    (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
+}
+
+fn pt_in_tri2d(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32, cx: f32, cz: f32) -> bool {
+    let c1 = cross2d(ax, az, bx, bz, px, pz)
+    let c2 = cross2d(bx, bz, cx, cz, px, pz)
+    let c3 = cross2d(cx, cz, ax, az, px, pz)
+    let has_neg = (c1 < -1.0e-5f32) || (c2 < -1.0e-5f32) || (c3 < -1.0e-5f32)
+    let has_pos = (c1 >  1.0e-5f32) || (c2 >  1.0e-5f32) || (c3 >  1.0e-5f32)
+    !(has_neg && has_pos)
+}
+
+/// Triangulates a simple 2D polygon (flat [x0, z0, x1, z1, ...]) into triangle vertex indices.
+pub fn earcut_2d(pts_xz: [f32]) -> Vec<u32> {
+    let out = Vec.new<u32>()
+    let n = (pts_xz.len() / 2u64).to_u32()
+    if n < 3u32 { return out }
+
+    // Signed area determines winding (CCW > 0)
+    let area = 0.0f32
+    let i: u32 = 0u32
+    while i < n {
+        let j = (i + 1u32) % n
+        let xi = pts_xz[(i * 2u32).to_u64()]
+        let zi = pts_xz[(i * 2u32 + 1u32).to_u64()]
+        let xj = pts_xz[(j * 2u32).to_u64()]
+        let zj = pts_xz[(j * 2u32 + 1u32).to_u64()]
+        area = area + (xi * zj - xj * zi)
+        i = i + 1u32
+    }
+    let sign = if area >= 0.0f32 { 1.0f32 } else { -1.0f32 }
+
+    let ring = Vec.new<u32>()
+    let k: u32 = 0u32
+    while k < n {
+        ring.push(k)
+        k = k + 1u32
+    }
+
+    let guard: u32 = 0u32
+    let cursor: u64 = 0u64
+    while ring.len() > 3u64 && guard < n * n + 8u32 {
+        let m = ring.len()
+        let i_prev = (cursor + m - 1u64) % m
+        let i_curr = cursor % m
+        let i_next = (cursor + 1u64) % m
+        let ia = ring[i_prev]
+        let ib = ring[i_curr]
+        let ic = ring[i_next]
+
+        let ax = pts_xz[(ia * 2u32).to_u64()]
+        let az = pts_xz[(ia * 2u32 + 1u32).to_u64()]
+        let bx = pts_xz[(ib * 2u32).to_u64()]
+        let bz = pts_xz[(ib * 2u32 + 1u32).to_u64()]
+        let cx = pts_xz[(ic * 2u32).to_u64()]
+        let cz = pts_xz[(ic * 2u32 + 1u32).to_u64()]
+
+        let is_ear = false
+        if cross2d(ax, az, bx, bz, cx, cz) * sign > 1.0e-5f32 {
+            is_ear = true
+            let p: u64 = 0u64
+            while p < m {
+                let ip = ring[p]
+                if ip != ia && ip != ib && ip != ic {
+                    let px = pts_xz[(ip * 2u32).to_u64()]
+                    let pz = pts_xz[(ip * 2u32 + 1u32).to_u64()]
+                    if pt_in_tri2d(px, pz, ax, az, bx, bz, cx, cz) {
+                        is_ear = false
+                    }
+                }
+                p = p + 1u64
+            }
+        }
+
+        if is_ear {
+            out.push(ia)
+            out.push(ib)
+            out.push(ic)
+            // Rebuild ring without i_curr
+            let next_ring = Vec.new<u32>()
+            let r: u64 = 0u64
+            while r < m {
+                if r != i_curr { next_ring.push(ring[r]) }
+                r = r + 1u64
+            }
+            ring = move next_ring
+            cursor = 0u64
+        } else {
+            cursor = (cursor + 1u64) % m
+        }
+        guard = guard + 1u32
+    }
+
+    if ring.len() == 3u64 {
+        out.push(ring[0u64])
+        out.push(ring[1u64])
+        out.push(ring[2u64])
+    }
+    out
+}
+
+/// Extrudes a 2D polygon into interleaved 3D vertices [px,py,pz, nx,ny,nz, u,v] (8 floats/vert)!
+pub fn extrude_poly_3d(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut out_verts: [f32]) -> u32 {
+    let tris = earcut_2d(pts_xz)
+    let n = (pts_xz.len() / 2u64).to_u32()
+    if n < 3u32 { return 0u32 }
+
+    let written: u32 = 0u32
+    let cap_verts = (out_verts.len() / 8u64).to_u32()
+
+    // 1. Top cap (+Y normal)
+    let t: u64 = 0u64
+    while t + 2u64 < tris.len() && written + 3u32 <= cap_verts {
+        let i0 = tris[t]
+        let i1 = tris[t + 1u64]
+        let i2 = tris[t + 2u64]
+        let k: u32 = 0u32
+        while k < 3u32 {
+            // Ensure CCW facing +Y
+            let idx = if k == 0u32 { i0 } else if k == 1u32 { i2 } else { i1 }
+            let x = pts_xz[(idx * 2u32).to_u64()]
+            let z = pts_xz[(idx * 2u32 + 1u32).to_u64()]
+            let base = (written * 8u32).to_u64()
+            out_verts[base]        = x
+            out_verts[base + 1u64] = y_top
+            out_verts[base + 2u64] = z
+            out_verts[base + 3u64] = 0.0f32
+            out_verts[base + 4u64] = 1.0f32
+            out_verts[base + 5u64] = 0.0f32
+            out_verts[base + 6u64] = x * uv_scale
+            out_verts[base + 7u64] = z * uv_scale
+            written = written + 1u32
+            k = k + 1u32
+        }
+        t = t + 3u64
+    }
+
+    // 2. Vertical side walls
+    let e: u32 = 0u32
+    while e < n && written + 6u32 <= cap_verts {
+        let e2 = (e + 1u32) % n
+        let x0 = pts_xz[(e * 2u32).to_u64()]
+        let z0 = pts_xz[(e * 2u32 + 1u32).to_u64()]
+        let x1 = pts_xz[(e2 * 2u32).to_u64()]
+        let z1 = pts_xz[(e2 * 2u32 + 1u32).to_u64()]
+        let dx = x1 - x0
+        let dz = z1 - z0
+        let len_m = i64_sqrt(((dx * 1000.0f32).to_i64() * (dx * 1000.0f32).to_i64()) + ((dz * 1000.0f32).to_i64() * (dz * 1000.0f32).to_i64())).to_f32() / 1000.0f32
+        let inv_l = if len_m > 0.001f32 { 1.0f32 / len_m } else { 1.0f32 }
+        let nx = dz * inv_l
+        let nz = -dx * inv_l
+
+        // Two triangles per wall quad
+        let s: u32 = 0u32
+        while s < 6u32 {
+            let use_1 = s == 1u32 || s == 2u32 || s == 4u32
+            let use_top = s == 2u32 || s == 4u32 || s == 5u32
+            let px = if use_1 { x1 } else { x0 }
+            let pz = if use_1 { z1 } else { z0 }
+            let py = if use_top { y_top } else { y_bot }
+            let u  = (if use_1 { len_m } else { 0.0f32 }) * uv_scale
+            let v  = py * uv_scale
+            let base = (written * 8u32).to_u64()
+            out_verts[base]        = px
+            out_verts[base + 1u64] = py
+            out_verts[base + 2u64] = pz
+            out_verts[base + 3u64] = nx
+            out_verts[base + 4u64] = 0.0f32
+            out_verts[base + 5u64] = nz
+            out_verts[base + 6u64] = u
+            out_verts[base + 7u64] = v
+            written = written + 1u32
+            s = s + 1u32
+        }
+        e = e + 1u32
+    }
+    written
+}

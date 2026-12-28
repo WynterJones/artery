@@ -1,0 +1,47 @@
+# Artery
+
+<p align="center">
+  <img src="studio/assets/brand/artery-logo-transparent.png" alt="Artery" width="380">
+</p>
+
+**Artery** is a Bloodlang 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
+
+Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `55.7 KB` WebAssembly module (`artery.wasm`)** and a **native `296 KB` CLI (`artery`)** with bit-identical simulation checksums.
+
+## Architecture & Five Engine Pipelines
+
+| Crate / Module | Responsibility |
+| --- | --- |
+| `core/` (`artery_core`) | Q16.16 deterministic math & trig LUT (`math.blood`), generational `HandlePool` (`arena.blood`), triangle/AABB `BVH` raycasting & Earcut 2D→3D polygon mesh extrusion (`spatial.blood`), 16×16×16 `.cube` 3D LUTs & 22.05 kHz procedural PCM/WAV SFX synthesizer (`lut_sfx.blood`), and multi-slice 60 Hz game host (`slices.blood`). |
+| `wasm/` (`artery_wasm`) | Zero-import flat C/WASM ABI (`wasm32-unknown-unknown`, `55.7 KB`, `IMPORTS: []`) driving WebGL2 and WebAudio via preallocated `Float32Array` snapshots with zero per-frame GC. |
+| `cli/` (`artery`) | Native Blood systems CLI (`artery status`, `artery verify`, `artery lut`, `artery sfx`, `artery new`). |
+| `pipelines/` | AI-sculpted mesh → headless Blender 5.3 (`baku`) PS2 UV/normal-map bake & hard-surface weapon pipeline (`model-ps2.mjs`, `baku-ps2-characters.js`, `baku-ps2-weapons.js`). |
+| `studio/` | Browser WebGL2 look-dev workbench (**Artery Studio**) with live FPS / `1% low` / frame-time sparkline / draw-call / triangle HUD, 10 Shader + Blood 3D LUT presets with `A/B Wipe` & `Like`/`Skip` rating persistence, 5 Lighting Rigs, 360° 3D Model + GPU Barycentric Wireframe Turntable, Blood PCM Waveform Soundboard, and instant Vertical Slice switching. |
+
+## Playable Vertical Slices Included
+
+1. **`01 · Sector 04 Overpass` (`overpass_rts`)** — Command & Conquer combined-arms lane micro: `1 M41 Bulldog Light Tank` + `3 SCAR-H Armored Marines` (with AN/PEQ red targeting lasers) vs `4 Molten-Axe Hellbrutes` across a burning military overpass (`1/2/3` squad select, drag box-select, right-click kite/focus, `Q` HE airstrike).
+2. **`02 · Iron Canyon Blitz` (`canyon_blitz`)** — Direct 3rd-person PS2 armored tank action inside a basalt canyon extruded at boot by `artery.wasm` (`WASD` throttle/steer, `Shift` turbine nitro drift, `360°` mouse-aimed 90mm cannon, `Q` artillery salvo).
+
+## Quick Start
+
+```bash
+# Run Blood typecheck, static lint, unit tests, and native <-> WASM checksum verification
+just verify
+
+# Rebuild native `artery` CLI and `studio/assets/artery.wasm`
+just build
+
+# Launch Artery Studio locally on http://localhost:4888
+just studio
+```
+
+## CLI Commands
+
+```bash
+artery status                         # Show engine crates, 5 pipelines, and slices
+artery verify                         # Verify deterministic RTS & Blitz state hashes, BVH, LUT & WAV
+artery lut 0 dist/ps2-golden.cube     # Export a 16x16x16 3D .cube color-grading LUT
+artery sfx 1 dist/cannon-90mm.wav     # Synthesize a 16-bit 22.05 kHz procedural .wav game SFX
+artery new mech-bridge "Mech Bridge"  # Scaffold a new vertical slice manifest
+```

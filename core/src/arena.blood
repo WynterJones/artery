@@ -1,0 +1,74 @@
+namespace artery_core;
+
+// Generational 8-Byte Entity Handle & Zero-Allocation Slot Table (inspired by blood.3d/core).
+// Guarantees stale handles to killed/recycled units return false / None in O(1).
+
+@derive(Copy)
+pub struct Handle {
+    pub index: u32
+    pub gen: u32
+}
+
+pub fn handle_null() -> Handle {
+    Handle { index: 0u32, gen: 0u32 }
+}
+
+pub fn handle_eq(a: Handle, b: Handle) -> bool {
+    a.index == b.index && a.gen == b.gen && a.gen != 0u32
+}
+
+@derive(Copy)
+pub struct SlotMeta {
+    pub gen: u32
+    pub occupied: bool
+}
+
+pub struct HandlePool {
+    pub slots: Vec<SlotMeta>
+    pub free_indices: Vec<u32>
+    pub live_count: u32
+}
+
+pub fn pool_new(capacity: u32) -> HandlePool {
+    let slots = Vec.new<SlotMeta>()
+    let free_indices = Vec.new<u32>()
+    let i: u32 = 0u32
+    while i < capacity {
+        slots.push(SlotMeta { gen: 1u32, occupied: false })
+        free_indices.push(capacity - 1u32 - i)
+        i = i + 1u32
+    }
+    HandlePool { slots: move slots, free_indices: move free_indices, live_count: 0u32 }
+}
+
+pub fn pool_alloc(mut p: HandlePool) -> Handle {
+    if p.free_indices.len() > 0u64 {
+        let idx = p.free_indices.pop() catch { NotFound { .. } => 0u32 }
+        let g = p.slots[idx.to_u64()].gen
+        p.slots[idx.to_u64()] = SlotMeta { gen: g, occupied: true }
+        p.live_count = p.live_count + 1u32
+        return Handle { index: idx, gen: g }
+    }
+    let idx = p.slots.len().to_u32()
+    p.slots.push(SlotMeta { gen: 1u32, occupied: true })
+    p.live_count = p.live_count + 1u32
+    Handle { index: idx, gen: 1u32 }
+}
+
+pub fn pool_is_alive(p: HandlePool, h: Handle) -> bool {
+    if h.gen == 0u32 { return false }
+    let idx = h.index.to_u64()
+    if idx >= p.slots.len() { return false }
+    let m = p.slots[idx]
+    m.occupied && m.gen == h.gen
+}
+
+pub fn pool_free(mut p: HandlePool, h: Handle) -> bool {
+    if !pool_is_alive(p, h) { return false }
+    let idx = h.index.to_u64()
+    let next_gen = p.slots[idx].gen + 1u32
+    p.slots[idx] = SlotMeta { gen: if next_gen == 0u32 { 1u32 } else { next_gen }, occupied: false }
+    p.free_indices.push(h.index)
+    p.live_count = p.live_count - 1u32
+    true
+}

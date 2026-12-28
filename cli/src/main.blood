@@ -1,0 +1,113 @@
+namespace artery_cli;
+
+// Artery Native Systems CLI (`~/.local/bin/artery`)
+// Commands:
+//   artery status                  -> Engine overview, pipelines & registered vertical slices
+//   artery verify                  -> Run deterministic Blood sim hashes, BVH/earcut & LUT/SFX checks
+//   artery lut <0..4> <out.cube>   -> Generate industry-standard 16x16x16 3D .cube LUT file
+//   artery sfx <0..5> <out.wav>    -> Synthesize procedural 16-bit PCM .wav game SFX
+//   artery new <slug> [Title]      -> Scaffold a new Artery vertical slice manifest under slices/<slug>/
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let cmd = if args.len() > 0u64 { args[0u64] } else { "status" }
+
+        if cmd == "status" {
+            std.sys.Stdio.write_out("ARTERY v0.1.0 — Bloodlang 3D Game Engine & Multi-Pipeline Studio\n")?
+            std.sys.Stdio.write_out("  Core Crates : artery_core (Q16.16 + HandlePool + BVH + Earcut + 3D LUT + PCM SFX) · artery_wasm\n")?
+            std.sys.Stdio.write_out("  Pipelines   : [1] AI-Sculpt->Baku PS2 GLB  [2] 10 Shaders + 3D .cube LUTs  [3] 5 Lighting Rigs  [4] Blood PCM Audio  [5] Multi-Slice Host\n")?
+            std.sys.Stdio.write_out("  Slices      : 01 overpass-rts (Sector 04 Overpass RTS) · 02 canyon-blitz (Iron Canyon Tank Blitz)\n")?
+            return 0u8
+        }
+
+        if cmd == "verify" {
+            let w0 = artery_core.world_new(2026u32, artery_core.SLICE_OVERPASS_RTS)
+            artery_core.world_trigger_airstrike(mut w0, 4 * artery_core.ONE, 0)
+            let i: i32 = 0
+            while i < 180 {
+                artery_core.world_step(mut w0)
+                w0.events.clear()
+                i = i + 1
+            }
+            let hash_rts = artery_core.world_checksum(w0)
+
+            let w1 = artery_core.world_new(777u32, artery_core.SLICE_CANYON_BLITZ)
+            w1.veh_in = artery_core.VehicleInput {
+                throttle: 1, steer: 1, boost: true, fire: true,
+                aim_x_q: 6 * artery_core.ONE, aim_z_q: artery_core.ONE,
+            }
+            let k: i32 = 0
+            while k < 120 {
+                artery_core.world_step(mut w1)
+                w1.events.clear()
+                k = k + 1
+            }
+            let hash_blitz = artery_core.world_checksum(w1)
+
+            // BVH + Earcut + LUT + SFX self-test
+            let tris = Vec.new<artery_core.BvhTri>()
+            tris.push(artery_core.BvhTri {
+                a: artery_core.v3(3.0f32, -1.0f32, -1.0f32),
+                b: artery_core.v3(3.0f32,  1.0f32, -1.0f32),
+                c: artery_core.v3(3.0f32,  0.0f32,  1.0f32),
+                tag: 42u32,
+            })
+            let tree = artery_core.bvh_build(move tris)
+            let hit = artery_core.bvh_raycast(tree, artery_core.v3(0.0f32, 0.0f32, 0.0f32), artery_core.v3(1.0f32, 0.0f32, 0.0f32), 20.0f32)
+            if !hit.hit || hit.tag != 42u32 {
+                std.sys.Stdio.eprintln("FAIL: BVH raycast self-check failed")
+                return 1u8
+            }
+
+            let wav = artery_core.encode_sfx_wav(0u32)
+            let cube = artery_core.format_cube_lut(0u32, "Artery Verify")
+            std.sys.Stdio.write_out("OK artery verify · rts_hash=$hash_rts · blitz_hash=$hash_blitz · bvh_tag=${hit.tag} · wav_bytes=${wav.len()} · cube_bytes=${cube.len()}\n")?
+            return 0u8
+        }
+
+        if cmd == "lut" {
+            if args.len() < 3u64 {
+                std.sys.Stdio.eprintln("Usage: artery lut <0..4> <out.cube>")
+                return 2u8
+            }
+            let preset = std.num.parse_u64(args[1u64])?.to_u32()
+            let out_path = args[2u64]
+            let cube_txt = artery_core.format_cube_lut(preset, "Artery Grade $preset")
+            std.sys.write_text(out_path, cube_txt)?
+            std.sys.Stdio.write_out("Wrote 16x16x16 3D LUT ($preset) -> $out_path (${cube_txt.len()} bytes)\n")?
+            return 0u8
+        }
+
+        if cmd == "sfx" {
+            if args.len() < 3u64 {
+                std.sys.Stdio.eprintln("Usage: artery sfx <0..5> <out.wav>")
+                return 2u8
+            }
+            let sfx_id = std.num.parse_u64(args[1u64])?.to_u32()
+            let out_path = args[2u64]
+            let wav = artery_core.encode_sfx_wav(sfx_id)
+            std.sys.Fs.write(out_path, wav)?
+            std.sys.Stdio.write_out("Synthesized PCM SFX ($sfx_id) -> $out_path\n")?
+            return 0u8
+        }
+
+        if cmd == "new" {
+            if args.len() < 2u64 {
+                std.sys.Stdio.eprintln("Usage: artery new <slice-slug> [Title]")
+                return 2u8
+            }
+            let slug = args[1u64]
+            let title = if args.len() >= 3u64 { args[2u64] } else { slug }
+            let dir = "slices/$slug"
+            std.sys.Fs.make_dir_all(dir)?
+            let manifest = "{\n  \"id\": \"$slug\",\n  \"title\": \"$title\",\n  \"camera\": \"tactical\",\n  \"shader\": \"ps2_golden\",\n  \"lighting\": \"apocalypse_dusk\",\n  \"models\": [\"marine.glb\", \"tank.glb\", \"hellbrute.glb\"]\n}\n"
+            std.sys.write_text("$dir/slice.json", manifest)?
+            std.sys.Stdio.write_out("Scaffolded new Artery vertical slice -> $dir/slice.json\n")?
+            return 0u8
+        }
+
+        std.sys.Stdio.write_out("Usage: artery <status | verify | lut | sfx | new>\n")?
+        0u8
+    }
+}

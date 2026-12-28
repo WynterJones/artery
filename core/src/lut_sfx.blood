@@ -1,0 +1,259 @@
+namespace artery_core;
+
+// Artery Color-Grading 3D .cube LUT & Procedural Game Audio Synthesizer
+// Inspired by anomalyco/bloodshot, pkg/color (.cube LUTs), and pkg/audio.sfx!
+// Runs identically in WASM (feeding WebGL2 TEXTURE_3D & WebAudio AudioBuffer) and Native CLI (.cube / .wav files).
+
+pub const LUT_SIZE: u32 = 16u32
+pub const SFX_SAMPLE_RATE: u32 = 22050u32
+
+fn smooth01(x: f32) -> f32 {
+    let t = f32_clamp(x, 0.0f32, 1.0f32)
+    t * t * (3.0f32 - 2.0f32 * t)
+}
+
+/// Evaluates one RGB entry of a named Artery 3D Color Grading LUT (presets 0..4).
+pub fn eval_lut_color(preset: u32, r_in: f32, g_in: f32, b_in: f32) -> Vec3 {
+    let r = f32_clamp(r_in, 0.0f32, 1.0f32)
+    let g = f32_clamp(g_in, 0.0f32, 1.0f32)
+    let b = f32_clamp(b_in, 0.0f32, 1.0f32)
+    let lum = r * 0.299f32 + g * 0.587f32 + b * 0.114f32
+
+    // 0: PS2 Golden Halation (warm olive-amber highlights + smoky slate shadows)
+    if preset == 0u32 {
+        let k = smooth01(lum)
+        let or = f32_clamp(r * (0.92f32 + 0.20f32 * k) + 0.02f32 * k, 0.0f32, 1.0f32)
+        let og = f32_clamp(g * (0.95f32 + 0.09f32 * k), 0.0f32, 1.0f32)
+        let ob = f32_clamp(b * (0.94f32 - 0.10f32 * k) + 0.025f32 * (1.0f32 - k), 0.0f32, 1.0f32)
+        return v3(or, og, ob)
+    }
+    // 1: Killzone Silver Bleach-Bypass (high-contrast metallic war-film grade)
+    if preset == 1u32 {
+        let c_lum = smooth01((lum - 0.06f32) / 0.88f32)
+        let mr = r * 0.42f32 + c_lum * 0.58f32
+        let mg = g * 0.42f32 + c_lum * 0.57f32
+        let mb = b * 0.44f32 + c_lum * 0.55f32
+        return v3(f32_clamp(mr, 0.0f32, 1.0f32), f32_clamp(mg, 0.0f32, 1.0f32), f32_clamp(mb, 0.0f32, 1.0f32))
+    }
+    // 2: Grimdark Hellfire (cold moonlight indigo shadows vs scorching ember reds)
+    if preset == 2u32 {
+        let sh = 1.0f32 - smooth01(lum * 1.4f32)
+        let warm = if r > g { r - g } else { 0.0f32 }
+        let gr = f32_clamp(smooth01(r * 1.06f32) + warm * 0.35f32 - sh * 0.06f32, 0.0f32, 1.0f32)
+        let gg = f32_clamp(smooth01(g * 0.98f32) + warm * 0.08f32, 0.0f32, 1.0f32)
+        let gb = f32_clamp(smooth01(b * 1.04f32) + sh * 0.14f32 - warm * 0.15f32, 0.0f32, 1.0f32)
+        return v3(gr, gg, gb)
+    }
+    // 3: Blood & Ember Noir (monochrome steel + isolated crimson/amber heat)
+    if preset == 3u32 {
+        let bw = smooth01((lum - 0.05f32) / 0.86f32)
+        let max_gb = if g * 0.75f32 > b { g * 0.75f32 } else { b }
+        let heat = smooth01((r - max_gb - 0.07f32) / 0.20f32)
+        let nr = bw * (1.0f32 - heat) + f32_clamp(r * 1.25f32, 0.0f32, 1.0f32) * heat
+        let ng = bw * (1.0f32 - heat) + (g * 0.80f32) * heat
+        let nb = bw * (1.0f32 - heat) + (b * 0.30f32) * heat
+        return v3(f32_clamp(nr, 0.0f32, 1.0f32), f32_clamp(ng, 0.0f32, 1.0f32), f32_clamp(nb, 0.0f32, 1.0f32))
+    }
+    // 4: Tactical Phosphor NVG / White-Hot Thermal
+    let heat = smooth01((r - b * 0.85f32 - 0.08f32) / 0.22f32)
+    let sig = smooth01(lum * 1.25f32)
+    let vr = sig * 0.12f32 * (1.0f32 - heat) + 0.96f32 * heat
+    let vg = sig * 0.95f32 * (1.0f32 - heat) + 1.00f32 * heat
+    let vb = sig * 0.34f32 * (1.0f32 - heat) + 0.84f32 * heat
+    v3(f32_clamp(vr, 0.0f32, 1.0f32), f32_clamp(vg, 0.0f32, 1.0f32), f32_clamp(vb, 0.0f32, 1.0f32))
+}
+
+/// Fills a flat RGBA/RGB float buffer (16 * 16 * 16 * 4 = 16,384 floats) for WebGL2 texImage3D!
+pub fn fill_lut3d_rgba(preset: u32, mut out: [f32]) -> u32 {
+    let n = LUT_SIZE
+    let needed = (n * n * n * 4u32).to_u64()
+    if out.len() < needed { return 0u32 }
+    let denom = (n - 1u32).to_f32()
+    let cursor: u64 = 0u64
+    let bz: u32 = 0u32
+    while bz < n {
+        let gy: u32 = 0u32
+        while gy < n {
+            let rx: u32 = 0u32
+            while rx < n {
+                let c = eval_lut_color(preset, rx.to_f32() / denom, gy.to_f32() / denom, bz.to_f32() / denom)
+                out[cursor]        = c.x
+                out[cursor + 1u64] = c.y
+                out[cursor + 2u64] = c.z
+                out[cursor + 3u64] = 1.0f32
+                cursor = cursor + 4u64
+                rx = rx + 1u32
+            }
+            gy = gy + 1u32
+        }
+        bz = bz + 1u32
+    }
+    n
+}
+
+/// Formats an industry-standard Resolve / Adobe .cube 3D LUT text file!
+pub fn format_cube_lut(preset: u32, title: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(98304u64)
+    b.push_str("TITLE \"")
+    b.push_str(title)
+    b.push_str("\"\nLUT_3D_SIZE 16\nDOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n")
+    let n = LUT_SIZE
+    let denom = (n - 1u32).to_f32()
+    let bz: u32 = 0u32
+    while bz < n {
+        let gy: u32 = 0u32
+        while gy < n {
+            let rx: u32 = 0u32
+            while rx < n {
+                let c = eval_lut_color(preset, rx.to_f32() / denom, gy.to_f32() / denom, bz.to_f32() / denom)
+                // Write fixed 4-decimal thousandths cleanly
+                push_fixed4(mut b, c.x)
+                b.push_byte(' ')
+                push_fixed4(mut b, c.y)
+                b.push_byte(' ')
+                push_fixed4(mut b, c.z)
+                b.push_byte('\n')
+                rx = rx + 1u32
+            }
+            gy = gy + 1u32
+        }
+        bz = bz + 1u32
+    }
+    b.to_str() catch { std.Malformed { .. } => "TITLE \"Fallback\"\nLUT_3D_SIZE 2\n" }
+}
+
+fn push_fixed4(mut b: std.bytes.Bytes, v: f32) {
+    let scaled = (f32_clamp(v, 0.0f32, 1.0f32) * 10000.0f32 + 0.5f32).to_u64()
+    let whole = scaled / 10000u64
+    let frac = scaled % 10000u64
+    b.push_u64(whole)
+    b.push_byte('.')
+    if frac < 1000u64 { b.push_byte('0') }
+    if frac < 100u64  { b.push_byte('0') }
+    if frac < 10u64   { b.push_byte('0') }
+    b.push_u64(frac)
+}
+
+// ---- Pure-Blood Procedural Game SFX PCM Synthesizer (22,050 Hz Mono) ----
+// SFX IDs:
+//   0 = 5.56mm SCAR-H Rifle Crack
+//   1 = 90mm Tank Cannon Blast
+//   2 = HE Artillery Whistle + Detonation
+//   3 = Molten Demon Great-Axe Cleave
+//   4 = Tactical Radio Comms Chirp
+//   5 = Canyon Turbine Nitro Boost
+
+pub fn sfx_sample_count(sfx_id: u32) -> u32 {
+    if sfx_id == 0u32 { 2600u32 }       // ~118 ms crisp rifle crack
+    else if sfx_id == 1u32 { 11025u32 } // 500 ms deep 90mm tank cannon boom
+    else if sfx_id == 2u32 { 14500u32 } // 658 ms artillery whistle + HE explosion
+    else if sfx_id == 3u32 { 5200u32 }  // 235 ms demon molten axe cleave
+    else if sfx_id == 4u32 { 2400u32 }  // 108 ms tactical radio chirp
+    else { 8820u32 }                    // 400 ms turbine nitro roar
+}
+
+pub fn synth_sfx_f32(sfx_id: u32, mut out: [f32]) -> u32 {
+    let total = sfx_sample_count(sfx_id)
+    let limit = if out.len() < total.to_u64() { out.len().to_u32() } else { total }
+    let rng: u32 = 90210u32 + sfx_id * 7919u32
+    let phase_ang: i32 = 0
+    let lp_state = 0.0f32
+
+    let i: u32 = 0u32
+    while i < limit {
+        let t = i.to_f32() / SFX_SAMPLE_RATE.to_f32()
+        let norm = i.to_f32() / limit.to_f32()
+        rng = rng_next(rng)
+        let white = ((rng & 65535u32).to_f32() / 32768.0f32) - 1.0f32
+
+        let sample = 0.0f32
+        if sfx_id == 0u32 {
+            // 5.56mm SCAR-H supersonic crack + chamber punch
+            let env = (1.0f32 - norm) * (1.0f32 - norm) * (1.0f32 - norm)
+            let freq = 360.0f32 - 260.0f32 * norm
+            phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+            let osc = q_to_f32(qsin_4096(phase_ang))
+            lp_state = lp_state * 0.42f32 + white * 0.58f32
+            sample = (lp_state * 0.78f32 + osc * 0.52f32) * env
+        } else if sfx_id == 1u32 {
+            // 90mm Tank Cannon sub-bass shockwave + filtered propellant roar
+            let env = (1.0f32 - norm) * (1.0f32 - norm)
+            let freq = 142.0f32 - 110.0f32 * smooth01(norm * 1.4f32)
+            phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+            let sub = q_to_f32(qsin_4096(phase_ang))
+            lp_state = lp_state * 0.84f32 + white * 0.16f32
+            sample = (sub * 0.72f32 + lp_state * 1.15f32) * env
+        } else if sfx_id == 2u32 {
+            // Incoming artillery whistle (0..0.34) -> Massive HE detonation (0.34..1.0)!
+            if norm < 0.34f32 {
+                let wn = norm / 0.34f32
+                let freq = 1280.0f32 - 740.0f32 * wn
+                phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+                sample = q_to_f32(qsin_4096(phase_ang)) * (0.15f32 + 0.35f32 * wn)
+            } else {
+                let bn = (norm - 0.34f32) / 0.66f32
+                let env = (1.0f32 - bn) * (1.0f32 - bn)
+                let freq = 115.0f32 - 86.0f32 * bn
+                phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+                lp_state = lp_state * 0.88f32 + white * 0.12f32
+                sample = (q_to_f32(qsin_4096(phase_ang)) * 0.75f32 + lp_state * 1.35f32) * env
+            }
+        } else if sfx_id == 3u32 {
+            // Molten Demon Great-Axe whoosh + metallic anvil impact
+            let env = (1.0f32 - norm) * (1.0f32 - norm)
+            let freq = 220.0f32 - 155.0f32 * norm
+            phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+            let clang = q_to_f32(qsin_4096(wrap_ang_4096(phase_ang * 5))) * (1.0f32 - smooth01(norm * 2.5f32))
+            lp_state = lp_state * 0.68f32 + white * 0.32f32
+            sample = (q_to_f32(qsin_4096(phase_ang)) * 0.55f32 + clang * 0.35f32 + lp_state * 0.65f32) * env
+        } else if sfx_id == 4u32 {
+            // Tactical two-tone military radio chirp
+            let freq = if norm < 0.45f32 { 660.0f32 } else { 910.0f32 }
+            phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+            let env = if norm < 0.08f32 { norm / 0.08f32 } else { 1.0f32 - (norm - 0.08f32) / 0.92f32 }
+            sample = (q_to_f32(qsin_4096(phase_ang)) * 0.55f32 + white * 0.06f32) * env
+        } else {
+            // Canyon Turbine Nitro Boost
+            let env = if norm < 0.15f32 { norm / 0.15f32 } else { 1.0f32 - (norm - 0.15f32) * 0.7f32 }
+            let freq = 140.0f32 + 260.0f32 * smooth01(t * 2.5f32)
+            phase_ang = wrap_ang_4096(phase_ang + ((freq * 4096.0f32) / 22050.0f32).to_i32())
+            lp_state = lp_state * 0.74f32 + white * 0.26f32
+            sample = (q_to_f32(qsin_4096(phase_ang)) * 0.50f32 + lp_state * 0.55f32) * env
+        }
+
+        out[i.to_u64()] = f32_clamp(sample, -0.98f32, 0.98f32)
+        i = i + 1u32
+    }
+    limit
+}
+
+/// Encodes synthesized SFX into a valid 16-bit PCM RIFF .wav byte buffer for CLI export!
+pub fn encode_sfx_wav(sfx_id: u32) -> Vec<u8> {
+    let count = sfx_sample_count(sfx_id)
+    let pcm = Vec.filled<f32>(count.to_u64(), 0.0f32)
+    let _n = synth_sfx_f32(sfx_id, mut pcm.items.slice_mut(0u64, count.to_u64()))
+
+    let data_bytes = count * 2u32
+    let b = std.bytes.Bytes.with_capacity((44u32 + data_bytes).to_u64())
+    b.push_str("RIFF")
+    b.push_u32_le(36u32 + data_bytes)
+    b.push_str("WAVEfmt ")
+    b.push_u32_le(16u32)
+    b.push_u16_le(1u16) // PCM
+    b.push_u16_le(1u16) // Mono
+    b.push_u32_le(SFX_SAMPLE_RATE)
+    b.push_u32_le(SFX_SAMPLE_RATE * 2u32)
+    b.push_u16_le(2u16)
+    b.push_u16_le(16u16)
+    b.push_str("data")
+    b.push_u32_le(data_bytes)
+
+    let i: u32 = 0u32
+    while i < count {
+        let s = (pcm[i.to_u64()] * 32000.0f32).to_i32()
+        let u = if s < 0 { (65536 + s).to_u16() } else { s.to_u16() }
+        b.push_u16_le(u)
+        i = i + 1u32
+    }
+    std.bytes.Bytes.into_vec(move b)
+}

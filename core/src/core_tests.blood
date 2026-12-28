@@ -1,0 +1,117 @@
+namespace artery_core;
+
+// Artery Core Automated Test Suite (`blood test`)
+// Verifies Q16.16 deterministic math, generational HandlePool safety, BVH raycast picking,
+// 2D->3D Earcut polygon extrusion, 3D .cube LUT generation, PCM/WAV SFX synthesis, and multi-slice sim determinism.
+
+test "q16_math_and_trig_symmetry" {
+    assert(qmul(2 * ONE, 3 * ONE) == 6 * ONE)
+    assert(qmul(-2 * ONE, 3 * ONE) == -6 * ONE)
+    assert(qsin_4096(0) == 0)
+    let s_peak = qsin_4096(1024)
+    assert(s_peak >= ONE - 128 && s_peak <= ONE + 128)
+    let s_trough = qsin_4096(3072)
+    assert(s_trough == -s_peak)
+    assert(qcos_4096(0) == s_peak)
+    let n = fbm2d_q(3 * ONE, -2 * ONE, 42u32)
+    assert(n >= 0 && n <= ONE)
+}
+
+test "generational_handle_pool_rejects_stale_handles" {
+    let p = pool_new(4u32)
+    let h1 = pool_alloc(mut p)
+    let h2 = pool_alloc(mut p)
+    assert(pool_is_alive(p, h1))
+    assert(pool_is_alive(p, h2))
+    assert(p.live_count == 2u32)
+
+    assert(pool_free(mut p, h1))
+    assert(!pool_is_alive(p, h1))
+    assert(!pool_free(mut p, h1)) // double free rejected cleanly
+
+    let h3 = pool_alloc(mut p)
+    assert(h3.index == h1.index)
+    assert(h3.gen != h1.gen)
+    assert(!pool_is_alive(p, h1)) // stale generation still dead!
+    assert(pool_is_alive(p, h3))
+}
+
+test "bvh_raycast_finds_nearest_tagged_triangle" {
+    let tris = Vec.new<BvhTri>()
+    // Far wall at x = 10 (tag 99)
+    tris.push(BvhTri { a: v3(10.0f32, -2.0f32, -2.0f32), b: v3(10.0f32, 2.0f32, -2.0f32), c: v3(10.0f32, 0.0f32, 2.0f32), tag: 99u32 })
+    // Near target at x = 4 (tag 7)
+    tris.push(BvhTri { a: v3(4.0f32, -1.5f32, -1.5f32), b: v3(4.0f32, 1.5f32, -1.5f32), c: v3(4.0f32, 0.0f32, 1.5f32), tag: 7u32 })
+    // Off-axis decoy at z = 12 (tag 55)
+    tris.push(BvhTri { a: v3(2.0f32, -1.0f32, 10.0f32), b: v3(2.0f32, 1.0f32, 10.0f32), c: v3(2.0f32, 0.0f32, 13.0f32), tag: 55u32 })
+
+    let tree = bvh_build(move tris)
+    let hit = bvh_raycast(tree, v3(0.0f32, 0.0f32, 0.0f32), v3(1.0f32, 0.0f32, 0.0f32), 50.0f32)
+    assert(hit.hit)
+    assert(hit.tag == 7u32)
+    assert(hit.t > 3.99f32 && hit.t < 4.01f32)
+
+    let miss = bvh_raycast(tree, v3(0.0f32, 0.0f32, 0.0f32), v3(0.0f32, 1.0f32, 0.0f32), 50.0f32)
+    assert(!miss.hit)
+}
+
+test "earcut_concave_polygon_and_3d_extrusion" {
+    // Concave L-shaped 6-vertex polygon -> (6 - 2) = 4 cap triangles (12 indices) + 6 walls * 6 verts = 48 total extruded verts!
+    let poly: Vec<f32> = [
+        0.0f32, 0.0f32,
+        4.0f32, 0.0f32,
+        4.0f32, 2.0f32,
+        2.0f32, 2.0f32,
+        2.0f32, 4.0f32,
+        0.0f32, 4.0f32
+    ]
+    let idx = earcut_2d(poly.view_of())
+    assert(idx.len() == 12u64)
+
+    let buf = Vec.filled<f32>(64u64 * 8u64, 0.0f32)
+    let verts = extrude_poly_3d(poly.view_of(), 0.0f32, 3.0f32, 0.25f32, mut buf.items.slice_mut(0u64, 64u64 * 8u64))
+    assert(verts == 48u32)
+}
+
+test "lut3d_and_procedural_sfx_wav_valid" {
+    let lut = Vec.filled<f32>(16u64 * 16u64 * 16u64 * 4u64, 0.0f32)
+    let sz = fill_lut3d_rgba(2u32, mut lut.items.slice_mut(0u64, lut.len()))
+    assert(sz == 16u32)
+    assert(lut[3u64] == 1.0f32)
+
+    let cube = format_cube_lut(0u32, "Artery PS2 Golden")
+    assert(cube.starts_with("TITLE \"Artery PS2 Golden\"\nLUT_3D_SIZE 16"))
+
+    let wav = encode_sfx_wav(1u32)
+    assert(wav.len() == 44u64 + (sfx_sample_count(1u32) * 2u32).to_u64())
+    assert(wav[0u64] == 'R' && wav[1u64] == 'I' && wav[2u64] == 'F' && wav[3u64] == 'F')
+}
+
+test "deterministic_multi_slice_simulation_parity" {
+    let a = world_new(2026u32, SLICE_OVERPASS_RTS)
+    let b = world_new(2026u32, SLICE_OVERPASS_RTS)
+    world_trigger_airstrike(mut a, 4 * ONE, 0)
+    world_trigger_airstrike(mut b, 4 * ONE, 0)
+
+    let t: i32 = 0
+    while t < 180 {
+        world_step(mut a)
+        world_step(mut b)
+        a.events.clear()
+        b.events.clear()
+        t = t + 1
+    }
+    assert(world_checksum(a) == world_checksum(b))
+
+    // Slice 02 vehicle drive + fire determinism
+    let c = world_new(777u32, SLICE_CANYON_BLITZ)
+    c.veh_in = VehicleInput { throttle: 1, steer: 1, boost: true, fire: true, aim_x_q: 6 * ONE, aim_z_q: ONE }
+    let x_start = c.units[0u64].x
+    let k: i32 = 0
+    while k < 30 {
+        world_step(mut c)
+        k = k + 1
+    }
+    assert(c.units[0u64].x > x_start)
+    assert(c.projs.len() >= 1u64)
+}
