@@ -14,10 +14,10 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let cmd = if args.len() > 0u64 { args[0u64] } else { "status" }
 
         if cmd == "status" {
-            std.sys.Stdio.write_out("ARTERY v0.2.0 — Bloodlang 3D Game Engine & 6-Pipeline Studio\n")?
-            std.sys.Stdio.write_out("  Core Crates : artery_core (Q16.16 + HandlePool + BVH + Earcut + 8K Curl-VFX + 3D LUT + PCM SFX) · artery_wasm\n")?
-            std.sys.Stdio.write_out("  Pipelines   : [1] AI-Sculpt->Baku PS2 GLB  [2] 10 Shaders + 3D .cube LUTs  [3] 5 Lighting Rigs  [4] 8K Fire/Smoke/Particles  [5] Blood PCM Audio  [6] Multi-Slice Host\n")?
-            std.sys.Stdio.write_out("  Slices      : 01 overpass-rts (Sector 04 Overpass RTS) · 02 canyon-blitz (Iron Canyon Tank Blitz)\n")?
+            std.sys.Stdio.write_out("ARTERY v0.3.0 — Bloodlang 3D Game Engine & 8-Pipeline Polish Stack\n")?
+            std.sys.Stdio.write_out("  Core Crates : artery_core (Q16.16 + HandlePool + BVH + Earcut + Elliptical Tank-Hull Physics + 8K Curl-VFX + 3D LUT + PCM SFX) · artery_wasm\n")?
+            std.sys.Stdio.write_out("  Pipelines   : [1] artery-tex-prep + artery-sculpt-3d + Baku PS2 GLB  [2] 9-Rig GPU Skeletal Skinning (artery-anim.js)  [3] 10 Shaders + 3D .cube LUTs  [4] 5 Lighting Rigs  [5] Spark-Free 8K Fire/Smoke  [6] Zero-Web-UI Console Chrome (artery-ui-pack --audit)  [7] Spatial Howler + ElevenLabs VO (artery-sfx-pack / artery-vo-pack)  [8] Multi-Slice Host\n")?
+            std.sys.Stdio.write_out("  Slices      : 01 overpass-rts (72m 4-Lane War Bridge + 4 Monster Species) · 02 canyon-blitz (Iron Canyon Tank Blitz)\n")?
             return 0u8
         }
 

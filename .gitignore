@@ -13,3 +13,7 @@ node_modules/
 *.log
 _SCRATCH/
 .bloodline/
+studio/assets/raw_glb/
+studio/assets/qa_previews/
+site/studio/assets/raw_glb/
+site/studio/assets/qa_previews/

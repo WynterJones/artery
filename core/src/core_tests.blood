@@ -139,3 +139,28 @@ test "zero_gc_particle_fire_smoke_and_6k_stress_benchmark" {
     // Billboard size of first packed particle must be strictly positive
     assert(gpu_buf[3u64] > 0.01f32)
 }
+
+test "artery_elliptical_tank_hull_collision_and_four_monster_species" {
+    let w = world_new(2026u32, SLICE_OVERPASS_RTS)
+    let saw_stalker = false
+    let saw_warlock = false
+    let saw_overlord = false
+    let idx: u64 = 0u64
+    while idx < w.units.len() {
+        if w.units[idx].kind == KIND_STALKER { saw_stalker = true }
+        if w.units[idx].kind == KIND_WARLOCK { saw_warlock = true }
+        if w.units[idx].kind == KIND_OVERLORD { saw_overlord = true }
+        idx = idx + 1u64
+    }
+    assert(saw_stalker && saw_warlock && saw_overlord)
+
+    // Place a Marine inside the M41 Tank's X/Z footprint and verify 3-pass elliptical projection pushes it cleanly outside!
+    w.units[1u64].x = w.units[0u64].x + milli_to_q(200)
+    w.units[1u64].z = w.units[0u64].z + milli_to_q(100)
+    resolve_artery_hull_collisions(mut w)
+    let rx = qmul(milli_to_q(TANK_HULL_HX_M), w.units[0u64].scale_q) + w.units[1u64].radius_q
+    let rz = qmul(milli_to_q(TANK_HULL_HZ_M), w.units[0u64].scale_q) + w.units[1u64].radius_q
+    let nx_q = qdiv(w.units[1u64].x - w.units[0u64].x, rx)
+    let nz_q = qdiv(w.units[1u64].z - w.units[0u64].z, rz)
+    assert(qdist(nx_q, nz_q, 0, 0) >= milli_to_q(980))
+}

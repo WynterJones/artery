@@ -14,7 +14,8 @@ Complete architecture, zero-import `wasm32` ABI, 8,192-particle fire and volumet
 | `core/src/slices.blood` | `artery_core` | Deterministic 60 Hz multi-slice host running Slice 01 (`Sector 04 Overpass RTS`) and Slice 02 (`Iron Canyon Tank Blitz`) with FNV-1a world state checksums |
 | `wasm/src/lib.blood` | `artery_wasm` | `wasm32-unknown-unknown` C-ABI cdylib (`93.0 KB`, `IMPORTS: []`) exporting 35 symbols for zero-copy WebGL2 and WebAudio integration |
 | `cli/src/main.blood` | `artery_cli` | Native CLI binary (`artery status`, `verify`, `lut`, `sfx`, `new`) |
-| `pipelines/` | Asset Baker | `model-ps2.mjs`, `baku-ps2-characters.js`, and `baku-ps2-weapons.js` for turning AI 3D sculpts into clean PS2 `.glb` rigs in headless Blender 5.3 |
+| `pipelines/` | 8-Pipeline Baker | `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-sfx-pack` & `artery-vo-pack` (spatial WebAudio foley + ElevenLabs voice timeline packers) |
+| `site/src/` | Reusable Runtime | `artery-anim.js` (9-rig GPU procedural skeletal skinning + 24-facet textured 3D casino drums), `artery-ui.js` (diegetic console chrome, 4-lane radar, `ArteryCutsceneDirector`, `resolveActorHullCollisions`), `artery-audio.js` (`ArteryAudioDirector`) |
 | `studio/` | WebGL2 Workbench | 6-pipeline look-dev UI + multi-pass WebGL2 renderer (live at `/studio/`) |
 
 ### Build Commands
@@ -55,12 +56,15 @@ just studio   # serves Artery Studio locally on port 4888
 
 | Asset | Source Pipeline | Triangles | GLB Size | GPU Vertex Skinning Rig |
 | --- | --- | --- | --- | --- |
-| `tank.glb` (M41 Bulldog) | Hunyuan3D-2.1 -> Baku Weld + Box UV | 3,800 | 365.8 KB | `uRigType=3`: 360-deg independent turret yaw + 90mm barrel slide & hull recoil rock |
-| `marine.glb` (Armored Rifleman) | Hunyuan3D-2.1 -> Baku Silhouette UV | 3,643 | 224.2 KB | `uRigType=1`: Bipedal hip/knee run cycle, waist lean, 2-handed rifle shoulder/foregrip pose |
-| `assault_rifle.glb` (SCAR-H/M203) | Baku Blender 5.3 Hard-Surface | 1,952 | 260.6 KB | `uRigType=4`: Locked to Marine hands + glowing green EOTech lens & AN/PEQ red laser rail |
-| `hellbrute.glb` (Demon Warrior) | Hunyuan3D-2.1 -> Baku Silhouette UV | 4,198 | 244.4 KB | `uRigType=2`: Heavy stride, waist twist, overhead 2-stage melee cleave, pulsing magma veins |
+| `tank.glb` (M41 Bulldog) | Hunyuan3D-2.1 -> Baku Weld + Box UV | 3,800 | 365.8 KB | `uRigType=3`: 360-deg independent turret yaw + 90mm barrel slide + suspension rock + 3-pass elliptical hull collision |
+| `marine.glb` (Armored Rifleman) | Hunyuan3D-2.1 -> Baku Silhouette UV | 3,643 | 224.2 KB | `uRigType=1`: 2-joint hip + trailing-knee sprint, crouched burst-fire stance, crumpled death, victory rifle-raise cheer |
+| `assault_rifle.glb` (SCAR-H/M203) | Baku Blender 5.3 Hard-Surface | 1,952 | 260.6 KB | `uRigType=4`: Locked to Marine crouch/lean/recoil/victory + EOTech lens & AN/PEQ red laser |
+| `hellbrute.glb` (Armored Minotaur) | Hunyuan3D-2.1 -> Baku Silhouette UV | 4,198 | 244.4 KB | `uRigType=2`: Heavy 2-joint stomp, waist twist, overhead 2-stage great-axe cleave, pulsing magma veins |
+| `gore_stalker.glb` (Hellhound Beast) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,200 | 118.0 KB | `uRigType=6`: Predatory bounding gallop, spine coil/extension, ferocious aerial pounce-bite lunge |
+| `demon_warlock.glb` (Abyssal Caster) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,500 | 125.0 KB | `uRigType=7`: Levitating occult hover, sinusoidal billowing dark robes, dual-arm Hellfire Bolt cast |
+| `arch_demon.glb` (Winged Overlord) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 4,400 | 160.0 KB | `uRigType=8`: True 3D beating dorsal bat-wings (`3.62m` span), cloven boss stride, dual-arm shockwave slam |
 | `hell_cleaver.glb` (2.05m Great-Axe) | Baku Blender 5.3 Profile Extrusion | 972 | 243.0 KB | `uRigType=5`: Locked to Hellbrute right clawed fist through full windup and down-cleave arc |
-| `military_bridge.glb` (Overpass) | Baku Blender 5.3 Modular Kit | 4,096 | 409.9 KB | `uRigType=0`: Cracked highway deck, jersey barriers, steel gantry, HESCO bunkers, hell spires |
+| `military_bridge.glb` + Fortresses | `baku-warbridge.js` (Blender 5.3) | 9,480 | 1.96 MB | `uRigType=0`: Monumental `72m x 20.4m` 4-lane war bridge + `8m`-deep recessed spawn tunnels (zero open-air pop-in) |
 
 ## 5. 10 Post-Process Shaders & 3D `.cube` LUTs
 

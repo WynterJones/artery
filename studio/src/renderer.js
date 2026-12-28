@@ -7,9 +7,14 @@
 
 import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js';
 import { ArteryPipelineManager } from './pipelines.js';
+import {
+  ARTERY_SKIN_GLSL,
+  arteryRigTypeForUnit,
+  arteryAnimFreqForKind,
+} from './artery-anim.js';
 
 const BARREL_FIRES = [
-  [-7.5, 1.55, -5.8], [7.5, 1.55, -5.8], [-7.5, 1.55, 5.8], [7.5, 1.55, 5.8],
+  [33.6, 2.85, -8.2], [33.6, 2.85, 8.2], [-34.6, 3.30, -4.4], [-34.6, 3.30, 4.4],
 ];
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
@@ -90,178 +95,7 @@ function link(gl, vs, fs) {
   return p;
 }
 
-const SKIN_GLSL = `
-uniform int uRigType;      // 0=static, 1=Marine, 2=Hellbrute, 3=Tank, 4=Marine Assault Rifle, 5=Hellbrute Great-Axe
-uniform int uAnimState;    // 0=idle, 1=run, 2=attack, 3=ability, 4=hit, 5=stun, 6=dead
-uniform float uAnimT;
-uniform float uPhase;
-uniform float uTurretDelta;
-uniform float uRecoil;
-
-vec3 rotZ(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
-vec3 rotYLocal(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c); }
-
-void evalHellbrutePose(out float swingR, out float swingL, out float yawIn, out float torsoPitch, out float torsoTwist) {
-  swingR = 0.62 + sin(uPhase * 0.5) * 0.06;
-  swingL = 0.28 - sin(uPhase * 0.5) * 0.06;
-  yawIn = 0.42;
-  torsoPitch = -0.08;
-  torsoTwist = 0.0;
-  if (uAnimState == 1) {
-    torsoPitch = -0.20;
-    swingR = 0.72 - sin(uPhase) * 0.26;
-    swingL = 0.42 + sin(uPhase) * 0.46;
-    torsoTwist = sin(uPhase) * 0.14;
-  } else if (uAnimState == 2) {
-    if (uAnimT < 0.34) {
-      float e = uAnimT / 0.34;
-      swingR = mix(0.62, 1.78, e); swingL = mix(0.32, 1.05, e); yawIn = mix(0.42, 0.26, e);
-      torsoPitch = mix(-0.08, 0.18, e); torsoTwist = -0.42 * e;
-    } else if (uAnimT < 0.54) {
-      float e = (uAnimT - 0.34) / 0.20;
-      swingR = mix(1.78, 0.38, e); swingL = mix(1.05, 0.32, e); yawIn = mix(0.26, 0.84, e);
-      torsoPitch = mix(0.18, -0.36, e); torsoTwist = mix(-0.42, 0.52, e);
-    } else {
-      float e = (uAnimT - 0.54) / 0.46;
-      swingR = mix(0.38, 0.62, e); swingL = mix(0.32, 0.28, e); yawIn = mix(0.84, 0.42, e);
-      torsoPitch = mix(-0.36, -0.08, e); torsoTwist = mix(0.52, 0.0, e);
-    }
-  } else if (uAnimState == 4 || uAnimState == 5) {
-    float f = (uAnimState == 4) ? (1.0 - uAnimT) : (0.6 + 0.4 * sin(uPhase * 3.0));
-    torsoPitch = 0.24 * f; swingR = 0.38; swingL = 0.18;
-  }
-}
-
-void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
-  p = inP; n = inN;
-  if (uRigType == 0) return;
-
-  if (uRigType == 3) {
-    float wTurret = max(smoothstep(1.03, 1.14, inP.y), smoothstep(1.66, 1.82, inP.x));
-    if (uRecoil > 0.001) {
-      float rock = uRecoil * 0.075;
-      vec3 hp = vec3(0.0, 0.45, 0.0);
-      p = hp + rotZ(p - hp, rock); n = rotZ(n, rock);
-    }
-    if (wTurret > 0.001) {
-      float wBarrel = smoothstep(0.55, 0.85, inP.x) * smoothstep(1.06, 1.16, inP.y) * (1.0 - smoothstep(0.22, 0.36, abs(inP.z)));
-      p.x -= uRecoil * 0.36 * wBarrel;
-      vec3 piv = vec3(-0.35, 1.10, 0.0);
-      float ang = uTurretDelta * wTurret;
-      p = piv + rotYLocal(p - piv, ang); n = rotYLocal(n, ang);
-    }
-    return;
-  }
-
-  if (uRigType == 4) {
-    float breath = sin(uPhase * 0.35) * 0.022;
-    float runBob = (uAnimState == 1) ? (-0.07 + sin(uPhase * 2.0) * 0.045) : 0.0;
-    p.x -= uRecoil * 0.11;
-    vec3 sh = vec3(0.18, 1.18, 0.16);
-    float pitch = breath + runBob + uRecoil * 0.11 + ((uAnimState == 3) ? 0.32 * sin(uAnimT * 3.14159) : 0.0);
-    p = sh + rotZ(p - sh, pitch); n = rotZ(n, pitch);
-    float torsoLean = ((uAnimState == 1) ? -0.12 : ((uAnimState == 4) ? 0.24 * (1.0 - uAnimT) : -0.04)) + uRecoil * 0.08;
-    vec3 waist = vec3(0.0, 0.90, 0.0);
-    p = waist + rotZ(p - waist, torsoLean); n = rotZ(n, torsoLean);
-    return;
-  }
-
-  if (uRigType == 5) {
-    float swingR, swingL, yawIn, torsoPitch, torsoTwist;
-    evalHellbrutePose(swingR, swingL, yawIn, torsoPitch, torsoTwist);
-    vec3 waist = vec3(0.0, 1.04, 0.0);
-    vec3 q = rotYLocal(rotZ(p - waist, torsoPitch), torsoTwist);
-    p = waist + q; n = rotYLocal(rotZ(n, torsoPitch), torsoTwist);
-    vec3 shR = vec3(0.0, 1.66, 0.42);
-    vec3 qr = rotYLocal(rotZ(p - shR, swingR), -yawIn);
-    p = shR + qr; n = rotYLocal(rotZ(n, swingR), -yawIn);
-    return;
-  }
-
-  if (uRigType == 1) {
-    float wLeg = smoothstep(0.92, 0.76, inP.y);
-    float sideL = smoothstep(-0.01, -0.06, inP.z);
-    float sideR = smoothstep(0.01, 0.06, inP.z);
-    float stride = (uAnimState == 1) ? sin(uPhase) * 0.58 : ((uAnimState == 2) ? -0.10 : 0.0);
-    float legAng = (sideL * stride - sideR * stride) * wLeg;
-    if (abs(legAng) > 0.001) {
-      vec3 hip = vec3(0.0, 0.88, (inP.z < 0.0) ? -0.13 : 0.13);
-      p = hip + rotZ(p - hip, legAng); n = rotZ(n, legAng);
-      float wKnee = smoothstep(0.48, 0.34, inP.y) * max(0.0, legAng);
-      if (wKnee > 0.001) {
-        vec3 knee = vec3(0.12, 0.45, hip.z);
-        p = knee + rotZ(p - knee, -wKnee * 0.75); n = rotZ(n, -wKnee * 0.75);
-      }
-    }
-    float wUpper = smoothstep(0.84, 1.04, inP.y);
-    float torsoLean = ((uAnimState == 1) ? -0.12 : ((uAnimState == 4) ? 0.24 * (1.0 - uAnimT) : -0.04)) + uRecoil * 0.08;
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 0.90, 0.0);
-      p = waist + rotZ(p - waist, torsoLean * wUpper); n = rotZ(n, torsoLean * wUpper);
-    }
-    float wArmBand = smoothstep(0.52, 0.68, inP.y) * (1.0 - smoothstep(1.42, 1.62, inP.y));
-    float wArmL = wArmBand * smoothstep(-0.16, -0.33, inP.z);
-    float wArmR = wArmBand * smoothstep(0.16, 0.33, inP.z);
-    float wForeL = wArmBand * smoothstep(-0.34, -0.56, inP.z);
-    float wForeR = wArmBand * smoothstep(0.34, 0.56, inP.z);
-    float aimBob = sin(uPhase * 0.35) * 0.022 + ((uAnimState == 1) ? sin(uPhase * 2.0) * 0.045 - 0.07 : 0.0);
-    float throwAdd = (uAnimState == 3) ? sin(uAnimT * 3.14159) * 0.75 : 0.0;
-    if (wArmL > 0.001) {
-      vec3 shL = vec3(0.0, 1.36, -0.22);
-      float pitchL = (0.96 + aimBob + uRecoil * 0.14) * wArmL;
-      float yawL = 0.72 * wArmL;
-      p = shL + rotYLocal(rotZ(p - shL, pitchL), yawL) + vec3(0.22 - uRecoil * 0.08, -0.10, 0.30) * wForeL;
-      n = rotYLocal(rotZ(n, pitchL), yawL);
-    }
-    if (wArmR > 0.001) {
-      vec3 shR = vec3(0.0, 1.36, 0.22);
-      float pitchR = (0.72 + aimBob + uRecoil * 0.14 + throwAdd) * wArmR;
-      float yawR = -0.58 * wArmR;
-      p = shR + rotYLocal(rotZ(p - shR, pitchR), yawR) + vec3(-0.07 - uRecoil * 0.08, -0.05, -0.21) * wForeR;
-      n = rotYLocal(rotZ(n, pitchR), yawR);
-    }
-    return;
-  }
-
-  if (uRigType == 2) {
-    float wLeg = smoothstep(1.06, 0.86, inP.y);
-    float sideL = smoothstep(-0.02, -0.10, inP.z);
-    float sideR = smoothstep(0.02, 0.10, inP.z);
-    float stride = (uAnimState == 1) ? sin(uPhase) * 0.64 : ((uAnimState == 2) ? 0.22 : 0.0);
-    float legAng = (sideL * stride - sideR * stride) * wLeg;
-    if (abs(legAng) > 0.001) {
-      vec3 hip = vec3(0.0, 1.02, (inP.z < 0.0) ? -0.24 : 0.24);
-      p = hip + rotZ(p - hip, legAng); n = rotZ(n, legAng);
-      float wKnee = smoothstep(0.54, 0.36, inP.y) * max(0.0, legAng);
-      if (wKnee > 0.001) {
-        vec3 knee = vec3(0.16, 0.48, hip.z);
-        p = knee + rotZ(p - knee, -wKnee * 0.72); n = rotZ(n, -wKnee * 0.72);
-      }
-    }
-    float swingR, swingL, yawIn, torsoPitch, torsoTwist;
-    evalHellbrutePose(swingR, swingL, yawIn, torsoPitch, torsoTwist);
-    float wUpper = smoothstep(0.98, 1.24, inP.y);
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 1.04, 0.0);
-      p = waist + rotYLocal(rotZ(p - waist, torsoPitch * wUpper), torsoTwist * wUpper);
-      n = rotYLocal(rotZ(n, torsoPitch * wUpper), torsoTwist * wUpper);
-    }
-    float wArmBand = smoothstep(0.68, 0.96, inP.y) * (1.0 - smoothstep(1.88, 2.08, inP.y));
-    float wArmL = wArmBand * smoothstep(-0.34, -0.48, inP.z);
-    float wArmR = wArmBand * smoothstep(0.34, 0.48, inP.z);
-    if (wArmL > 0.001) {
-      vec3 shL = vec3(0.0, 1.66, -0.42);
-      p = shL + rotYLocal(rotZ(p - shL, swingL * wArmL), yawIn * wArmL);
-      n = rotYLocal(rotZ(n, swingL * wArmL), yawIn * wArmL);
-    }
-    if (wArmR > 0.001) {
-      vec3 shR = vec3(0.0, 1.66, 0.42);
-      p = shR + rotYLocal(rotZ(p - shR, swingR * wArmR), -yawIn * wArmR);
-      n = rotYLocal(rotZ(n, swingR * wArmR), -yawIn * wArmR);
-    }
-  }
-}
-`;
+const SKIN_GLSL = ARTERY_SKIN_GLSL;
 
 const SHAD_VS = `#version 300 es
 precision highp float;
@@ -1131,17 +965,22 @@ export class ArteryRenderer {
     this.pipeline.uploadBloodLuts(bloodEngine.luts3d);
 
     const texKeys = [
-      ['tex_road',      'military_road'],
-      ['tex_wall',      'military_road'],
-      ['tex_marine',    'marine_uv'],
-      ['tex_hellbrute', 'hellbrute_uv'],
-      ['tex_tank',      'tank_armor'],
-      ['tex_gunmetal',  'tank_armor'],
-      ['tex_barrel',    'tank_armor'],
-      ['tex_ember',     'armor_ember'],
+      ['tex_road',          'military_road'],
+      ['tex_wall',          'wall_stone'],
+      ['tex_flagstone',     'bridge_floor'],
+      ['tex_gold',          'gold_trim'],
+      ['tex_marine',        'marine_uv'],
+      ['tex_hellbrute',     'hellbrute_uv'],
+      ['tex_gore_stalker',  'gore_stalker_uv'],
+      ['tex_demon_warlock', 'demon_warlock_uv'],
+      ['tex_arch_demon',    'arch_demon_uv'],
+      ['tex_tank',          'tank_armor'],
+      ['tex_gunmetal',      'tank_armor'],
+      ['tex_barrel',        'tank_armor'],
+      ['tex_ember',         'armor_ember'],
     ];
     let done = 0;
-    const total = texKeys.length + 6;
+    const total = texKeys.length + 9;
     for (const [mat, file] of texKeys) {
       const [alb, nrm] = await Promise.all([
         this._loadTex(`./assets/tex/${file}.jpg`),
@@ -1153,9 +992,19 @@ export class ArteryRenderer {
       if (onProgress) onProgress(done / total, `Texture ${file}`);
     }
 
-    const bridgeGrps = await loadRiggedGlb('./assets/models/military_bridge.glb');
+    const [bridgeGrps, barracksGrps, castleGrps] = await Promise.all([
+      loadRiggedGlb('./assets/models/military_bridge.glb'),
+      loadRiggedGlb('./assets/models/military_barracks.glb'),
+      loadRiggedGlb('./assets/models/demon_castle.glb'),
+    ]);
     this.rigs.bridge = this._uploadGroups(bridgeGrps);
-    done++; if (onProgress) onProgress(done / total, 'Sector 04 Overpass');
+    this.rigs.barracks = this._uploadGroups(barracksGrps);
+    this.rigs.castle = this._uploadGroups(castleGrps);
+    this.barracksMat = new Float32Array(16);
+    m4Trans(this.barracksMat, -34.2, 0, 0);
+    this.castleMat = new Float32Array(16);
+    m4Trans(this.castleMat, 34.2, 0, 0);
+    done++; if (onProgress) onProgress(done / total, '72m 4-Lane War Bridge & Fortresses');
 
     const [marineGrps, rifleRaw] = await Promise.all([
       loadRiggedGlb('./assets/models/marine.glb', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
@@ -1170,12 +1019,18 @@ export class ArteryRenderer {
     this.rigs.tank = this._uploadGroups(tankGrps);
     done++; if (onProgress) onProgress(done / total, 'M41 Bulldog Tank');
 
-    const [demonGrps, axeRaw] = await Promise.all([
+    const [demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps] = await Promise.all([
       loadRiggedGlb('./assets/models/hellbrute.glb', { rotateZtoX: true }),
       loadRiggedGlb('./assets/models/hell_cleaver.glb'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/arch_demon.glb', { rotateZtoX: true }),
     ]);
     const axeGrps = placeWeaponGroups(axeRaw, { bone: 'axe', scale: 0.96, rotZRad: -0.95, translate: [0.112, 1.046, 1.008] });
     this.rigs.hellbrute = this._uploadGroups([...demonGrps, ...axeGrps]);
+    this.rigs.goreStalker = this._uploadGroups(stalkerGrps);
+    this.rigs.demonWarlock = this._uploadGroups(warlockGrps);
+    this.rigs.archDemon = this._uploadGroups(archDemonGrps);
     this.rigs.axeOnly = this._uploadGroups(placeWeaponGroups(axeRaw, { bone: 'root', scale: 1.05, translate: [0.0, 0.0, 0.0] }));
 
     // Build Slice 02 "Iron Canyon Blitz" Jagged Basalt Canyon Walls & Roadway via Blood WASM `earcut_2d` + `extrude_poly_3d`!
@@ -1212,16 +1067,13 @@ export class ArteryRenderer {
   _buildUnitBase(out, u) {
     let y = 0;
     let pitch = 0;
-    if (u.kind !== 1 && u.animState === 1) {
-      const freq = u.kind === 2 ? 8.8 : 11.5;
-      y += Math.abs(Math.sin(this.time * freq + u.id * 1.9)) * 0.09;
-    } else if (!u.alive) {
-      const fall = Math.min(1, u.animT * 1.9);
+    if (!u.alive) {
+      const fall = Math.min(1, (u.animT || 0) * 1.8);
       const e = fall * fall;
       if (u.kind === 1) { pitch = -e * 0.14; y -= 0.18 * e; }
-      else { pitch = -e * 1.48; y += 0.12 * e; }
+      else { pitch = -e * 0.24; y -= 0.04 * e; }
     }
-    const sc = u.kind === 1 ? 0.98 : (u.kind === 2 ? 1.07 : 1.04);
+    const sc = u.kind === 1 ? 0.98 : (u.kind === 5 ? 1.06 : (u.kind === 2 ? 1.07 : 1.04));
     m4Trans(this.tmpA, u.x, y, u.z);
     m4RotY(this.tmpB, -u.yaw);
     m4Mul(this.tmpC, this.tmpA, this.tmpB);
@@ -1236,16 +1088,21 @@ export class ArteryRenderer {
 
   _matProps(matName, baseCol) {
     const isTex = Boolean(this.textures[matName]);
-    let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.15, demonGlow = 0.0;
+    let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.35, demonGlow = 0.0;
     let col = baseCol;
-    if (matName === 'tex_marine') { metallic = 0.16; roughness = 0.66; col = [0.88, 0.92, 0.82]; }
-    else if (matName === 'tex_tank') { metallic = 0.38; roughness = 0.48; nStr = 1.35; col = [0.82, 0.94, 0.70]; }
-    else if (matName === 'tex_hellbrute') { metallic = 0.62; roughness = 0.34; nStr = 1.45; demonGlow = 1.0; col = [0.76, 0.64, 0.62]; }
-    else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.86; nStr = 1.45; col = [0.88, 0.90, 0.92]; }
-    else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.15; col = [0.74, 0.76, 0.78]; }
-    else if (matName === 'tex_gunmetal') { metallic = 0.84; roughness = 0.32; nStr = 1.25; col = [0.22, 0.25, 0.29]; }
-    else if (matName === 'tex_barrel') { metallic = 0.90; roughness = 0.24; nStr = 1.15; col = [0.46, 0.50, 0.56]; }
-    else if (matName === 'tex_ember') { metallic = 0.62; roughness = 0.36; nStr = 1.45; demonGlow = 1.0; col = [0.56, 0.42, 0.38]; }
+    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.84, 0.88, 0.78]; }
+    else if (matName === 'tex_tank') { metallic = 0.30; roughness = 0.56; nStr = 1.45; col = [0.80, 0.90, 0.68]; }
+    else if (matName === 'tex_hellbrute') { metallic = 0.46; roughness = 0.48; nStr = 1.55; demonGlow = 0.55; col = [0.76, 0.64, 0.62]; }
+    else if (matName === 'tex_gore_stalker') { metallic = 0.22; roughness = 0.64; nStr = 1.65; demonGlow = 0.48; col = [0.82, 0.70, 0.66]; }
+    else if (matName === 'tex_demon_warlock') { metallic = 0.34; roughness = 0.58; nStr = 1.55; demonGlow = 0.42; col = [0.80, 0.74, 0.84]; }
+    else if (matName === 'tex_arch_demon') { metallic = 0.42; roughness = 0.52; nStr = 1.70; demonGlow = 0.52; col = [0.82, 0.74, 0.68]; }
+    else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.82, 0.84, 0.86]; }
+    else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
+    else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }
+    else if (matName === 'tex_gold') { metallic = 0.56; roughness = 0.44; nStr = 1.25; col = [0.88, 0.72, 0.32]; }
+    else if (matName === 'tex_gunmetal') { metallic = 0.70; roughness = 0.38; nStr = 1.25; col = [0.22, 0.25, 0.29]; }
+    else if (matName === 'tex_barrel') { metallic = 0.76; roughness = 0.32; nStr = 1.15; col = [0.46, 0.50, 0.56]; }
+    else if (matName === 'tex_ember') { metallic = 0.52; roughness = 0.42; nStr = 1.45; demonGlow = 1.0; col = [0.56, 0.42, 0.38]; }
     else if (matName.includes('glow')) { emissive = 1.0; metallic = 0; roughness = 0.2; }
     return { isTex, metallic, roughness, emissive, nStr, demonGlow, baseCol: col };
   }
@@ -1354,8 +1211,8 @@ export class ArteryRenderer {
     m4Mul(this.vp, this.proj, this.view);
 
     const sd = lightRig.sunDir;
-    m4Look(this.lightView, [sd[0]*38, sd[1]*38, sd[2]*38], [0, 0, 0], [0, 1, 0]);
-    m4Ortho(this.lightProj, -23, 23, -17, 17, 6, 82);
+    m4Look(this.lightView, [sd[0]*46, sd[1]*46, sd[2]*46], [0, 0, 0], [0, 1, 0]);
+    m4Ortho(this.lightProj, -34, 34, -22, 22, 6, 108);
     m4Mul(this.lightVP, this.lightProj, this.lightView);
   }
 
@@ -1370,13 +1227,8 @@ export class ArteryRenderer {
       gl.uniform1f(uMap.uRecoil, 0);
       return;
     }
-    let rigType = 1;
-    if (partBone === 'rifle') rigType = 4;
-    else if (partBone === 'axe') rigType = 5;
-    else if (unit.kind === 2) rigType = 2;
-    else if (unit.kind === 1) rigType = 3;
-
-    const freq = unit.kind === 2 ? 8.8 : 11.5;
+    const rigType = arteryRigTypeForUnit(unit, partBone);
+    const freq = arteryAnimFreqForKind(unit.kind);
     const phase = this.time * freq + unit.id * 1.9;
     const tDelta = unit.kind === 1 ? (unit.turretYaw - unit.yaw) : 0;
 
@@ -1418,6 +1270,9 @@ export class ArteryRenderer {
   _unitRig(kind) {
     if (kind === 1) return this.rigs.tank;
     if (kind === 2) return this.rigs.hellbrute;
+    if (kind === 3) return this.rigs.goreStalker;
+    if (kind === 4) return this.rigs.demonWarlock;
+    if (kind === 5) return this.rigs.archDemon;
     return this.rigs.marine;
   }
 
@@ -1447,9 +1302,11 @@ export class ArteryRenderer {
     if (isTurntable) {
       const m = this.pipeline.models.find((x) => x.id === this.pipeline.inspectedModelId) || this.pipeline.models[0];
       ttRig = this.rigs[m.rigKey];
-      if (m.rigKey === 'marine') ttUnit = { id: 1, kind: 0, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0, animState: 0, animT: 0, recoil: 0, flash: 0 };
-      else if (m.rigKey === 'tank') ttUnit = { id: 1, kind: 1, alive: true, x: 0, z: 0, yaw: 0, turretYaw: Math.sin(this.time * 0.9) * 0.65, animState: 0, animT: 0, recoil: 0, flash: 0 };
-      else if (m.rigKey === 'hellbrute') ttUnit = { id: 1, kind: 2, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0, animState: 0, animT: 0, recoil: 0, flash: 0 };
+      const kindMap = { marine: 0, tank: 1, hellbrute: 2, goreStalker: 3, demonWarlock: 4, archDemon: 5 };
+      const k = kindMap[m.rigKey];
+      if (k !== undefined) {
+        ttUnit = { id: 1, kind: k, alive: true, x: 0, z: 0, yaw: 0, turretYaw: k === 1 ? Math.sin(this.time * 0.9) * 0.65 : 0, animState: 1, animT: 0, recoil: 0, flash: 0 };
+      }
     }
 
     // 1. 2048x2048 SHADOW DEPTH PASS
@@ -1467,6 +1324,10 @@ export class ArteryRenderer {
       this._drawRigPass(ttRig, id, true, ttUnit);
     } else {
       this._drawRigPass(envRig, id, true, null);
+      if (viewState.sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+        this._drawRigPass(this.rigs.barracks, this.barracksMat, true, null);
+        this._drawRigPass(this.rigs.castle, this.castleMat, true, null);
+      }
       for (const u of viewState.units) {
         this._buildUnitBase(this.tmpModel, u);
         this._drawRigPass(this._unitRig(u.kind), this.tmpModel, true, u);
@@ -1528,6 +1389,10 @@ export class ArteryRenderer {
       this._drawRigPass(ttRig, id, false, ttUnit);
     } else {
       this._drawRigPass(envRig, id, false, null);
+      if (viewState.sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+        this._drawRigPass(this.rigs.barracks, this.barracksMat, false, null);
+        this._drawRigPass(this.rigs.castle, this.castleMat, false, null);
+      }
       for (const u of viewState.units) {
         this._buildUnitBase(this.tmpModel, u);
         this._drawRigPass(this._unitRig(u.kind), this.tmpModel, false, u);

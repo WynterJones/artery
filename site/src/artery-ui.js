@@ -95,12 +95,12 @@ export class ArteryDelayedArmorGauge {
 }
 
 export class ArteryBridgeRadar {
-  constructor(canvas, onScrubWorldX) {
+  constructor(canvas, onScrubWorldX, opts = {}) {
     this.canvas = canvas;
     this.ctx = canvas ? canvas.getContext('2d') : null;
     this.onScrubWorldX = onScrubWorldX;
-    this.halfWorldX = 19.0;
-    this.halfWorldZ = 4.6;
+    this.halfWorldX = opts.halfWorldX ?? 35.5;
+    this.halfWorldZ = opts.halfWorldZ ?? 7.8;
     this.dragging = false;
 
     if (this.canvas) {
@@ -112,7 +112,7 @@ export class ArteryBridgeRadar {
     const r = this.canvas.getBoundingClientRect();
     if (r.width <= 1) return 0;
     const norm = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-    return (norm * 2 - 1) * 16.5;
+    return (norm * 2 - 1) * (this.halfWorldX * 0.88);
   }
 
   _bindPointer() {
@@ -182,9 +182,9 @@ export class ArteryBridgeRadar {
       if (!u.alive) continue;
       const px = mapX(u.x);
       const py = mapY(u.z);
-      const isBoss = u.elite === 2;
+      const isBoss = u.elite === 2 || u.kind === 5;
       if (isBoss) {
-        const pulse = 3.4 + Math.sin(timeSec * 8.0) * 0.8;
+        const pulse = 3.5 + Math.sin(timeSec * 8.0) * 0.8;
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(Math.PI * 0.25);
@@ -193,11 +193,15 @@ export class ArteryBridgeRadar {
         ctx.restore();
       } else if (u.kind === 1) {
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(px - 2.3, py - 2.0, 4.6, 4.0);
+        ctx.fillRect(px - 2.4, py - 2.0, 4.8, 4.0);
+      } else if (u.kind === 4) {
+        // Warlock caster blip (magenta arcane diamond)
+        ctx.fillStyle = '#e879f9';
+        ctx.fillRect(px - 1.9, py - 1.9, 3.8, 3.8);
       } else {
-        ctx.fillStyle = u.team === 0 ? '#4ade80' : '#f87171';
+        ctx.fillStyle = u.team === 0 ? '#4ade80' : (u.kind === 3 ? '#fb923c' : '#f87171');
         ctx.beginPath();
-        ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+        ctx.arc(px, py, 1.85, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -302,6 +306,71 @@ export class ArteryCutsceneDirector {
       }
     }
   }
+}
+
+/**
+ * Hard 3-pass elliptical Tank-Hull vs Infantry/Monster actor separation for 3D cutscenes & dioramas.
+ * Guarantees soldiers and monsters never clip through M41 Tank hulls or 3D Slot Rig props during choreographed shots!
+ */
+export function resolveActorHullCollisions(units = [], slotProp = null) {
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < units.length; i++) {
+      const a = units[i];
+      if (!a || !a.alive || (a.y ?? 0) > 1.8 || (a.y ?? 0) < -1.6) continue;
+
+      if (slotProp && slotProp.visible && (slotProp.y ?? 0) <= 1.8) {
+        const rx = (a.kind === 1 ? 3.55 : 1.85) * (slotProp.scale || 1);
+        const rz = (a.kind === 1 ? 2.65 : 1.65) * (slotProp.scale || 1);
+        const dx = a.x - (slotProp.x || 0);
+        const dz = a.z - (slotProp.z || 0);
+        const n = Math.hypot(dx / rx, dz / rz);
+        if (n < 1.0) {
+          const ux = n > 0.02 ? (dx / rx) / n : 0;
+          const uz = n > 0.02 ? (dz / rz) / n : (i % 2 === 0 ? 1 : -1);
+          a.x = (slotProp.x || 0) + ux * (rx + 0.08);
+          a.z = (slotProp.z || 0) + uz * (rz + 0.08);
+        }
+      }
+
+      for (let j = i + 1; j < units.length; j++) {
+        const b = units[j];
+        if (!b || !b.alive || (b.y ?? 0) > 1.8 || (b.y ?? 0) < -1.6) continue;
+        const aTank = a.kind === 1;
+        const bTank = b.kind === 1;
+        if (aTank !== bTank) {
+          const tk = aTank ? a : b;
+          const inf = aTank ? b : a;
+          const infR = (inf.kind === 5 ? 1.52 : (inf.kind === 2 ? 0.98 : 0.78)) * (inf.scale || 1);
+          const rx = 2.52 * (tk.scale || 1) + infR;
+          const rz = 1.66 * (tk.scale || 1) + infR;
+          const dx = inf.x - tk.x;
+          const dz = inf.z - tk.z;
+          const n = Math.hypot(dx / rx, dz / rz);
+          if (n < 1.0) {
+            const ux = n > 0.02 ? (dx / rx) / n : 0;
+            const uz = n > 0.02 ? (dz / rz) / n : ((i + j) % 2 === 0 ? 1 : -1);
+            inf.x = tk.x + ux * (rx + 0.08);
+            inf.z = tk.z + uz * (rz + 0.08);
+          }
+        } else if (!aTank && !bTank) {
+          const ra = (a.kind === 5 ? 1.45 : 0.76) * (a.scale || 1);
+          const rb = (b.kind === 5 ? 1.45 : 0.76) * (b.scale || 1);
+          const minSep = ra + rb;
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d < minSep) {
+            const push = (minSep - d) * 0.52;
+            const nx = d > 0.02 ? dx / d : 1;
+            const nz = d > 0.02 ? dz / d : 0;
+            a.x -= nx * push; a.z -= nz * push;
+            b.x += nx * push; b.z += nz * push;
+          }
+        }
+      }
+    }
+  }
+  return units;
 }
 
 /**

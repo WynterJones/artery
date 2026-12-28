@@ -43,11 +43,14 @@ export const LIGHTING_RIGS = [
 ];
 
 export const MODEL_CATALOG = [
-  { id: 'tank',      code: 'M1', name: 'M41 Bulldog Light Tank',     tag: 'Hunyuan3D -> Baku PS2 · 360 Turret + Recoil', tris: '3,800', size: '366 KB', source: 'Hunyuan3D-2.1 + Baku 5.3', rigKey: 'tank', dist: 6.4, yOff: 0.95 },
-  { id: 'marine',    code: 'M2', name: 'Armored Marine + SCAR-H',    tag: 'Sculpted A-Pose + GPU 2-Hand Rifle Skinning', tris: '5,595', size: '485 KB', source: 'Hunyuan3D-2.1 + Baku Hard-Surface', rigKey: 'marine', dist: 3.9, yOff: 1.02 },
-  { id: 'hellbrute', code: 'M3', name: 'Hellbrute + Molten Great-Axe',tag: 'Obsidian Iron + Pulsing Magma Veins & Axe',  tris: '5,171', size: '487 KB', source: 'Hunyuan3D-2.1 + Baku Profile Slab', rigKey: 'hellbrute', dist: 4.9, yOff: 1.28 },
-  { id: 'rifle_only',code: 'M4', name: 'SCAR-H / M203 Assault Rifle',tag: 'EOTech Optic + AN/PEQ Red Laser + M203 Tube', tris: '1,952', size: '261 KB', source: 'Baku Blender 5.3 Procedural', rigKey: 'rifleOnly', dist: 2.2, yOff: 0.06 },
-  { id: 'axe_only',  code: 'M5', name: 'Molten Obsidian Hell-Cleaver',tag: '2.05m Jagged Demon Great-Axe + Magma Edge', tris: '972',   size: '243 KB', source: 'Baku Blender 5.3 Profile Extrude', rigKey: 'axeOnly', dist: 3.1, yOff: 0.35 },
+  { id: 'tank',         code: 'M1', name: 'M41 Bulldog Light Tank',       tag: 'Hunyuan3D -> Baku PS2 · 360 Turret + Recoil + Elliptical Hull', tris: '3,800', size: '366 KB', source: 'Hunyuan3D-2.1 + Baku 5.3', rigKey: 'tank', dist: 6.4, yOff: 0.95 },
+  { id: 'marine',       code: 'M2', name: 'Armored Marine + SCAR-H',      tag: '2-Joint Hip+Knee Stride + Crouched Burst-Fire + Victory Cheer', tris: '5,595', size: '485 KB', source: 'Hunyuan3D-2.1 + Baku Hard-Surface', rigKey: 'marine', dist: 3.9, yOff: 1.02 },
+  { id: 'hellbrute',    code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Obsidian Minotaur Bruiser + Two-Stage Overhead Cleave',        tris: '5,171', size: '487 KB', source: 'Hunyuan3D-2.1 + Baku Profile Slab', rigKey: 'hellbrute', dist: 4.9, yOff: 1.28 },
+  { id: 'gore_stalker', code: 'M4', name: 'Gore-Stalker Hellhound',       tag: 'Horned Bone-Skull Predator · Bounding Gallop + Aerial Pounce', tris: '3,200', size: '118 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'goreStalker', dist: 3.6, yOff: 0.92 },
+  { id: 'demon_warlock',code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Levitating Occult Caster · Billowing Robes + Dual Spellcast',  tris: '3,500', size: '125 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'demonWarlock', dist: 4.4, yOff: 1.28 },
+  { id: 'arch_demon',   code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Colossal 4-Horned Boss · 3D Beating Dorsal Bat-Wings + Slam',  tris: '4,400', size: '160 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'archDemon', dist: 6.2, yOff: 1.65 },
+  { id: 'rifle_only',   code: 'M7', name: 'SCAR-H / M203 Assault Rifle',  tag: 'EOTech Optic + AN/PEQ Red Laser + M203 Tube',                  tris: '1,952', size: '261 KB', source: 'Baku Blender 5.3 Procedural', rigKey: 'rifleOnly', dist: 2.2, yOff: 0.06 },
+  { id: 'axe_only',     code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Jagged Demon Great-Axe + Magma Edge',                    tris: '972',   size: '243 KB', source: 'Baku Blender 5.3 Profile Extrude', rigKey: 'axeOnly', dist: 3.1, yOff: 0.35 },
 ];
 
 export const AUDIO_CATALOG = [

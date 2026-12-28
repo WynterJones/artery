@@ -8,17 +8,24 @@ namespace artery_core;
 pub const SLICE_OVERPASS_RTS: u32 = 0u32
 pub const SLICE_CANYON_BLITZ: u32 = 1u32
 
-pub const KIND_MARINE: u8 = 0u8
-pub const KIND_TANK: u8 = 1u8
+pub const KIND_MARINE: u8    = 0u8
+pub const KIND_TANK: u8      = 1u8
 pub const KIND_HELLBRUTE: u8 = 2u8
+pub const KIND_STALKER: u8   = 3u8
+pub const KIND_WARLOCK: u8   = 4u8
+pub const KIND_OVERLORD: u8  = 5u8
 
-pub const ANIM_IDLE: u8 = 0u8
-pub const ANIM_RUN: u8 = 1u8
-pub const ANIM_ATTACK: u8 = 2u8
+pub const ANIM_IDLE: u8    = 0u8
+pub const ANIM_RUN: u8     = 1u8
+pub const ANIM_ATTACK: u8  = 2u8
 pub const ANIM_ABILITY: u8 = 3u8
-pub const ANIM_HIT: u8 = 4u8
-pub const ANIM_STUN: u8 = 5u8
-pub const ANIM_DEAD: u8 = 6u8
+pub const ANIM_HIT: u8     = 4u8
+pub const ANIM_STUN: u8    = 5u8
+pub const ANIM_DEAD: u8    = 6u8
+pub const ANIM_VICTORY: u8 = 7u8
+
+pub const TANK_HULL_HX_M: i32 = 2480
+pub const TANK_HULL_HZ_M: i32 = 1620
 
 pub const EVT_RIFLE_SHOT: u8 = 1u8
 pub const EVT_TANK_FIRE: u8 = 2u8
@@ -126,11 +133,36 @@ pub struct EngineWorld {
 }
 
 fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_4096: i32, scale_milli: i32) -> SimUnit {
-    let hp = if kind == KIND_TANK { 760 } else if kind == KIND_HELLBRUTE { 440 } else { 225 }
-    let spd_m = if kind == KIND_TANK { 3600 } else if kind == KIND_HELLBRUTE { 4350 } else { 5350 }
-    let rng_m = if kind == KIND_TANK { 13800 } else if kind == KIND_HELLBRUTE { 2450 } else { 10400 }
-    let rad_m = if kind == KIND_TANK { 1550 } else if kind == KIND_HELLBRUTE { 920 } else { 680 }
-    let dmg   = if kind == KIND_TANK { 96 } else if kind == KIND_HELLBRUTE { 34 } else { 15 }
+    let hp = if kind == KIND_TANK { 780 }
+        else if kind == KIND_OVERLORD { 1450 }
+        else if kind == KIND_HELLBRUTE { 480 }
+        else if kind == KIND_WARLOCK { 310 }
+        else if kind == KIND_STALKER { 220 }
+        else { 235 }
+    let spd_m = if kind == KIND_TANK { 4200 }
+        else if kind == KIND_OVERLORD { 3750 }
+        else if kind == KIND_HELLBRUTE { 4850 }
+        else if kind == KIND_WARLOCK { 4350 }
+        else if kind == KIND_STALKER { 7350 }
+        else { 5650 }
+    let rng_m = if kind == KIND_TANK { 16800 }
+        else if kind == KIND_OVERLORD { 3550 }
+        else if kind == KIND_HELLBRUTE { 2550 }
+        else if kind == KIND_WARLOCK { 13800 }
+        else if kind == KIND_STALKER { 2200 }
+        else { 12200 }
+    let rad_m = if kind == KIND_TANK { 2050 }
+        else if kind == KIND_OVERLORD { 1480 }
+        else if kind == KIND_HELLBRUTE { 960 }
+        else if kind == KIND_WARLOCK { 840 }
+        else if kind == KIND_STALKER { 820 }
+        else { 720 }
+    let dmg = if kind == KIND_TANK { 102 }
+        else if kind == KIND_OVERLORD { 76 }
+        else if kind == KIND_HELLBRUTE { 36 }
+        else if kind == KIND_WARLOCK { 28 }
+        else if kind == KIND_STALKER { 24 }
+        else { 16 }
     SimUnit {
         handle: h,
         alive: true,
@@ -221,43 +253,41 @@ pub fn world_reset(mut w: EngineWorld, seed: u32, slice_id: u32) {
     vfx_reset_for_slice(mut w.vfx, slice_id)
 
     if slice_id == SLICE_OVERPASS_RTS {
-        // Slice 01: 1 M41 Bulldog Tank + 3 SCAR-H Marines vs 4 Molten-Axe Hellbrutes
-        let _t0 = spawn_world_unit(mut w, 0u8, KIND_TANK,   -7000,   200,    0,  960)
-        let _m1 = spawn_world_unit(mut w, 0u8, KIND_MARINE, -9800, -2400,    0, 1040)
-        let _m2 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-10400,     0,    0, 1060)
-        let _m3 = spawn_world_unit(mut w, 0u8, KIND_MARINE, -9800,  2400,    0, 1040)
+        // Slice 01: Monumental 72m x 20.4m 4-Lane Overpass — 1 M41 Bulldog Tank + 3 SCAR-H Marines vs All 4 Demon Species!
+        let _t0 = spawn_world_unit(mut w, 0u8, KIND_TANK,   -9500,     0,    0,  980)
+        let _m1 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-12400, -3400,    0, 1040)
+        let _m2 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-13800,  2900,    0, 1060)
+        let _m3 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-12400,  4600,    0, 1040)
         w.units[1u64].atk_cd = 9
         w.units[2u64].atk_cd = 24
         w.units[3u64].atk_cd = 38
 
-        let _d1 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 5800, -2500, 2048, 1040)
-        let d2  = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 4200,   100, 2048, 1140)
-        let _d3 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 6200,  2600, 2048, 1040)
-        let _d4 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 9200,  -600, 2048, 1060)
-        w.units[d2.to_u64()].hp = 540
-        w.units[d2.to_u64()].max_hp = 540
-        w.units[d2.to_u64()].dmg = 40
+        let _d1 = spawn_world_unit(mut w, 1u8, KIND_STALKER,   7800, -3400, 2048, 1080)
+        let _d2 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 9200,  1600, 2048, 1080)
+        let _d3 = spawn_world_unit(mut w, 1u8, KIND_WARLOCK,  12800, -2200, 2048, 1040)
+        let _d4 = spawn_world_unit(mut w, 1u8, KIND_OVERLORD, 14600,   200, 2048, 1140)
     } else {
-        // Slice 02: Iron Canyon Tank Blitz — Heavy Hero M41 Interceptor Tank + Wingman Marine Escort vs Canyon Demon Pack!
+        // Slice 02: Iron Canyon Tank Blitz — Heavy Hero M41 Interceptor Tank vs 4-Species Canyon Demon Pack!
         let t0 = spawn_world_unit(mut w, 0u8, KIND_TANK, -11500, 0, 0, 1040)
         w.units[t0.to_u64()].hp = 1200
         w.units[t0.to_u64()].max_hp = 1200
         w.units[t0.to_u64()].spd = milli_to_q(7400)
         w.units[t0.to_u64()].range_q = milli_to_q(18000)
 
-        let _d1 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  2500, -3100, 2048, 1050)
+        let _d1 = spawn_world_unit(mut w, 1u8, KIND_STALKER,    2500, -3100, 2048, 1060)
         let _d2 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  5500,  2800, 2048, 1080)
-        let _d3 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE,  9800,  -400, 2048, 1150)
-        let _d4 = spawn_world_unit(mut w, 1u8, KIND_HELLBRUTE, 13200,  2100, 2048, 1050)
+        let _d3 = spawn_world_unit(mut w, 1u8, KIND_WARLOCK,    9800, -1400, 2048, 1040)
+        let _d4 = spawn_world_unit(mut w, 1u8, KIND_OVERLORD,  13200,  1900, 2048, 1120)
     }
+    resolve_artery_hull_collisions(mut w)
 }
 
 fn clamp_arena(slice_id: u32, kind: u8, x: i32, z: i32) -> (i32, i32) {
-    let max_x = if slice_id == SLICE_CANYON_BLITZ { 16500 * ONE / 1000 } else { 15200 * ONE / 1000 }
+    let max_x = if slice_id == SLICE_CANYON_BLITZ { 16500 * ONE / 1000 } else { 32400 * ONE / 1000 }
     let max_z_m = if slice_id == SLICE_CANYON_BLITZ {
         if kind == KIND_TANK { 5200 } else { 5600 }
     } else {
-        if kind == KIND_TANK { 3800 } else { 4600 }
+        if kind == KIND_TANK { 6400 } else { 7100 }
     }
     let max_z = milli_to_q(max_z_m)
     (qclamp(x, -max_x, max_x), qclamp(z, -max_z, max_z))
@@ -418,7 +448,6 @@ fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
     w.units[u_idx].recoil_q = ONE
     push_evt(mut w, EVT_RIFLE_SHOT, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(hx), 1.24f32, q_to_f32(hz), u.dmg.to_f32())
     vfx_spawn_muzzle_blast(mut w.vfx, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(dir_x), q_to_f32(dir_z), 0.55f32)
-    vfx_spawn_sparks(mut w.vfx, q_to_f32(hx), 1.24f32, q_to_f32(hz), 7, 6.2f32, 1.45f32)
 
     if w.units[t_idx].alive {
         w.units[t_idx].hp = qmax(0, w.units[t_idx].hp - u.dmg)
@@ -680,7 +709,6 @@ pub fn world_step(mut w: EngineWorld) {
                         w.units[tu].flash_q = ONE
                         push_evt(mut w, EVT_AXE_CLEAVE, q_to_f32(w.units[i].x), q_to_f32(w.units[tu].x), q_to_f32(w.units[i].z), q_to_f32(w.units[tu].z), ang_4096_to_rad(w.units[i].yaw), fdmg.to_f32(), 0.0f32)
                         vfx_spawn_slash_arc(mut w.vfx, q_to_f32(w.units[i].x), q_to_f32(w.units[i].z), ang_4096_to_rad(w.units[i].yaw))
-                        vfx_spawn_sparks(mut w.vfx, q_to_f32(w.units[tu].x), 1.18f32, q_to_f32(w.units[tu].z), 16, 8.2f32, 1.6f32)
                         if w.units[tu].hp <= 0 {
                             w.units[tu].alive = false
                             w.units[tu].anim_state = ANIM_DEAD
@@ -809,35 +837,67 @@ pub fn world_step(mut w: EngineWorld) {
         i = i + 1u64
     }
 
-    // Soft mass-weighted collision separation
-    let a: u64 = 0u64
-    while a < w.units.len() {
-        if w.units[a].alive {
-            let b = a + 1u64
-            while b < w.units.len() {
-                if w.units[b].alive {
-                    let min_d = w.units[a].radius_q + w.units[b].radius_q
-                    let d = qdist(w.units[a].x, w.units[a].z, w.units[b].x, w.units[b].z)
-                    if d > 64 && d < min_d {
-                        let overlap = min_d - d
-                        let ang = qatan2_4096(w.units[b].z - w.units[a].z, w.units[b].x - w.units[a].x)
-                        let wa = if w.units[a].kind == KIND_TANK { 15 } else { 50 }
-                        let wb = if w.units[b].kind == KIND_TANK { 15 } else { 50 }
-                        let wsum = wa + wb
-                        let push_a = (overlap * wa) / wsum
-                        let push_b = (overlap * wb) / wsum
-                        let (ax, az) = clamp_arena(w.slice_id, w.units[a].kind, w.units[a].x - qmul(qcos_4096(ang), push_a), w.units[a].z - qmul(qsin_4096(ang), push_a))
-                        let (bx, bz) = clamp_arena(w.slice_id, w.units[b].kind, w.units[b].x + qmul(qcos_4096(ang), push_b), w.units[b].z + qmul(qsin_4096(ang), push_b))
-                        w.units[a].x = ax
-                        w.units[a].z = az
-                        w.units[b].x = bx
-                        w.units[b].z = bz
+    // 3-Pass Hard Elliptical Tank-Hull Projection + Pairwise Circle Separation (zero soldiers clipping inside vehicles!)
+    resolve_artery_hull_collisions(mut w)
+}
+
+pub fn resolve_artery_hull_collisions(mut w: EngineWorld) {
+    let pass: i32 = 0
+    while pass < 3 {
+        let a: u64 = 0u64
+        while a < w.units.len() {
+            if w.units[a].alive {
+                let b = a + 1u64
+                while b < w.units.len() {
+                    if w.units[b].alive {
+                        let a_tank = w.units[a].kind == KIND_TANK
+                        let b_tank = w.units[b].kind == KIND_TANK
+                        if a_tank != b_tank {
+                            let ti = if a_tank { a } else { b }
+                            let ui = if a_tank { b } else { a }
+                            let rx = qmul(milli_to_q(TANK_HULL_HX_M), w.units[ti].scale_q) + w.units[ui].radius_q
+                            let rz = qmul(milli_to_q(TANK_HULL_HZ_M), w.units[ti].scale_q) + w.units[ui].radius_q
+                            let dx = w.units[ui].x - w.units[ti].x
+                            let dz = w.units[ui].z - w.units[ti].z
+                            if qabs(dx) < rx && qabs(dz) < rz {
+                                let nx_q = qdiv(dx, rx)
+                                let nz_q = qdiv(dz, rz)
+                                let norm_q = qdist(nx_q, nz_q, 0, 0)
+                                if norm_q < ONE {
+                                    let tnx = if norm_q > 128 { qdiv(nx_q, norm_q) } else { 0 }
+                                    let tnz = if norm_q > 128 { qdiv(nz_q, norm_q) } else if ((ui + ti) & 1u64) == 0u64 { ONE } else { -ONE }
+                                    let push_x = qmul(tnx, rx + milli_to_q(60)) - dx
+                                    let push_z = qmul(tnz, rz + milli_to_q(60)) - dz
+                                    let (ux, uz) = clamp_arena(w.slice_id, w.units[ui].kind, w.units[ui].x + (push_x * 95) / 100, w.units[ui].z + (push_z * 95) / 100)
+                                    let (tx, tz) = clamp_arena(w.slice_id, w.units[ti].kind, w.units[ti].x - (push_x * 5) / 100, w.units[ti].z - (push_z * 5) / 100)
+                                    w.units[ui].x = ux
+                                    w.units[ui].z = uz
+                                    w.units[ti].x = tx
+                                    w.units[ti].z = tz
+                                }
+                            }
+                        } else {
+                            let min_d = w.units[a].radius_q + w.units[b].radius_q
+                            let d = qdist(w.units[a].x, w.units[a].z, w.units[b].x, w.units[b].z)
+                            if d > 64 && d < min_d {
+                                let overlap = min_d - d
+                                let ang = qatan2_4096(w.units[b].z - w.units[a].z, w.units[b].x - w.units[a].x)
+                                let half = overlap / 2
+                                let (ax, az) = clamp_arena(w.slice_id, w.units[a].kind, w.units[a].x - qmul(qcos_4096(ang), half), w.units[a].z - qmul(qsin_4096(ang), half))
+                                let (bx, bz) = clamp_arena(w.slice_id, w.units[b].kind, w.units[b].x + qmul(qcos_4096(ang), half), w.units[b].z + qmul(qsin_4096(ang), half))
+                                w.units[a].x = ax
+                                w.units[a].z = az
+                                w.units[b].x = bx
+                                w.units[b].z = bz
+                            }
+                        }
                     }
+                    b = b + 1u64
                 }
-                b = b + 1u64
             }
+            a = a + 1u64
         }
-        a = a + 1u64
+        pass = pass + 1
     }
 }
 

@@ -174,14 +174,11 @@ pub fn vfx_reset_for_slice(mut ps: ParticleSystem, slice_id: u32) {
     }
 
     if slice_id == SLICE_OVERPASS_RTS {
-        // 4 Burning 55-Gallon Bridge Steel Drums (slots 0..3)
-        ps.emitters[0u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -7.5f32, y: 1.32f32, z: -5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.0f32 }
-        ps.emitters[1u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x:  7.5f32, y: 1.32f32, z: -5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.2f32 }
-        ps.emitters[2u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -7.5f32, y: 1.32f32, z:  5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.4f32 }
-        ps.emitters[3u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x:  7.5f32, y: 1.32f32, z:  5.8f32, radius: 0.34f32, intensity: 1.05f32, life: 999.0f32, accum: 0.6f32 }
-        // 2 East Hell-Breach Obsidian Magma Vents (slots 4..5)
-        ps.emitters[4u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT, x: 15.6f32, y: 0.55f32, z: -5.7f32, radius: 0.75f32, intensity: 0.95f32, life: 999.0f32, accum: 0.0f32 }
-        ps.emitters[5u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT, x: 15.6f32, y: 0.55f32, z:  5.7f32, radius: 0.75f32, intensity: 0.95f32, life: 999.0f32, accum: 0.3f32 }
+        // Keep monumental 72m x 20.4m 4-lane war bridge clear of mid-lane fire clutter; flanking braziers at +-33.6m fortresses
+        ps.emitters[0u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -33.6f32, y: 2.65f32, z: -7.8f32, radius: 0.28f32, intensity: 0.65f32, life: 999.0f32, accum: 0.0f32 }
+        ps.emitters[1u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_BARREL_FIRE, x: -33.6f32, y: 2.65f32, z:  7.8f32, radius: 0.28f32, intensity: 0.65f32, life: 999.0f32, accum: 0.2f32 }
+        ps.emitters[2u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT,   x:  33.6f32, y: 2.85f32, z: -8.2f32, radius: 0.42f32, intensity: 0.72f32, life: 999.0f32, accum: 0.4f32 }
+        ps.emitters[3u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT,   x:  33.6f32, y: 2.85f32, z:  8.2f32, radius: 0.42f32, intensity: 0.72f32, life: 999.0f32, accum: 0.6f32 }
     } else {
         // Slice 02 Iron Canyon Volcanic Fissures & Burning Spires (slots 0..3)
         ps.emitters[0u64] = VfxEmitter { active: true, permanent: true, kind: EMIT_HELL_VENT,   x: -2.4f32, y: 2.35f32, z: -2.9f32, radius: 0.55f32, intensity: 1.0f32, life: 999.0f32, accum: 0.0f32 }

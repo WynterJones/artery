@@ -58,7 +58,10 @@ for (const rel of htmlRelPaths) {
 fs.rmSync(siteStudioDir, { recursive: true, force: true });
 fs.cpSync(studioSrcDir, siteStudioDir, {
   recursive: true,
-  filter: (src) => !path.basename(src).startsWith('.DS_Store'),
+  filter: (src) => {
+    const base = path.basename(src);
+    return !base.startsWith('.DS_Store') && base !== 'raw_glb' && base !== 'qa_previews';
+  },
 });
 
 // Stamp cache-busting query hash on studio/index.html entrypoint assets in site/studio/

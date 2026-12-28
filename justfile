@@ -8,8 +8,17 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build native Artery CLI (~/.local/bin/artery), zero-import artery.wasm, and artery.wynter.ai static site
-build:
+# Build all 5 Artery Go asset/UI/audio/3D-sculpt pipeline binaries into dist/
+pipelines:
+    mkdir -p dist
+    go build -o dist/artery-tex-prep ./pipelines/tex-prep/main.go
+    go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
+    (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
+    (cd pipelines/sfx-pack && go build -o ../../dist/artery-sfx-pack .)
+    (cd pipelines/vo-pack && go build -o ../../dist/artery-vo-pack .)
+
+# Build native Artery CLI (~/.local/bin/artery), Go pipelines, zero-import artery.wasm, and artery.wynter.ai static site
+build: pipelines
     blood build cli --release -o dist/artery
     cp dist/artery ~/.local/bin/artery
     BLOOD_WASM_LD="$PWD/scripts/wasm-ld.sh" blood build wasm --target wasm32-unknown-unknown --emit cdylib --release --opt s -o studio/assets/artery.wasm

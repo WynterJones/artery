@@ -137,8 +137,13 @@
                 </tr>
                 <tr>
                   <td><code>pipelines/</code></td>
-                  <td>Asset Baker</td>
-                  <td><code>model-ps2.mjs</code>, <code>baku-ps2-characters.js</code>, and <code>baku-ps2-weapons.js</code> for turning AI 3D sculpts into clean PS2 <code>.glb</code> rigs in headless Blender 5.3.</td>
+                  <td>8-Pipeline Baker</td>
+                  <td><code>artery-tex-prep</code> (Go Voronoi UV edge-bleed &amp; multi-scale Sobel normal baker), <code>artery-sculpt-3d</code> (Go zero-API anatomical medial-axis SDF 3D sculptor), <code>model-ps2.mjs</code> &amp; <code>baku-warbridge.js</code> (Blender 5.3 PS2 GLB &amp; 72m 4-lane war-bridge baker), <code>artery-ui-pack --audit</code> (Zero-Web-UI console chrome packer &amp; linter), plus <code>artery-sfx-pack</code> &amp; <code>artery-vo-pack</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>site/src/</code></td>
+                  <td>Polish Runtime</td>
+                  <td><code>artery-anim.js</code> (9-rig GPU skeletal skinning + 24-facet textured 3D casino drums), <code>artery-ui.js</code> (polygon console blades, 4-lane radar, <code>ArteryCutsceneDirector</code>, <code>resolveActorHullCollisions</code>), and <code>artery-audio.js</code>.</td>
                 </tr>
                 <tr>
                   <td><code>studio/</code></td>
@@ -271,28 +276,49 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                   <td>Hunyuan3D-2.1 &rarr; Baku Weld + Box UV</td>
                   <td class="num">3,800</td>
                   <td class="num">365.8 KB</td>
-                  <td><code>uRigType=3</code>: 360&deg; independent turret yaw + 90mm barrel slide &amp; hull recoil rock</td>
+                  <td><code>uRigType=3</code>: 360&deg; independent turret + 90mm breech recoil + suspension heave + 3-pass elliptical hull collision</td>
                 </tr>
                 <tr>
                   <td><code>marine.glb</code> (Armored Rifleman)</td>
                   <td>Hunyuan3D-2.1 &rarr; Baku Silhouette UV</td>
                   <td class="num">3,643</td>
                   <td class="num">224.2 KB</td>
-                  <td><code>uRigType=1</code>: Bipedal hip/knee run cycle, waist lean, 2-handed rifle shoulder/foregrip pose</td>
+                  <td><code>uRigType=1</code>: 2-joint hip &amp; trailing-knee sprint, crouched burst-fire stance, crumpled death, victory rifle-raise cheer</td>
                 </tr>
                 <tr>
                   <td><code>assault_rifle.glb</code> (SCAR-H/M203)</td>
                   <td>Baku Blender 5.3 Hard-Surface</td>
                   <td class="num">1,952</td>
                   <td class="num">260.6 KB</td>
-                  <td><code>uRigType=4</code>: Locked to Marine hands + glowing green EOTech lens &amp; AN/PEQ red laser rail</td>
+                  <td><code>uRigType=4</code>: Synced to Marine crouch, lean, recoil &amp; victory cheer + EOTech &amp; AN/PEQ red laser</td>
                 </tr>
                 <tr>
-                  <td><code>hellbrute.glb</code> (Demon Warrior)</td>
+                  <td><code>hellbrute.glb</code> (Armored Minotaur)</td>
                   <td>Hunyuan3D-2.1 &rarr; Baku Silhouette UV</td>
                   <td class="num">4,198</td>
                   <td class="num">244.4 KB</td>
-                  <td><code>uRigType=2</code>: Heavy stride, waist twist, overhead 2-stage melee cleave, pulsing magma veins</td>
+                  <td><code>uRigType=2</code>: Heavy 2-joint stomp, waist twist, overhead 2-stage great-axe cleave, pulsing magma veins</td>
+                </tr>
+                <tr>
+                  <td><code>gore_stalker.glb</code> (Hellhound Beast)</td>
+                  <td><code>artery-tex-prep</code> + <code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
+                  <td class="num">3,200</td>
+                  <td class="num">118.0 KB</td>
+                  <td><code>uRigType=6</code>: Predatory bounding gallop, spine coil/extension, ferocious aerial pounce-bite lunge</td>
+                </tr>
+                <tr>
+                  <td><code>demon_warlock.glb</code> (Abyssal Caster)</td>
+                  <td><code>artery-tex-prep</code> + <code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
+                  <td class="num">3,500</td>
+                  <td class="num">125.0 KB</td>
+                  <td><code>uRigType=7</code>: Levitating occult hover, sinusoidal billowing dark robes, dual-arm Hellfire Bolt cast</td>
+                </tr>
+                <tr>
+                  <td><code>arch_demon.glb</code> (Winged Overlord)</td>
+                  <td><code>artery-tex-prep</code> + <code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
+                  <td class="num">4,400</td>
+                  <td class="num">160.0 KB</td>
+                  <td><code>uRigType=8</code>: True 3D beating dorsal bat-wings (<code>3.62m</code> span), cloven boss stride, dual-arm shockwave slam</td>
                 </tr>
                 <tr>
                   <td><code>hell_cleaver.glb</code> (2.05m Great-Axe)</td>
@@ -302,11 +328,11 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                   <td><code>uRigType=5</code>: Locked to Hellbrute right clawed fist through full windup and down-cleave arc</td>
                 </tr>
                 <tr>
-                  <td><code>military_bridge.glb</code> (Overpass)</td>
-                  <td>Baku Blender 5.3 Modular Kit</td>
-                  <td class="num">4,096</td>
-                  <td class="num">409.9 KB</td>
-                  <td><code>uRigType=0</code>: Cracked highway deck, jersey barriers, steel gantry, HESCO bunkers, hell spires</td>
+                  <td><code>military_bridge.glb</code> + Fortresses</td>
+                  <td><code>baku-warbridge.js</code> (Blender 5.3)</td>
+                  <td class="num">9,480</td>
+                  <td class="num">1.96 MB</td>
+                  <td><code>uRigType=0</code>: Monumental <code>72m &times; 20.4m</code> 4-lane war bridge + <code>8m</code>-deep recessed spawn tunnels (zero open-air pop-in)</td>
                 </tr>
               </tbody>
             </table>
