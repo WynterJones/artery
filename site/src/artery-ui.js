@@ -1,16 +1,28 @@
-// Artery Video Game UI Pipeline Runtime (`artery-ui.js`)
-// Reusable diegetic & tactical game-chrome engine for Artery Bloodlang 3D browser games:
+// Artery Video Game UI & Cutscene Pipeline Runtime (`artery-ui.js`)
+// Reusable zero-web-UI diegetic console chrome & 3D cutscene engine for Artery Bloodlang 3D browser games:
 //   1. Switchable physical Game HUD Material Skins (C&C Brass Command, Tac-Ops CRT Phosphor, Hellfire Iron, Spec-Ops Carbon)
-//   2. 60 FPS Interactive CRT Tactical Bridge Radar Minimap (live unit blips, Boss markers, & draggable Camera Frustum `[  ]`)
-//   3. PS2 Delayed-Damage Hit-Trail Armor Gauges (white-hot impact flash + delayed catch-up bar)
-//   4. Zero-file WebAudio tactile mechanical cockpit switch clicks
+//   2. Canonical PS2 / Arcade Polygon Blade & Diegetic Pod Silhouettes (`ARTERY_BLADE_CLIPS` — zero rectangular web cards)
+//   3. 60 FPS Interactive CRT Tactical Bridge Radar Minimap (live unit blips, Boss markers, & draggable Camera Frustum `[  ]`)
+//   4. PS2 Delayed-Damage Hit-Trail Armor Gauges (white-hot impact flash + delayed catch-up bar)
+//   5. `ArteryCutsceneDirector` — Keyframed 3D Camera Crane/Dolly/Whip-Pan & Actor Sequencer synced to voice timelines
+//   6. `auditArteryGameUiDom()` — Deterministic runtime DOM audit refusing web `<header>` navbars, prose `<p>` title blurbs,
+//      pill toolbars, or HUD bars leaking onto the Title Screen.
+
+export const ARTERY_BLADE_CLIPS = {
+  menuHero: 'polygon(16px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 0 16px)',
+  menuBlade: 'polygon(12px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%, 0 12px)',
+  hudPodLeft: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, calc(100% - 8px) 100%, 0 100%)',
+  hudPodRight: 'polygon(16px 0, 100% 0, 100% 100%, 8px 100%, 0 16px)',
+  radarScope: 'polygon(12px 0, calc(100% - 12px) 0, 100% 12px, calc(100% - 8px) 100%, 8px 100%, 0 12px)',
+  slotCabinet: 'polygon(22px 0, calc(100% - 22px) 0, 100% 24px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 24px)',
+};
 
 export const ARTERY_UI_SKINS = [
   {
     id: 'c_and_c_brass',
     name: '01 C&C Brass Command',
     tag: 'Default PS2 War Rig',
-    desc: 'Brushed dark gunmetal armor plates, hammered war-brass chamfered trims, and tactile amber strike triggers.',
+    desc: 'Cast olive-iron armor pods, hammered war-brass chamfered arcade blades, and illuminated ruby-amber push triggers.',
   },
   {
     id: 'tac_phosphor',
@@ -65,7 +77,6 @@ export class ArteryDelayedArmorGauge {
   update(dt, hp, maxHp) {
     const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
     if (pct < this.actual - 0.15) {
-      // Fresh damage hit: hold white-gold trail bar briefly before draining
       this.holdTimer = Math.max(this.holdTimer, 0.28);
     } else if (pct > this.trail) {
       this.trail = pct;
@@ -138,17 +149,16 @@ export class ArteryBridgeRadar {
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. Recessed CRT Phosphor Scope Background
-    ctx.fillStyle = '#060a0e';
+    // 1. Recessed CRT Phosphor Scope Background + Subtle Phosphor Scanlines
+    ctx.fillStyle = '#040907';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle bridge lane deck & range gridlines
     const deckTop = Math.round(h * 0.20);
     const deckH = Math.round(h * 0.60);
-    ctx.fillStyle = 'rgba(26, 38, 52, 0.72)';
+    ctx.fillStyle = 'rgba(18, 42, 30, 0.78)';
     ctx.fillRect(6, deckTop, w - 12, deckH);
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.18)';
     ctx.lineWidth = 1;
     for (const gx of [0.25, 0.5, 0.75]) {
       const px = Math.round(w * gx) + 0.5;
@@ -182,7 +192,6 @@ export class ArteryBridgeRadar {
         ctx.fillRect(-pulse * 0.7, -pulse * 0.7, pulse * 1.4, pulse * 1.4);
         ctx.restore();
       } else if (u.kind === 1) {
-        // M41 Bulldog Tank: crisp gold square pip
         ctx.fillStyle = '#facc15';
         ctx.fillRect(px - 2.3, py - 2.0, 4.6, 4.0);
       } else {
@@ -198,25 +207,147 @@ export class ArteryBridgeRadar {
     const rightX = Math.min(w - 2, mapX(camPanX + visibleHalfSpanX));
     const bw = Math.max(12, rightX - leftX);
 
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.10)';
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
     ctx.fillRect(leftX, 2, bw, h - 4);
 
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     const arm = 4.5;
     ctx.beginPath();
-    // Left bracket `[`
     ctx.moveTo(leftX + arm, 2.5);
     ctx.lineTo(leftX, 2.5);
     ctx.lineTo(leftX, h - 2.5);
     ctx.lineTo(leftX + arm, h - 2.5);
-    // Right bracket `]`
     ctx.moveTo(leftX + bw - arm, 2.5);
     ctx.lineTo(leftX + bw, 2.5);
     ctx.lineTo(leftX + bw, h - 2.5);
     ctx.lineTo(leftX + bw - arm, h - 2.5);
     ctx.stroke();
   }
+}
+
+function easeSmooth(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+function easeOutCubic(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function lerpNum(a, b, t) {
+  return a + (b - a) * t;
+}
+
+/**
+ * ArteryCutsceneDirector — Keyframed 3D Camera Crane/Dolly/Whip-Pan & Timed Event Sequencer.
+ * Evaluates smooth multi-keyframe camera paths + one-shot story FX callbacks synced to millisecond voice timelines.
+ */
+export class ArteryCutsceneDirector {
+  constructor() {
+    this.keyframes = [];
+    this.events = [];
+    this.fired = new Set();
+  }
+
+  loadTimeline(keyframes = [], events = []) {
+    this.keyframes = [...keyframes].sort((a, b) => a.ms - b.ms);
+    this.events = [...events].sort((a, b) => a.ms - b.ms);
+    this.fired.clear();
+  }
+
+  evaluateCamera(curMs, reducedMotion = false) {
+    if (this.keyframes.length === 0) return null;
+    if (curMs <= this.keyframes[0].ms) {
+      return { ...this.keyframes[0], snap: true };
+    }
+    const last = this.keyframes[this.keyframes.length - 1];
+    if (curMs >= last.ms) {
+      return { ...last, snap: true };
+    }
+    let idx = 0;
+    for (let i = 0; i < this.keyframes.length - 1; i++) {
+      if (curMs >= this.keyframes[i].ms && curMs < this.keyframes[i + 1].ms) {
+        idx = i;
+        break;
+      }
+    }
+    const k0 = this.keyframes[idx];
+    const k1 = this.keyframes[idx + 1];
+    if (k1.cut || reducedMotion) {
+      return { ...(curMs >= k1.ms - 16 ? k1 : k0), snap: true };
+    }
+    const span = Math.max(1, k1.ms - k0.ms);
+    const rawT = (curMs - k0.ms) / span;
+    const t = k1.ease === 'whip' ? easeOutCubic(rawT) : (k1.ease === 'linear' ? rawT : easeSmooth(rawT));
+    return {
+      panX: lerpNum(k0.panX ?? 0, k1.panX ?? 0, t),
+      yaw: lerpNum(k0.yaw ?? 0, k1.yaw ?? 0, t),
+      pitch: lerpNum(k0.pitch ?? 0.36, k1.pitch ?? 0.36, t),
+      dist: lerpNum(k0.dist ?? 18, k1.dist ?? 18, t),
+      targetY: lerpNum(k0.targetY ?? 1.35, k1.targetY ?? 1.35, t),
+      targetZ: lerpNum(k0.targetZ ?? 0.08, k1.targetZ ?? 0.08, t),
+      vfov: lerpNum(k0.vfov ?? 0.50, k1.vfov ?? 0.50, t),
+      snap: true,
+    };
+  }
+
+  stepEvents(curMs, ctx) {
+    for (let i = 0; i < this.events.length; i++) {
+      const ev = this.events[i];
+      if (curMs >= ev.ms && !this.fired.has(i)) {
+        this.fired.add(i);
+        if (typeof ev.run === 'function') ev.run(ctx);
+      }
+    }
+  }
+}
+
+/**
+ * Deterministic runtime DOM verifier refusing web-style UI inside any Artery game arena.
+ */
+export function auditArteryGameUiDom(arenaRoot = document.getElementById('arena-shell')) {
+  const issues = [];
+  if (!arenaRoot) return { ok: false, issues: ['missing #arena-shell'] };
+
+  if (arenaRoot.dataset.arteryChrome !== 'console') {
+    issues.push('arena missing data-artery-chrome="console"');
+  }
+  if (arenaRoot.querySelector('header')) {
+    issues.push('banned <header> web navbar inside game arena');
+  }
+
+  const titleScreen = arenaRoot.querySelector('#title-screen');
+  if (titleScreen && titleScreen.querySelector('p')) {
+    issues.push('banned <p> marketing paragraph inside #title-screen');
+  }
+
+  const battleHud = arenaRoot.querySelector('#battle-hud');
+  if (arenaRoot.dataset.screen === 'title' && battleHud) {
+    const cs = window.getComputedStyle(battleHud);
+    if (cs.display !== 'none' && cs.visibility !== 'hidden') {
+      issues.push('in-match #battle-hud visible on Title Screen');
+    }
+  }
+
+  if (arenaRoot.dataset.screen === 'battle' && battleHud) {
+    const r = battleHud.getBoundingClientRect();
+    const cs = window.getComputedStyle(battleHud);
+    if (r.width >= window.innerWidth * 0.94 && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundImage !== 'none') {
+      issues.push('full-width opaque navbar background across #battle-hud (must be transparent container with detached corner armor pods)');
+    }
+  }
+
+  for (const btn of arenaRoot.querySelectorAll('button')) {
+    const cs = window.getComputedStyle(btn);
+    const br = parseFloat(cs.borderTopLeftRadius) || 0;
+    if (br > 14) {
+      issues.push(`SaaS pill border-radius (${br}px) on game button #${btn.id || btn.className}`);
+    }
+  }
+
+  return { ok: issues.length === 0, issues };
 }
 
 export class ArteryUiClickSynth {
