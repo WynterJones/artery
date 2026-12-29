@@ -9,16 +9,19 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /img/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=300, must-revalidate
 
 /studio/assets/models/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=300, must-revalidate
+
+/studio/assets/tex/*
+  Cache-Control: public, max-age=300, must-revalidate
 
 /studio/assets/textures/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=300, must-revalidate
 
 /studio/assets/brand/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=300, must-revalidate
 
 /studio/assets/artery.wasm
   Content-Type: application/wasm

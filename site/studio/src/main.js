@@ -2,9 +2,9 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js';
-import { ArteryRenderer } from './renderer.js';
-import { mountArteryStudioUI } from './studio-ui.js';
+import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=481be6397d';
+import { ArteryRenderer } from './renderer.js?v=481be6397d';
+import { mountArteryStudioUI } from './studio-ui.js?v=481be6397d';
 
 const FIXED_DT = 1 / 60;
 
@@ -38,7 +38,7 @@ async function boot() {
   });
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=481be6397d');
   audio = new ArteryAudioBank(blood);
 
   syncVfxTunables = () => {

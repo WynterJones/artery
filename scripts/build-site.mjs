@@ -64,9 +64,46 @@ fs.cpSync(studioSrcDir, siteStudioDir, {
   },
 });
 
-// Stamp cache-busting query hash on studio/index.html entrypoint assets in site/studio/
+// Stamp cache-busting query hash on studio/index.html & studio/src/*.js asset URLs in site/studio/
+const studioAssetHasher = crypto.createHash('sha256');
+function walkStudioAssets(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (ent.name.startsWith('.') || ent.name === 'raw_glb' || ent.name === 'qa_previews') continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkStudioAssets(full);
+    else if (/\.(glb|wasm|jpg|jpeg|png|webp|js|css)$/i.test(ent.name)) {
+      studioAssetHasher.update(ent.name);
+      studioAssetHasher.update(fs.readFileSync(full));
+    }
+  }
+}
+walkStudioAssets(siteStudioDir);
+const studioAssetRev = studioAssetHasher.digest('hex').slice(0, 10);
+
+const siteStudioSrcDir = path.join(siteStudioDir, 'src');
+for (const jf of fs.readdirSync(siteStudioSrcDir)) {
+  if (!jf.endsWith('.js')) continue;
+  const full = path.join(siteStudioSrcDir, jf);
+  let txt = fs.readFileSync(full, 'utf8');
+  txt = txt
+    .replace(
+      /from\s+['"]\.\/([a-z0-9-]+)\.js(?:\?v=[0-9a-f]+)?['"]/g,
+      (_, dep) => `from './${dep}.js?v=${studioAssetRev}'`,
+    )
+    .replace(
+      /(\.\/assets\/(?:models|tex|ui|brand)\/[^'"`\s?]+\.(?:glb|jpg|jpeg|png|webp))(?:\?v=[0-9a-f]+)?/g,
+      `$1?v=${studioAssetRev}`,
+    )
+    .replace(
+      /(\.\/assets\/artery\.wasm)(?:\?v=[0-9a-f]+)?/g,
+      `$1?v=${studioAssetRev}`,
+    );
+  fs.writeFileSync(full, txt);
+}
+
 const studioCssHash = sha10(fs.readFileSync(path.join(studioSrcDir, 'style.css')));
-const studioMainHash = sha10(fs.readFileSync(path.join(studioSrcDir, 'src', 'main.js')));
+const studioMainHash = studioAssetRev;
 const studioHtmlPath = path.join(siteStudioDir, 'index.html');
 let studioHtml = fs.readFileSync(studioHtmlPath, 'utf8');
 studioHtml = studioHtml

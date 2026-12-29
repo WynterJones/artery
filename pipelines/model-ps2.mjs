@@ -360,9 +360,9 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
       const [u0, u1, yTop, yBot] = ${JSON.stringify(uvBbox)};
       const vTop = 1.0 - yTop;
       const vBot = 1.0 - yBot;
-      const torsoBackMinZ = z0 + spanZ * 0.36;
-      const torsoBackMaxZ = z0 + spanZ * 0.86;
-      const centralHalfX = Math.min(spanX * 0.24, ${targetHeight} * 0.19);
+      const torsoBackMinZ = z0 + spanZ * 0.24;
+      const torsoBackMaxZ = z0 + spanZ * 0.88;
+      const centralHalfX = Math.min(spanX * 0.26, ${targetHeight} * 0.21);
 
       for (const poly of mesh.polygons) {
         const ny = poly.normal[1];
@@ -435,7 +435,7 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
       '--json', JSON.stringify({ code: script, root: arteryRoot }),
     ], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     const parsed = JSON.parse(out);
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    if (parsed.ok === false || parsed.error) throw new Error(JSON.stringify(parsed.error || parsed));
     const exp = parsed.result;
     fs.chmodSync(finalPath, 0o644);
     console.log(`[3/3] Exported PS2 GLB: ${finalPath} (${exp.triangles} tris, ${(exp.bytes / 1024).toFixed(1)} KB, degen=${exp.degenerate_tris}, bbox=${exp.bbox.map((v) => v.toFixed(2)).join(',')})`);

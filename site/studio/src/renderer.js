@@ -5,13 +5,13 @@
 //   - Dynamic Lighting Rigs + 2048x2048 PCF Directional Shadows + Continuous GPU Vertex Skinning
 //   - ArteryPipelineManager (10 Shaders + Blood 16x16x16 3D .cube LUTs + Quarter-Res Halation Bloom)
 
-import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js';
-import { ArteryPipelineManager } from './pipelines.js';
+import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js?v=481be6397d';
+import { ArteryPipelineManager } from './pipelines.js?v=481be6397d';
 import {
   ARTERY_SKIN_GLSL,
   arteryRigTypeForUnit,
   arteryAnimFreqForKind,
-} from './artery-anim.js';
+} from './artery-anim.js?v=481be6397d';
 
 const BARREL_FIRES = [
   [33.6, 2.85, -8.2], [33.6, 2.85, 8.2], [-34.6, 3.30, -4.4], [-34.6, 3.30, 4.4],
@@ -278,7 +278,10 @@ void main() {
 
   if (uDemonGlow > 0.5 && uMeshDebug != 3) {
     float magma = smoothstep(0.035, 0.13, rawTex.r - max(rawTex.g, rawTex.b) * 1.15);
-    color += vec3(1.0, 0.32, 0.06) * magma * (0.85 + 0.35 * sin(uTime * 5.5 + vWorldPos.y * 3.0)) * 1.85;
+    float arcane = smoothstep(0.055, 0.18, min(rawTex.r, rawTex.b) - rawTex.g * 1.10);
+    float pulse = 0.85 + 0.30 * sin(uTime * 5.5 + vWorldPos.y * 3.0);
+    color += vec3(1.0, 0.32, 0.06) * magma * pulse * 1.85;
+    color += vec3(0.94, 0.18, 0.88) * arcane * pulse * 1.75;
   }
 
   if (uEmissive > 0.05 && uMeshDebug != 3) {
@@ -983,8 +986,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     for (const [mat, file] of texKeys) {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg`),
-        this._loadTex(`./assets/tex/${file}_n.jpg`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=481be6397d`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=481be6397d`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -993,9 +996,9 @@ export class ArteryRenderer {
     }
 
     const [bridgeGrps, barracksGrps, castleGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb'),
-      loadRiggedGlb('./assets/models/military_barracks.glb'),
-      loadRiggedGlb('./assets/models/demon_castle.glb'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=481be6397d'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=481be6397d'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=481be6397d'),
     ]);
     this.rigs.bridge = this._uploadGroups(bridgeGrps);
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1007,26 +1010,26 @@ export class ArteryRenderer {
     done++; if (onProgress) onProgress(done / total, '72m 4-Lane War Bridge & Fortresses');
 
     const [marineGrps, rifleRaw] = await Promise.all([
-      loadRiggedGlb('./assets/models/marine.glb', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb'),
+      loadRiggedGlb('./assets/models/marine.glb?v=481be6397d', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=481be6397d'),
     ]);
     const rifleGrps = placeWeaponGroups(rifleRaw, { bone: 'rifle', scale: 0.94, rotYRad: -0.20, translate: [0.40, 1.18, 0.13] });
     this.rigs.marine = this._uploadGroups([...marineGrps, ...rifleGrps]);
     this.rigs.rifleOnly = this._uploadGroups(placeWeaponGroups(rifleRaw, { bone: 'root', scale: 1.45, translate: [-0.25, 0.0, 0.0] }));
     done += 2; if (onProgress) onProgress(done / total, 'Armored Marine + SCAR-H');
 
-    const tankGrps = await loadRiggedGlb('./assets/models/tank.glb', { rotateZtoX: true });
+    const tankGrps = await loadRiggedGlb('./assets/models/tank.glb?v=481be6397d', { rotateZtoX: true });
     this.rigs.tank = this._uploadGroups(tankGrps);
     done++; if (onProgress) onProgress(done / total, 'M41 Bulldog Tank');
 
     const [demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/hellbrute.glb', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/arch_demon.glb', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=481be6397d', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=481be6397d'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=481be6397d', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=481be6397d', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=481be6397d', { rotateZtoX: true }),
     ]);
-    const axeGrps = placeWeaponGroups(axeRaw, { bone: 'axe', scale: 0.96, rotZRad: -0.95, translate: [0.112, 1.046, 1.008] });
+    const axeGrps = placeWeaponGroups(axeRaw, { bone: 'axe', scale: 0.94, rotZRad: -0.95, translate: [0.114, 1.135, 0.98] });
     this.rigs.hellbrute = this._uploadGroups([...demonGrps, ...axeGrps]);
     this.rigs.goreStalker = this._uploadGroups(stalkerGrps);
     this.rigs.demonWarlock = this._uploadGroups(warlockGrps);
@@ -1102,7 +1105,8 @@ export class ArteryRenderer {
     else if (matName === 'tex_gold') { metallic = 0.56; roughness = 0.44; nStr = 1.25; col = [0.88, 0.72, 0.32]; }
     else if (matName === 'tex_gunmetal') { metallic = 0.70; roughness = 0.38; nStr = 1.25; col = [0.22, 0.25, 0.29]; }
     else if (matName === 'tex_barrel') { metallic = 0.76; roughness = 0.32; nStr = 1.15; col = [0.46, 0.50, 0.56]; }
-    else if (matName === 'tex_ember') { metallic = 0.52; roughness = 0.42; nStr = 1.45; demonGlow = 1.0; col = [0.56, 0.42, 0.38]; }
+    else if (matName === 'tex_ember') { metallic = 0.52; roughness = 0.42; nStr = 1.45; demonGlow = 1.0; col = [0.58, 0.44, 0.40]; }
+    else if (matName === 'mat_glow_ember') { emissive = 0.46; metallic = 0.16; roughness = 0.50; demonGlow = 1.0; col = [0.92, 0.28, 0.06]; }
     else if (matName.includes('glow')) { emissive = 1.0; metallic = 0; roughness = 0.2; }
     return { isTex, metallic, roughness, emissive, nStr, demonGlow, baseCol: col };
   }

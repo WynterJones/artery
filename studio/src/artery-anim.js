@@ -23,12 +23,14 @@ vec3 rotZ(vec3 v, float a)      { float c = cos(a), s = sin(a); return vec3(v.x 
 vec3 rotYLocal(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c); }
 
 // Authentic 2-joint bipedal leg solver (hip swing + trailing/recovery knee flexion on BOTH legs!)
+// Strictly masked to the pelvis/leg lateral column (inLegColumn) so wide A-pose hands, claws & wings NEVER double-skin with legs!
 void applyBipedLegs(
   vec3 inP, inout vec3 p, inout vec3 n,
   float hipY, float kneeY, float hipZAbs,
   float strideAmp, float kneeBendAmp, float crouchKnee
 ) {
-  float wLeg = smoothstep(hipY + 0.06, hipY - 0.12, inP.y);
+  float inLegColumn = 1.0 - smoothstep(hipZAbs * 1.68, hipZAbs * 2.28, abs(inP.z));
+  float wLeg = smoothstep(hipY + 0.06, hipY - 0.12, inP.y) * inLegColumn;
   if (wLeg < 0.001) return;
   float sideL = smoothstep(-0.01, -0.07, inP.z);
   float sideR = smoothstep(0.01, 0.07, inP.z);
@@ -291,7 +293,7 @@ void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
       torsoPitch = -0.22 * d;
       torsoTwist = -0.18 * d;
     }
-    float wUpper = smoothstep(0.96, 1.24, inP.y);
+    float wUpper = smoothstep(0.86, 1.06, inP.y);
     if (wUpper > 0.001) {
       vec3 waist = vec3(0.0, 1.04, 0.0);
       p = waist + rotYLocal(rotZ(p - waist, torsoPitch * wUpper), torsoTwist * wUpper);
@@ -322,57 +324,74 @@ void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
   }
 
   // ==========================================================================
-  // RIG 6: GORE-STALKER HELLHOUND BEAST (Predatory Bounding Gallop + Aerial Pounce)
+  // RIG 6: GORE-STALKER HELLHOUND BEAST (Alternating Predator Prowl + Claw Lunge + Tail Whip)
   // ==========================================================================
   if (uRigType == 6) {
-    // Synchronized predatory bounding gallop on hind legs + reaching clawed forelimbs!
-    float wHind = smoothstep(0.84, 0.66, inP.y);
-    if (wHind > 0.001) {
-      float bound = (uAnimState == 1) ? sin(uPhase) * 0.72 : ((uAnimState == 2) ? -0.48 * sin(uAnimT * 3.14159) : 0.0);
-      vec3 hip = vec3(-0.04, 0.78, (inP.z < 0.0) ? -0.20 : 0.20);
-      p = hip + rotZ(p - hip, bound * wHind);
-      n = rotZ(n, bound * wHind);
-      float wHock = smoothstep(0.42, 0.24, inP.y) * max(0.0, -bound);
-      if (wHock > 0.001) {
-        vec3 hock = vec3(0.05, 0.36, hip.z);
-        p = hock + rotZ(p - hock, -wHock * 0.78);
-        n = rotZ(n, -wHock * 0.78);
-      }
+    // 1. Alternating 2-joint digitigrade hind legs (strictly inside pelvis column — NEVER touches wide claws, zero y-clamp!)
+    applyBipedLegs(inP, p, n, 0.72, 0.35, 0.20, 0.64, 0.86, 0.20);
+
+    // 2. Whipping 3D barbed dorsal demon tail (extends behind sacrum at inP.x < -0.22, y in 0.50..1.35)
+    float wTail = smoothstep(-0.20, -0.46, inP.x) * smoothstep(0.38, 0.62, inP.y);
+    if (wTail > 0.001) {
+      vec3 tailRoot = vec3(-0.22, 0.74, 0.0);
+      float tailWhip = sin(uPhase * 1.15 + inP.x * 2.4) * ((uAnimState == 1) ? 0.36 : 0.20) * wTail;
+      float tailLift = ((uAnimState == 2) ? 0.28 : 0.08 * cos(uPhase)) * wTail;
+      p = tailRoot + rotZ(rotYLocal(p - tailRoot, tailWhip), tailLift);
+      n = rotZ(rotYLocal(n, tailWhip), tailLift);
     }
 
-    float wUpper = smoothstep(0.72, 0.98, inP.y);
-    float spinePitch = -0.24 + sin(uPhase * 0.5) * 0.05;
-    float leapY = 0.0, leapX = 0.0;
-    float clawPitch = 0.35;
+    // 3. Low hunched predator spine + alternating left/right claw slashes & bite lunge!
+    float wUpper = (1.0 - wTail * 0.85) * smoothstep(0.68, 0.94, inP.y);
+    float spinePitch = -0.22 + sin(uPhase * 0.5) * 0.04;
+    float spineTwist = 0.0;
+    float bobY = 0.0, lungeX = 0.0;
+    float clawL = 0.42, clawR = 0.42, clawYawIn = 0.28;
+
     if (uAnimState == 1) {
-      // Spine coils and extends with bounding predator stride!
-      spinePitch = -0.38 + cos(uPhase) * 0.18;
-      clawPitch = 0.52 - sin(uPhase + 0.45) * 0.68;
-      leapY = max(0.0, sin(uPhase)) * 0.18;
+      spinePitch = -0.32 + cos(uPhase * 2.0) * 0.07;
+      spineTwist = sin(uPhase) * 0.16;
+      clawL = 0.56 + sin(uPhase) * 0.48;
+      clawR = 0.56 - sin(uPhase) * 0.48;
+      bobY = abs(sin(uPhase)) * 0.055;
     } else if (uAnimState == 2) {
-      // Coil -> ferocious aerial pounce-bite -> slash follow-through!
       float arc = sin(clamp(uAnimT, 0.0, 1.0) * 3.14159265);
-      leapY = arc * 0.44;
-      leapX = arc * 0.36;
-      spinePitch = (uAnimT < 0.30) ? mix(-0.24, 0.16, uAnimT / 0.30) : mix(0.16, -0.52, clamp((uAnimT - 0.30) / 0.45, 0.0, 1.0));
-      clawPitch = (uAnimT < 0.36) ? mix(0.35, 1.48, uAnimT / 0.36) : mix(1.48, -0.36, clamp((uAnimT - 0.36) / 0.40, 0.0, 1.0));
+      bobY = arc * 0.24;
+      lungeX = arc * 0.34;
+      spinePitch = (uAnimT < 0.32) ? mix(-0.22, 0.14, uAnimT / 0.32) : mix(0.14, -0.44, clamp((uAnimT - 0.32) / 0.45, 0.0, 1.0));
+      float slash = (uAnimT < 0.36) ? mix(0.42, 1.38, uAnimT / 0.36) : mix(1.38, -0.18, clamp((uAnimT - 0.36) / 0.42, 0.0, 1.0));
+      clawL = slash;
+      clawR = slash;
+      clawYawIn = (uAnimT > 0.36) ? 0.62 : 0.18;
     } else if (uAnimState == 6) {
       float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      spinePitch = -0.32 * d;
+      spinePitch = -0.26 * d;
+    } else if (uAnimState == 7) {
+      float howl = 0.5 + 0.5 * sin(uPhase * 0.85);
+      spinePitch = 0.18 * howl;
+      clawL = 1.15 + 0.20 * howl;
+      clawR = 1.15 + 0.20 * howl;
     }
 
     if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 0.80, 0.0);
-      p = waist + rotZ(p - waist, spinePitch * wUpper);
-      n = rotZ(n, spinePitch * wUpper);
+      vec3 waist = vec3(0.0, 0.76, 0.0);
+      p = waist + rotYLocal(rotZ(p - waist, spinePitch * wUpper), spineTwist * wUpper);
+      n = rotYLocal(rotZ(n, spinePitch * wUpper), spineTwist * wUpper);
     }
 
-    float wArm = smoothstep(0.55, 0.88, inP.y) * (1.0 - smoothstep(1.38, 1.54, inP.y)) * smoothstep(0.24, 0.42, abs(inP.z));
-    if (wArm > 0.001) {
-      vec3 sh = vec3(0.06, 1.18, (inP.z < 0.0) ? -0.34 : 0.34);
-      p = sh + rotZ(p - sh, clawPitch * wArm);
-      n = rotZ(n, clawPitch * wArm);
+    float wArmBand = smoothstep(0.32, 0.62, inP.y) * (1.0 - smoothstep(1.36, 1.54, inP.y));
+    float wArmL = wArmBand * smoothstep(-0.34, -0.50, inP.z);
+    float wArmR = wArmBand * smoothstep(0.34, 0.50, inP.z);
+    if (wArmL > 0.001) {
+      vec3 shL = vec3(0.08, 1.14, -0.36);
+      p = shL + rotYLocal(rotZ(p - shL, clawL * wArmL), clawYawIn * wArmL);
+      n = rotYLocal(rotZ(n, clawL * wArmL), clawYawIn * wArmL);
     }
+    if (wArmR > 0.001) {
+      vec3 shR = vec3(0.08, 1.14, 0.36);
+      p = shR + rotYLocal(rotZ(p - shR, clawR * wArmR), -clawYawIn * wArmR);
+      n = rotYLocal(rotZ(n, clawR * wArmR), -clawYawIn * wArmR);
+    }
+
     if (uAnimState == 6) {
       float d = clamp(uAnimT * 1.6, 0.0, 1.0);
       d = d * d * (3.0 - 2.0 * d);
@@ -381,8 +400,8 @@ void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
       n = rotXLocal(rotZ(n, -1.26 * d), 0.28 * d);
       return;
     }
-    p.x += leapX;
-    p.y = max(0.01, p.y + leapY);
+    p.x += lungeX;
+    p.y += bobY;
     return;
   }
 

@@ -414,22 +414,23 @@ func main() {
 			// Evaluate anatomical 3D centerline yCenter(nx, nz) even at seam vertices so curved wings/horns/robes bend in 3D!
 			switch *archetype {
 			case "beast":
-				// Gore-Stalker Hellhound: forward-jutting skull & jaws (-Y), hunched dorsal back (+Y), digitigrade knees
-				skullMask := math.Exp(-math.Pow(nx/0.145, 2)) * smoothWindow(nz, 0.52, 0.87, 0.08)
-				hornTip := math.Exp(-math.Pow(nx/0.22, 2)) * smoothstep(0.82, 0.99, nz)
-				chestFwd := math.Exp(-math.Pow(nx/0.22, 2)) * smoothWindow(nz, 0.34, 0.58, 0.08)
-				haunchBack := smoothWindow(nz, 0.24, 0.46, 0.07) * smoothstep(0.04, 0.16, absNx)
-				kneeFwd := smoothWindow(nz, 0.10, 0.25, 0.05) * smoothstep(0.05, 0.16, absNx)
-				clawReach := smoothstep(0.24, 0.44, absNx) * smoothWindow(nz, 0.16, 0.52, 0.08)
-				yCenter = H * (-0.17*skullMask - 0.11*hornTip - 0.045*chestFwd + 0.055*haunchBack - 0.045*kneeFwd - 0.075*clawReach)
+				// Gore-Stalker Hellhound: deep 3D hunched predator posture — lunging bone-skull & jaws (-Y),
+				// swept-back pelvic haunches (+Y), digitigrade hocks, and arched dorsal ridge
+				skullMask := math.Exp(-math.Pow(nx/0.165, 2)) * smoothWindow(nz, 0.56, 0.90, 0.09)
+				hornTip := math.Exp(-math.Pow(nx/0.24, 2)) * smoothstep(0.80, 0.99, nz)
+				chestFwd := math.Exp(-math.Pow(nx/0.30, 2)) * smoothWindow(nz, 0.36, 0.62, 0.11)
+				haunchBack := smoothWindow(nz, 0.20, 0.48, 0.08) * (0.35 + 0.65*smoothstep(0.03, 0.16, absNx))
+				kneeFwd := smoothWindow(nz, 0.09, 0.24, 0.05) * smoothstep(0.05, 0.16, absNx)
+				clawReach := smoothstep(0.22, 0.46, absNx) * smoothWindow(nz, 0.14, 0.54, 0.08)
+				yCenter = H * (-0.23*skullMask - 0.12*hornTip - 0.055*chestFwd + 0.14*haunchBack - 0.06*kneeFwd - 0.14*clawReach)
 
 			case "caster":
-				// Abyssal Demon Warlock: tall horns sweeping forward, chest sigil forward, tattered robes flaring back
+				// Abyssal Demon Warlock: tall horns sweeping forward, armored pauldrons, chest sigil forward, tattered robes flaring back
 				hornSweep := smoothstep(0.76, 1.00, nz) * math.Exp(-math.Pow(nx/0.16, 2))
-				chestPlate := smoothWindow(nz, 0.46, 0.72, 0.07) * math.Exp(-math.Pow(nx/0.18, 2))
-				armCastFwd := smoothstep(0.16, 0.32, absNx) * smoothWindow(nz, 0.36, 0.62, 0.07)
-				robeBillow := (1.0 - smoothstep(0.06, 0.44, nz)) * (0.45 + 0.55*smoothstep(0.04, 0.18, absNx))
-				yCenter = H * (-0.10*hornSweep - 0.045*chestPlate - 0.075*armCastFwd + 0.075*robeBillow)
+				chestPlate := smoothWindow(nz, 0.46, 0.72, 0.07) * math.Exp(-math.Pow(nx/0.20, 2))
+				armCastFwd := smoothstep(0.16, 0.34, absNx) * smoothWindow(nz, 0.34, 0.64, 0.07)
+				robeBillow := (1.0 - smoothstep(0.06, 0.46, nz)) * (0.50 + 0.50*smoothstep(0.04, 0.18, absNx))
+				yCenter = H * (-0.12*hornSweep - 0.065*chestPlate - 0.11*armCastFwd + 0.11*robeBillow)
 
 			case "winged_boss":
 				// Winged Arch-Demon Overlord: spread bat-wings arched behind shoulders (+Y), massive armored torso in front (-Y)!
@@ -459,11 +460,13 @@ func main() {
 			circ := math.Sqrt(t * (2.0 - t))
 			radWorld := medialRad[idx] * metersPerPix
 
-			maxBodyHalf := 0.175 * H
-			if *archetype == "winged_boss" {
-				maxBodyHalf = 0.165 * H
+			maxBodyHalf := 0.195 * H
+			if *archetype == "beast" {
+				maxBodyHalf = 0.235 * H
+			} else if *archetype == "winged_boss" {
+				maxBodyHalf = 0.175 * H
 			} else if *archetype == "caster" {
-				maxBodyHalf = 0.145 * H
+				maxBodyHalf = 0.175 * H
 			}
 			halfDepth := math.Min(radWorld*0.96, maxBodyHalf) * circ
 
@@ -478,9 +481,9 @@ func main() {
 			frontHalf = math.Max(0.002*H, halfDepth+relief)
 			backHalf = math.Max(0.002*H, halfDepth*0.92+relief*0.55)
 			if *archetype == "beast" {
-				// Extra muscular dorsal spine/hump on back of Gore-Stalker
-				hump := math.Exp(-math.Pow(nx/0.18, 2)) * smoothWindow(nz, 0.48, 0.80, 0.08) * circ
-				backHalf += 0.085 * H * hump
+				// Muscular hunched dorsal spine/ribcage on back of Gore-Stalker
+				hump := math.Exp(-math.Pow(nx/0.21, 2)) * smoothWindow(nz, 0.38, 0.82, 0.09) * circ
+				backHalf += 0.145 * H * hump
 			}
 
 			fIdx := len(verts) + 1
@@ -547,6 +550,48 @@ func main() {
 				} else if !a01 && !(isSeam[i00] && isSeam[i10] && isSeam[i11]) {
 					addPair(i00, i10, i11)
 				}
+			}
+		}
+	}
+
+	// 4B. For `beast` archetype (Gore-Stalker Hellhound), add a 3D S-curved barbed predator demon tail (+Y dorsal rear)
+	// so side-on 3/4 RTS camera views show a full horizontal predator silhouette instead of a flat biped back!
+	if *archetype == "beast" {
+		const tailRings = 12
+		const tailSides = 8
+		ringStart := make([]int, tailRings)
+		for r := 0; r < tailRings; r++ {
+			t := float64(r) / float64(tailRings-1)
+			cy := H * (0.14 + 0.48*t)
+			cz := H * (0.43 - 0.07*math.Sin(t*math.Pi) + 0.22*t*t)
+			rad := H * mix(0.058, 0.014, t)
+			if r == tailRings-2 {
+				rad = H * 0.036 // barbed spade flare near tail tip
+			} else if r == tailRings-1 {
+				rad = H * 0.005
+			}
+			ringStart[r] = len(verts) + 1
+			for s := 0; s < tailSides; s++ {
+				ang := (float64(s) / float64(tailSides)) * 2.0 * math.Pi
+				vx := math.Cos(ang) * rad * 0.88
+				vz := cz + math.Sin(ang)*rad
+				vy := cy - math.Sin(ang)*rad*0.28
+				verts = append(verts, Vec3{x: vx, y: vy, z: vz})
+			}
+		}
+		baseCapCenter := len(verts) + 1
+		verts = append(verts, Vec3{x: 0, y: H * 0.13, z: H * 0.43})
+		for s := 0; s < tailSides; s++ {
+			sn := (s + 1) % tailSides
+			tris = append(tris, Tri{baseCapCenter, ringStart[0] + sn, ringStart[0] + s})
+		}
+		for r := 0; r < tailRings-1; r++ {
+			a0 := ringStart[r]
+			b0 := ringStart[r+1]
+			for s := 0; s < tailSides; s++ {
+				sn := (s + 1) % tailSides
+				tris = append(tris, Tri{a0 + s, a0 + sn, b0 + sn})
+				tris = append(tris, Tri{a0 + s, b0 + sn, b0 + s})
 			}
 		}
 	}
