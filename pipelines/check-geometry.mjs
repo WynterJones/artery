@@ -357,6 +357,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     { file: 'military_barracks.glb', eps: 0.012, minArea: 0.004, checkUv: true },
     { file: 'demon_castle.glb',      eps: 0.012, minArea: 0.004, checkUv: true },
     { file: 'tank.glb',              eps: 0.012, minArea: 0.002, checkUv: false },
+    { file: 'slot_machine.glb',      eps: 0.008, minArea: 0.0015, checkUv: false },
     { file: 'assault_rifle.glb',     eps: 0.0012, minArea: 0.00015, checkUv: false },
     { file: 'hell_cleaver.glb',      eps: 0.0015, minArea: 0.00025, checkUv: false },
   ];

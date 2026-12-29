@@ -4,16 +4,47 @@
 
 export const SLICE_FIRE_LIGHTS = {
   0: [
-    [-33.6, 2.65, -7.8],
-    [-33.6, 2.65,  7.8],
-    [ 33.6, 2.85, -8.2],
-    [ 33.6, 2.85,  8.2],
+    [-33.2, 5.10, -6.75],
+    [-26.0, 5.85, -6.80],
+    [-21.5, 6.20,  0.00],
+    [-11.0, 5.85, -6.80],
+    [  0.0, 4.40, -6.20],
+    [ 11.0, 5.85, -6.80],
+    [ 21.5, 5.15,  0.00],
+    [ 33.6, 3.85,  0.00],
   ],
   1: [
-    [ -2.4, 2.45, -2.9],
-    [  5.4, 2.25,  2.7],
-    [-12.5, 0.95, -6.4],
-    [ 11.5, 0.95,  6.2],
+    [-42.0, 3.80,  0.00],
+    [-24.0, 3.40, -4.80],
+    [-12.5, 1.15, -6.40],
+    [ -2.4, 2.45, -2.90],
+    [  5.4, 2.25,  2.70],
+    [ 11.5, 1.15,  6.20],
+    [ 24.0, 3.40,  4.80],
+    [ 42.0, 3.80,  0.00],
+  ],
+};
+
+export const SLICE_FIRE_COLS = {
+  0: [
+    [1.02, 0.78, 0.38],
+    [1.02, 0.80, 0.42],
+    [1.00, 0.76, 0.36],
+    [1.02, 0.80, 0.42],
+    [0.96, 0.54, 0.24],
+    [1.06, 0.36, 0.12],
+    [1.08, 0.34, 0.10],
+    [1.12, 0.30, 0.08],
+  ],
+  1: [
+    [1.00, 0.76, 0.38],
+    [1.00, 0.78, 0.40],
+    [1.06, 0.42, 0.12],
+    [1.08, 0.40, 0.11],
+    [1.08, 0.38, 0.10],
+    [1.06, 0.42, 0.12],
+    [1.04, 0.36, 0.10],
+    [1.08, 0.32, 0.10],
   ],
 };
 
@@ -290,6 +321,16 @@ export function buildOverpassEnv(blood, bridgeGrps = []) {
   groups.push(blood.extrudePolygonGroup(rectPoly(44, -36, 138, 36), floorY, -0.25, 0.06, 'env_obsidian', [0.28, 0.22, 0.23, 1], { castShadow: true }));
   addStackedMesa(groups, blood, 86, -48, 34, 25, floorY, [[19.0, 1.0], [13.0, 0.68], [8.0, 0.44]], 'env_obsidian', [0.30, 0.22, 0.23, 1], 111, false);
   addStackedMesa(groups, blood, 88,  48, 32, 24, floorY, [[17.0, 1.0], [10.0, 0.66]], 'env_obsidian', [0.30, 0.22, 0.23, 1], 117, false);
+
+  // Ruined Parallel Sister Interstate Viaduct across the Misty North Gorge (`z = -43m`, shattered center span!)
+  for (const rpx of [-28.0, -13.0, 12.0, 28.0]) {
+    groups.push(blood.extrudePolygonGroup(rectPoly(rpx - 1.8, -47.4, rpx + 1.8, -38.6), floorY + 0.12, -1.70, 0.14, 'env_concrete', [0.46, 0.47, 0.50, 1], { castShadow: false }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(rpx - 2.2, -47.8, rpx + 2.2, -38.2), -1.70, -0.95, 0.18, 'env_hangar_rib', [0.26, 0.29, 0.34, 1], { castShadow: false }));
+  }
+  groups.push(blood.extrudePolygonGroup(rectPoly(-43.5, -47.6, -11.2, -38.4), -0.95, -0.05, 0.12, 'env_concrete', [0.50, 0.51, 0.54, 1], { castShadow: false }));
+  groups.push(blood.extrudePolygonGroup(rectPoly( 10.2, -47.6,  43.5, -38.4), -0.95, -0.05, 0.12, 'env_concrete', [0.48, 0.46, 0.48, 1], { castShadow: false }));
+  groups.push(blood.extrudePolygonGroup(rectPoly(-11.2, -41.5,  -6.8, -41.0), -0.82, -0.40, 0.22, 'env_hangar_rib', [0.24, 0.27, 0.32, 1], { castShadow: false }));
+  groups.push(blood.extrudePolygonGroup(rectPoly(  6.2, -45.0,  10.2, -44.5), -0.82, -0.40, 0.22, 'env_hangar_rib', [0.24, 0.27, 0.32, 1], { castShadow: false }));
 
   return mergeByMaterial(groups);
 }

@@ -17,6 +17,7 @@ pipelines:
     (cd pipelines/sfx-pack && go build -o ../../dist/artery-sfx-pack .)
     (cd pipelines/vo-pack && go build -o ../../dist/artery-vo-pack .)
     (cd pipelines/dialogue-pack && go build -o ../../dist/artery-dialogue-pack .)
+    go build -o dist/artery-slot-bell-synth ./pipelines/slot-bell-synth/main.go
 
 # Build native Artery CLI (~/.local/bin/artery), Go pipelines, zero-import artery.wasm, and artery.wynter.ai static site
 build: pipelines

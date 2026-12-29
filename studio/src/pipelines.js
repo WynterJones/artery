@@ -53,6 +53,7 @@ export const MODEL_CATALOG = [
   { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Rodin Gen-2 Quad · Colossal Boss + 3D Beating Bat-Wings',  tris: '8,761',  size: '246 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[2,'Slam'],[7,'Roar']] },
   { id: 'rifle_only',    code: 'M7', name: 'SCAR-H / M203 Assault Carbine',tag: 'CNC Receiver + EOTech Sight + AN/PEQ Laser + M203 Tube',   tris: '2,824',  size: '324 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'rifleOnly',    animModes: [] },
   { id: 'axe_only',      code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Forged Demon Great-Axe + Brass Collar + Magma Edge', tris: '1,108',  size: '313 KB', source: 'Baku Blender 5.3 Profile Slab',   rigKey: 'axeOnly',      animModes: [] },
+  { id: 'slot_machine',  code: 'M9', name: '1997 Lucky Brigadier War-Slot',tag: 'Backlit Vegas Marquee + 3 Emblem Drums + Lever + Radio',   tris: '10,276', size: '832 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'slotFull',     animModes: [] },
 ];
 
 export const AUDIO_CATALOG = [
@@ -64,8 +65,9 @@ export const AUDIO_CATALOG = [
   { id: 'sfx_airstrike', cue: 'airstrike_inbound', code: 'A6',  name: 'Inbound Jet Airstrike Run',   tag: '950 ms · Low-pitched turbine pass -> target lock' },
   { id: 'sfx_cleave',    cue: 'demon_axe',         code: 'A7',  name: 'Molten Great-Axe Cleave Pool',tag: '2x Round-Robin Foley · Forged iron swing + ember bite' },
   { id: 'sfx_roar',      cue: 'hell_lord_roar',    code: 'A8',  name: 'Arch-Demon Overlord Roar',    tag: '1,650 ms · Abyssal sub-bass guttural boss roar' },
-  { id: 'sfx_thunder',   cue: 'occult_thunder',    code: 'A9',  name: 'Occult Rift Lightning',       tag: '1,150 ms · Arcane crack + low thunder roll' },
-  { id: 'sfx_comms',     cue: 'deploy_comms',      code: 'A10', name: 'Tactical Squad Radio Comms',  tag: '550 ms · Military field transceiver confirmation' },
+  { id: 'sfx_thunder',   cue: 'occult_thunder',     code: 'A9',  name: 'Occult Rift Lightning',       tag: '1,150 ms · Arcane crack + low thunder roll' },
+  { id: 'sfx_comms',     cue: 'deploy_comms',       code: 'A10', name: 'Tactical Squad Radio Comms',  tag: '550 ms · Military field transceiver confirmation' },
+  { id: 'sfx_slot_chime',cue: 'slot_jackpot_bells', code: 'A11', name: 'Vintage War-Slot Brass Chime',tag: '1,577 ms · Warm struck-brass tubular triad + damped tokens' },
 ];
 
 export const FX_CATALOG = [

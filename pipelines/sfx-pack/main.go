@@ -301,10 +301,14 @@ func main() {
 			lpHz = 5800
 			deHarshDB = -4.5
 			bassBoostDB = 1.8
-		case "slot", "jackpot", "ui":
-			lpHz = 6800
-			deHarshDB = -4.5
-			bassBoostDB = 1.5
+		case "jackpot":
+			lpHz = 4100
+			deHarshDB = -7.5
+			bassBoostDB = 1.6
+		case "slot", "ui":
+			lpHz = 5200
+			deHarshDB = -5.5
+			bassBoostDB = 1.4
 		}
 
 		// Normalize BEFORE peak-based leading silence strip so fast transients are never misclassified as silence

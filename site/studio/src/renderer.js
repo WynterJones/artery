@@ -5,20 +5,22 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=ca9c6a4b39';
-import { ArteryPipelineManager } from './pipelines.js?v=ca9c6a4b39';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=cdd77fabb8';
+import { ArteryPipelineManager } from './pipelines.js?v=cdd77fabb8';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
-} from './artery-anim.js?v=ca9c6a4b39';
+  buildTexturedSlotDrumGroups,
+} from './artery-anim.js?v=cdd77fabb8';
 import {
   SLICE_FIRE_LIGHTS,
+  SLICE_FIRE_COLS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=ca9c6a4b39';
+} from './environments.js?v=cdd77fabb8';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -220,7 +222,8 @@ uniform float uCutaway;
 uniform float uFireInt;
 uniform float uTime;
 uniform float uFlash;
-uniform vec3 uBrazierPos[4];
+uniform vec3 uBrazierPos[8];
+uniform vec3 uBrazierCol[8];
 uniform float uBrazierFlicker;
 uniform vec4 uDynLightPos;
 uniform vec3 uDynLightCol;
@@ -404,6 +407,26 @@ void main() {
     }
   }
 
+  float wetTrack = 0.0;
+  float effRoughness = uRoughness;
+  float effMetallic = uMetallic;
+  if (uFarFogEnable > 0.5 && uMeshDebug != 3 && vIsRigged == 0 && uEmissive < 0.05 && vNorm.y > 0.85 && abs(vWorldPos.y) < 0.08 && abs(vWorldPos.z) < 8.35 && abs(vWorldPos.x) < 61.5) {
+    float az = abs(vWorldPos.z);
+    float wear = 0.65 + 0.35 * sin(vWorldPos.x * 1.7 + vWorldPos.z * 2.3);
+    float centerMed = (1.0 - smoothstep(0.045, 0.075, abs(az - 0.19))) * clamp(wear, 0.35, 1.0);
+    float dashMask = smoothstep(0.46, 0.42, fract((vWorldPos.x + 64.0) / 5.2));
+    float laneDash = (1.0 - smoothstep(0.045, 0.075, abs(az - 3.85))) * dashMask * clamp(wear, 0.35, 1.0);
+    float shoulderLine = (1.0 - smoothstep(0.055, 0.090, abs(az - 7.78))) * clamp(wear, 0.35, 1.0);
+    albedo = mix(albedo, vec3(0.92, 0.70, 0.18), clamp(centerMed * 0.84 + shoulderLine * 0.76, 0.0, 0.88));
+    albedo = mix(albedo, vec3(0.84, 0.86, 0.88), laneDash * 0.72);
+    float rutA = smoothstep(1.35, 0.15, abs(az - 1.95));
+    float rutB = smoothstep(1.35, 0.15, abs(az - 5.75));
+    wetTrack = max(rutA, rutB) * 0.68;
+    albedo *= mix(1.0, 0.82, wetTrack);
+    effRoughness = mix(effRoughness, 0.28, wetTrack);
+    effMetallic = max(effMetallic, wetTrack * 0.34);
+  }
+
   vec3 V = normalize(uCamPos - vWorldPos);
   vec3 L = normalize(uSunDir);
   vec3 Ncel = (uToonBands > 1.5 && vIsRigged > 0) ? normalize(mix(N, Ns, 0.55)) : N;
@@ -411,34 +434,44 @@ void main() {
   float shadow = calcShadow(vShadowCoord, ndl);
 
   float heightAO = smoothstep(-16.0, 0.5, vWorldPos.y);
-  vec3 ambSky = mix(vec3(0.18, 0.16, 0.18), vec3(0.32, 0.38, 0.50), Ncel.y * 0.5 + 0.5);
+  float eastBlend = (uFarFogEnable > 0.5) ? smoothstep(-24.0, 24.0, vWorldPos.x) : 0.0;
+  vec3 ambTop = mix(vec3(0.30, 0.36, 0.48), vec3(0.42, 0.26, 0.24), eastBlend);
+  vec3 ambBot = mix(vec3(0.16, 0.16, 0.19), vec3(0.22, 0.14, 0.13), eastBlend);
+  vec3 ambSky = mix(ambBot, ambTop, Ncel.y * 0.5 + 0.5);
   vec3 color = albedo * ambSky * mix(0.64, 1.0, heightAO) * 1.08;
+  if (uFarFogEnable > 0.5) {
+    float underFace = clamp(-Ncel.y * 0.75 + 0.22, 0.0, 1.0) * (1.0 - smoothstep(-14.5, 3.0, vWorldPos.y));
+    color += albedo * vec3(0.48, 0.16, 0.05) * underFace * 0.78;
+  }
 
   vec3 H = normalize(L + V);
-  float specPow = mix(88.0, 11.0, uRoughness);
+  float specPow = mix(88.0, 11.0, effRoughness);
   float fn = pow(1.0 - max(dot(V, H), 0.0), 5.0);
-  float fresnel = mix(mix(0.04, 0.55, uMetallic), 1.0, fn);
-  float rawSpec = pow(max(dot(Ncel, H), 0.0), specPow) * mix(0.20, 1.32, uMetallic) * (0.55 + 0.45 * fresnel);
+  float fresnel = mix(mix(0.04, 0.55, effMetallic), 1.0, fn);
+  float rawSpec = pow(max(dot(Ncel, H), 0.0), specPow) * mix(0.20, 1.32, effMetallic) * (0.55 + 0.45 * fresnel);
   float lit = ndl * (0.18 + 0.82 * shadow);
   float spec = rawSpec * (0.18 + 0.82 * shadow);
   if (uToonBands > 1.5) {
     lit = mix(0.14, 0.98, celRamp(lit, uToonBands));
-    spec = smoothstep(0.34, 0.48, spec) * (0.10 + 0.52 * uMetallic);
+    spec = smoothstep(0.34, 0.48, spec) * (0.10 + 0.52 * effMetallic);
   }
-  vec3 specCol = mix(vec3(1.0, 0.94, 0.82), albedo * 1.35, 0.25 + uMetallic * 0.45);
-  color += albedo * (1.0 - uMetallic * 0.42) * lit * uSunCol + specCol * spec * uSunCol * 0.68;
+  vec3 specCol = mix(vec3(1.0, 0.94, 0.82), albedo * 1.35, 0.25 + effMetallic * 0.45);
+  color += albedo * (1.0 - effMetallic * 0.42) * lit * uSunCol + specCol * spec * uSunCol * 0.68;
 
   if (uFireInt > 0.01) {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 8; i++) {
       vec3 lp = uBrazierPos[i] - vWorldPos;
       float d = length(lp);
-      if (d < 13.5) {
+      if (d < 17.5) {
         vec3 pl = lp / max(d, 0.001);
-        float att = pow(1.0 - d / 13.5, 1.8) * (1.28 + 0.22 * sin(uTime * 11.0 + float(i) * 2.1 + uBrazierFlicker));
+        float flick = (i < 4)
+          ? (1.06 + 0.03 * sin(uTime * 19.0 + float(i) * 1.7))
+          : (1.18 + 0.22 * sin(uTime * 10.5 + float(i) * 2.1 + uBrazierFlicker));
+        float att = pow(1.0 - d / 17.5, 1.75) * flick;
         float pndl = max(dot(N, pl), 0.0);
-        float pspec = pow(max(dot(N, normalize(pl + V)), 0.0), 22.0) * (0.25 + uMetallic * 0.75);
-        vec3 fire = vec3(1.0, 0.45, 0.12);
-        color += (albedo * pndl + fire * pspec * 0.55) * fire * att * uFireInt;
+        float pspec = pow(max(dot(N, normalize(pl + V)), 0.0), 24.0) * (0.22 + effMetallic * 0.72 + wetTrack * 0.85);
+        vec3 lCol = uBrazierCol[i];
+        color += (albedo * pndl * 0.90 + lCol * pspec * 0.52) * lCol * att * uFireInt;
       }
     }
   }
@@ -476,8 +509,9 @@ void main() {
   }
 
   if (uEmissive > 0.05 && uMeshDebug != 3) {
-    float pulse = 1.0 + 0.12 * sin(uTime * 4.8 + vWorldPos.x * 0.7);
-    color = mix(color, uBaseCol * 1.48 * pulse, clamp(uEmissive * 0.84, 0.0, 1.0));
+    float pulse = 1.0 + 0.08 * sin(uTime * 4.8 + vWorldPos.x * 0.7);
+    vec3 emitCol = (uUseTex > 0.5) ? (pow(rawTex, vec3(1.14)) * uBaseCol * 1.14) : (uBaseCol * 1.48);
+    color = mix(color, emitCol * pulse, clamp(uEmissive * 0.84, 0.0, 1.0));
   }
 
   color += vec3(1.0, 0.62, 0.22) * clamp(uFlash, 0.0, 1.0) * (0.20 + 0.75 * rim);
@@ -573,9 +607,18 @@ void main() {
   if (el > -0.02) {
     vec2 cloudUv = dir.xz / max(el + 0.22, 0.14);
     float c = fbm(cloudUv * 1.15 + vec2(uTime * 0.012, -uTime * 0.006));
-    float cmask = smoothstep(0.42, 0.80, c) * smoothstep(-0.01, 0.16, el) * (1.0 - smoothstep(0.48, 0.88, el));
-    vec3 cloudLit = mix(uSkyTop * 1.12, uSkyHor * 1.18, pow(sunCos, 2.2) * 0.75 + 0.25);
-    col = mix(col, cloudLit, cmask * 0.62);
+    float cmask = smoothstep(0.40, 0.80, c) * smoothstep(-0.01, 0.16, el) * (1.0 - smoothstep(0.48, 0.88, el));
+    vec3 cloudLit = mix(uSkyTop * 0.90, uSkyHor * 1.28, pow(sunCos, 2.0) * 0.75 + 0.28);
+    col = mix(col, cloudLit, cmask * 0.68);
+
+    // Sweeping West Military Anti-Aircraft Searchlights in 3D Sky Dome
+    for (int s = 0; s < 2; s++) {
+      float az = (s == 0) ? (-0.72 + 0.28 * sin(uTime * 0.32)) : (-0.42 + 0.26 * sin(uTime * 0.23 + 1.6));
+      vec3 beamAxis = normalize(vec3(sin(az), 0.62, -cos(az)));
+      float bCos = max(dot(dir, beamAxis), 0.0);
+      float cone = pow(bCos, 54.0) * smoothstep(0.02, 0.24, el);
+      col += vec3(0.94, 0.90, 0.76) * cone * (0.14 + 0.20 * cmask);
+    }
   }
 
   fragColor = vec4(col, 1.0);
@@ -659,7 +702,8 @@ uniform vec3 uR;
 uniform vec3 uU;
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
-uniform vec3 uBrazierPos[4];
+uniform vec3 uBrazierPos[8];
+uniform vec3 uBrazierCol[8];
 uniform float uFireInt;
 uniform vec4 uDynLightPos;
 uniform vec3 uDynLightCol;
@@ -725,12 +769,12 @@ void main() {
   vec3 ptCol = vec3(0.0);
   if (kind < 1.5 || kind > 4.5) {
     if (uFireInt > 0.01) {
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 8; i++) {
         vec3 lp = uBrazierPos[i] - wp;
         float d = length(lp);
-        if (d < 11.5) {
-          float t = 1.0 - d / 11.5;
-          ptCol += vec3(1.0, 0.44, 0.11) * (t * t * uFireInt * 0.52);
+        if (d < 14.5) {
+          float t = 1.0 - d / 14.5;
+          ptCol += uBrazierCol[i] * (t * t * uFireInt * 0.48);
         }
       }
     }
@@ -1013,10 +1057,14 @@ export class ArteryRenderer {
     this.hangarSunColScratch = new Float32Array(3);
     this.projPtScratch = { x: 0, y: 0 };
 
-    this.flatBraziers0 = new Float32Array(12);
-    this.flatBraziers1 = new Float32Array(12);
+    this.flatBraziers0 = new Float32Array(24);
+    this.flatBraziers1 = new Float32Array(24);
+    this.flatBrazierCols0 = new Float32Array(24);
+    this.flatBrazierCols1 = new Float32Array(24);
     SLICE_FIRE_LIGHTS[0].forEach((b, i) => this.flatBraziers0.set(b, i * 3));
     SLICE_FIRE_LIGHTS[1].forEach((b, i) => this.flatBraziers1.set(b, i * 3));
+    SLICE_FIRE_COLS[0].forEach((c, i) => this.flatBrazierCols0.set(c, i * 3));
+    SLICE_FIRE_COLS[1].forEach((c, i) => this.flatBrazierCols1.set(c, i * 3));
 
     this.ttUnitScratch = {
       id: 1, kind: 0, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0,
@@ -1098,7 +1146,7 @@ export class ArteryRenderer {
       'uVP','uLightVP','uModel','uAlbedo','uNormalMap','uShadowMap','uUseTex','uNormalStrength',
       'uBaseCol','uMetallic','uRoughness','uEmissive','uDemonGlow','uCamPos','uCamTarget','uSunDir','uSunCol',
       'uFogCol','uSkyHor','uFogDensity','uFarFogEnable','uCutaway','uFireInt','uTime','uFlash',
-      'uBrazierPos','uBrazierFlicker','uDynLightPos','uDynLightCol',
+      'uBrazierPos','uBrazierCol','uBrazierFlicker','uDynLightPos','uDynLightCol',
       'uToonBands','uRimBoost','uVertexSnap','uMeshDebug','uStudioStage','uStageLight','uRigType',
     ]) {
       this.u[k] = gl.getUniformLocation(this.progMain, k);
@@ -1123,7 +1171,7 @@ export class ArteryRenderer {
     this.uPart = {};
     for (const k of [
       'uVP','uR','uU','uVfxNoise','uSceneDepth','uSceneRes','uNearFar','uTime',
-      'uCamPos','uSunDir','uSunCol','uFogCol','uBrazierPos','uFireInt','uDynLightPos','uDynLightCol',
+      'uCamPos','uSunDir','uSunCol','uFogCol','uBrazierPos','uBrazierCol','uFireInt','uDynLightPos','uDynLightCol',
     ]) {
       this.uPart[k] = gl.getUniformLocation(this.progPart, k);
     }
@@ -1230,7 +1278,7 @@ export class ArteryRenderer {
     return t;
   }
 
-  async _loadTex(url) {
+  async _loadTex(url, clampEdge = false) {
     const gl = this.gl;
     const img = new Image();
     img.src = url;
@@ -1241,8 +1289,9 @@ export class ArteryRenderer {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    const wrap = clampEdge ? gl.CLAMP_TO_EDGE : gl.REPEAT;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     return t;
   }
 
@@ -1325,6 +1374,7 @@ export class ArteryRenderer {
       ['tex_demon_warlock', 'demon_warlock_uv'],
       ['tex_arch_demon',    'arch_demon_uv'],
       ['tex_tank_uv',       'tank_uv'],
+      ['tex_slot_marquee',  'slot_marquee_uv'],
       ['tex_tank',          'tank_armor'],
       ['tex_polymer',       'tank_armor'],
       ['tex_gunmetal',      'tank_armor'],
@@ -1335,8 +1385,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=ca9c6a4b39`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=ca9c6a4b39`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=cdd77fabb8`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=cdd77fabb8`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1358,22 +1408,27 @@ export class ArteryRenderer {
       this.normals[alias] = this.normals[src];
     }
 
+    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=cdd77fabb8', true);
+    this.normals.tex_slot_emblems = this.flatNorm;
+
     const [
       bridgeGrps, barracksGrps, castleGrps,
       marineGrps, rifleRaw, tankGrps,
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
+      slotRawGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=ca9c6a4b39'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=ca9c6a4b39'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=ca9c6a4b39'),
-      loadRiggedGlb('./assets/models/marine.glb?v=ca9c6a4b39',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=ca9c6a4b39'),
-      loadRiggedGlb('./assets/models/tank.glb?v=ca9c6a4b39',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=ca9c6a4b39',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=ca9c6a4b39'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=ca9c6a4b39',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=ca9c6a4b39', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=ca9c6a4b39',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=cdd77fabb8'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=cdd77fabb8'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=cdd77fabb8'),
+      loadRiggedGlb('./assets/models/marine.glb?v=cdd77fabb8',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=cdd77fabb8'),
+      loadRiggedGlb('./assets/models/tank.glb?v=cdd77fabb8',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=cdd77fabb8',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=cdd77fabb8'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=cdd77fabb8',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=cdd77fabb8', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=cdd77fabb8',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/slot_machine.glb?v=cdd77fabb8'),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1413,6 +1468,22 @@ export class ArteryRenderer {
     const axeStandGrps = placeWeaponGroups(axeRaw, { bone: 'root', jointId: 0, scale: 0.96, rotZRad: -0.22, translate: [-0.10, 0.88, 0.0] });
     this.rigs.axeOnly = this._uploadGroups(axeStandGrps);
     this.rigBounds.axeOnly = computeRigBounds(axeStandGrps, 1.06);
+
+    const drumGrpsBase = buildTexturedSlotDrumGroups({ radius: 0.255, width: 0.265, subPerSym: 4 });
+    const slotCombined = [...slotRawGrps];
+    for (const dx of [-0.33, 0.0, 0.33]) {
+      for (const dg of drumGrpsBase) {
+        const pos = new Float32Array(dg.positions.length);
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i]     = dg.positions[i] + dx;
+          pos[i + 1] = dg.positions[i + 1] + 1.46;
+          pos[i + 2] = dg.positions[i + 2] + 0.19;
+        }
+        slotCombined.push({ ...dg, positions: pos });
+      }
+    }
+    this.rigs.slotFull = this._uploadGroups(slotCombined);
+    this.rigBounds.slotFull = computeRigBounds(slotCombined, 1.08);
 
     done += 6; if (onProgress) onProgress(done / total, 'Building 360° Gorge, Iron Canyon & Hangar Stage');
 
@@ -1538,6 +1609,8 @@ export class ArteryRenderer {
     else if (matName === 'tex_gore_stalker') { metallic = 0.16; roughness = 0.68; nStr = 0.46; demonGlow = 0.45; col = [0.88, 0.78, 0.76]; }
     else if (matName === 'tex_demon_warlock') { metallic = 0.22; roughness = 0.62; nStr = 0.45; demonGlow = 0.55; col = [0.86, 0.82, 0.88]; }
     else if (matName === 'tex_arch_demon') { metallic = 0.28; roughness = 0.58; nStr = 0.48; demonGlow = 0.65; col = [0.88, 0.82, 0.78]; }
+    else if (matName === 'tex_slot_emblems') { metallic = 0.08; roughness = 0.36; nStr = 0.0; emissive = 0.54; col = [1.0, 0.98, 0.94]; }
+    else if (matName === 'tex_slot_marquee') { metallic = 0.06; roughness = 0.32; nStr = 0.35; emissive = 0.52; col = [1.0, 0.98, 0.94]; }
     else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.80, 0.82, 0.85]; }
     else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
     else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }
@@ -1853,6 +1926,7 @@ export class ArteryRenderer {
     const envRig = sliceId === 1 ? this.rigs.canyon : this.rigs.bridge;
     const isTurntable = Boolean(this.pipeline.inspectedModelId);
     const flatB = sliceId === 1 ? this.flatBraziers1 : this.flatBraziers0;
+    const flatBC = sliceId === 1 ? this.flatBrazierCols1 : this.flatBrazierCols0;
 
     // Turntable animated character state (with looping `animT` for Attack/Fire!)
     let ttRig = null, ttUnit = null;
@@ -1951,6 +2025,7 @@ export class ArteryRenderer {
     gl.uniform1f(this.u.uRimBoost, surf.rimBoost ?? 1.0);
     gl.uniform1f(this.u.uVertexSnap, surf.vertexSnap || 0.0);
     gl.uniform3fv(this.u.uBrazierPos, flatB);
+    gl.uniform3fv(this.u.uBrazierCol, flatBC);
 
     if (this.dynLight.life > 0 && !isTurntable) {
       const k = this.dynLight.life / Math.max(0.01, this.dynLight.maxLife);
@@ -1996,7 +2071,7 @@ export class ArteryRenderer {
       if (pCount > 0) {
         this.pipeline.copySceneDepthForSoftVfx();
       }
-      this._renderBattleVfx(vdt, viewState, lightRig, flatB);
+      this._renderBattleVfx(vdt, viewState, lightRig, flatB, flatBC);
     }
 
     // 3. Bloom + Selected Shader & Blood 3D LUT Post-Process Composite
@@ -2006,7 +2081,7 @@ export class ArteryRenderer {
     this._renderOverlay(vdt, viewState, isTurntable);
   }
 
-  _renderBattleVfx(vdt, viewState, lightRig, flatBraziers) {
+  _renderBattleVfx(vdt, viewState, lightRig, flatBraziers, flatBrazierCols) {
     const gl = this.gl;
     let dn = 0;
     const pushD = (x, y, z, r, cr, cg, cb, ca, kind) => {
@@ -2083,6 +2158,7 @@ export class ArteryRenderer {
       gl.uniform3fv(this.uPart.uSunCol, lightRig.sunCol);
       gl.uniform3fv(this.uPart.uFogCol, lightRig.fogCol);
       gl.uniform3fv(this.uPart.uBrazierPos, flatBraziers);
+      gl.uniform3fv(this.uPart.uBrazierCol, flatBrazierCols);
       gl.uniform1f(this.uPart.uFireInt, viewState.sliceId === 0 ? lightRig.fireInt : lightRig.fireInt * 0.72);
       if (this.dynLight.life > 0) {
         const k = this.dynLight.life / Math.max(0.01, this.dynLight.maxLife);
