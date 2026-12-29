@@ -350,13 +350,36 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
       while (mesh.uv_layers.length) mesh.uv_layers.remove(mesh.uv_layers[0]);
       mesh.uv_layers.new({ name: 'UVMap' });
       const uv = mesh.uv_layers.get('UVMap').data;
-      let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9;
+      let x0=1e9, x1=-1e9, y0=1e9, y1=-1e9, z0=1e9, z1=-1e9;
       for (const v of mesh.vertices) {
         if (v.co[0]<x0) x0=v.co[0]; if (v.co[0]>x1) x1=v.co[0];
+        if (v.co[1]<y0) y0=v.co[1]; if (v.co[1]>y1) y1=v.co[1];
         if (v.co[2]<z0) z0=v.co[2]; if (v.co[2]>z1) z1=v.co[2];
       }
       const spanX = Math.max(0.001, x1 - x0);
+      const spanY = Math.max(0.001, y1 - y0);
       const spanZ = Math.max(0.001, z1 - z0);
+
+      // 32 height-bin X-cluster map for 360° cylindrical anti-smear side-wrap on limbs & torso
+      const NBINS = 32;
+      const sliceClusters = Array.from({ length: NBINS }, () => []);
+      for (let b = 0; b < NBINS; b++) {
+        const zLo = z0 + (b / NBINS) * spanZ;
+        const zHi = z0 + ((b + 1) / NBINS) * spanZ;
+        const xs = [];
+        for (const v of mesh.vertices) if (v.co[2] >= zLo && v.co[2] <= zHi) xs.push(v.co[0]);
+        xs.sort((a, c) => a - c);
+        if (!xs.length) continue;
+        let start = 0;
+        for (let i = 1; i <= xs.length; i++) {
+          if (i === xs.length || xs[i] - xs[i - 1] > spanX * 0.045) {
+            const cMin = xs[start], cMax = xs[i - 1];
+            sliceClusters[b].push({ cx: 0.5 * (cMin + cMax), rx: Math.max(spanX * 0.035, 0.5 * (cMax - cMin)) });
+            start = i;
+          }
+        }
+      }
+
       const [u0, u1, yTop, yBot] = ${JSON.stringify(uvBbox)};
       const vTop = 1.0 - yTop;
       const vBot = 1.0 - yBot;
@@ -365,7 +388,9 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
       const centralHalfX = Math.min(spanX * 0.26, ${targetHeight} * 0.21);
 
       for (const poly of mesh.polygons) {
+        const nx = poly.normal[0];
         const ny = poly.normal[1];
+        const sideWeight = Math.min(1.0, Math.max(0.0, (Math.abs(nx) - 0.32) / 0.58));
         for (const li of poly.loop_indices) {
           const co = mesh.vertices[mesh.loops[li].vertex_index].co;
           if (ny > 0.14 && co[1] > 0.02 && co[2] > torsoBackMinZ && co[2] < torsoBackMaxZ && Math.abs(co[0]) < centralHalfX) {
@@ -373,8 +398,20 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
             const bz = Math.min(1.0, (co[2] - torsoBackMinZ) / Math.max(0.1, torsoBackMaxZ - torsoBackMinZ));
             uv[li].uv = [0.45 + bx * 0.10, 0.39 + bz * 0.09];
           } else {
-            const tx = Math.max(0.01, Math.min(0.99, (co[0] - x0) / spanX));
-            const tz = Math.max(0.01, Math.min(0.99, (co[2] - z0) / spanZ));
+            const b = Math.max(0, Math.min(NBINS - 1, Math.floor(((co[2] - z0) / spanZ) * NBINS)));
+            const clusters = sliceClusters[b];
+            let xEff = co[0];
+            if (clusters.length > 0) {
+              let best = clusters[0], bestDist = 1e9;
+              for (const cl of clusters) { const d = Math.abs(co[0] - cl.cx); if (d < bestDist) { bestDist = d; best = cl; } }
+              const relX = Math.max(-1, Math.min(1, (co[0] - best.cx) / best.rx));
+              const depthPhase = co[1] / (spanY * 0.5);
+              const wrappedRelX = relX * (1.0 - 0.16 * sideWeight) - Math.sign(relX || 1) * Math.abs(depthPhase) * 0.22 * sideWeight;
+              const clampedRelX = Math.max(-0.88, Math.min(0.88, wrappedRelX));
+              xEff = best.cx + (relX * (1.0 - sideWeight) + clampedRelX * sideWeight) * best.rx;
+            }
+            const tx = Math.max(0.02, Math.min(0.98, (xEff - x0) / spanX));
+            const tz = Math.max(0.02, Math.min(0.98, (co[2] - z0) / spanZ));
             uv[li].uv = [u0 + tx * (u1 - u0), vBot + tz * (vTop - vBot)];
           }
         }

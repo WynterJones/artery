@@ -71,7 +71,7 @@ export class ArteryBloodEngine {
     }
   }
 
-  static async load(url = './assets/artery.wasm?v=c51056c628') {
+  static async load(url = './assets/artery.wasm?v=8ae2b3b73c') {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
     const bytes = await res.arrayBuffer();
@@ -170,38 +170,94 @@ export class ArteryBloodEngine {
   }
 
   // Extrude a 2D polygon [x0,z0, x1,z1, ...] into a WebGL2-ready RigGroup via Blood `earcut_2d` + `extrude_poly_3d`!
-  extrudePolygonGroup(ptsXZ, yBot, yTop, uvScale, matName = 'tex_ember', baseCol = [0.42, 0.34, 0.32, 1]) {
-    const nFloats = ptsXZ.length;
-    const pPtr = this.e.blood_alloc(nFloats * 4, 4);
-    new Float32Array(this.e.memory.buffer, pPtr, nFloats).set(ptsXZ);
+  extrudePolygonGroup(ptsXZ, yBot, yTop, uvScale, matName = 'tex_ember', baseCol = [0.42, 0.34, 0.32, 1], opts = {}) {
+    const nPts = Math.floor(ptsXZ.length / 2);
+    if (nPts < 3) {
+      return {
+        bone: opts.bone || 'root',
+        mat: matName,
+        baseCol,
+        positions: new Float32Array(0),
+        normals: new Float32Array(0),
+        uvs: new Float32Array(0),
+        vertexCount: 0,
+        triangles: 0,
+        castShadow: opts.castShadow !== false,
+      };
+    }
 
-    const maxVerts = (nFloats / 2) * 12;
+    // Enforce positive shoelace area so JS + Blood always agree on cap/wall winding
+    let area = 0;
+    for (let i = 0; i < nPts; i++) {
+      const j = (i + 1) % nPts;
+      area += ptsXZ[i * 2] * ptsXZ[j * 2 + 1] - ptsXZ[j * 2] * ptsXZ[i * 2 + 1];
+    }
+    let cleanPts = ptsXZ;
+    if (area < 0) {
+      cleanPts = new Float32Array(nPts * 2);
+      for (let i = 0; i < nPts; i++) {
+        const src = (nPts - 1 - i) * 2;
+        cleanPts[i * 2] = ptsXZ[src];
+        cleanPts[i * 2 + 1] = ptsXZ[src + 1];
+      }
+    }
+
+    const nFloats = cleanPts.length;
+    const pPtr = this.e.blood_alloc(nFloats * 4, 4);
+    new Float32Array(this.e.memory.buffer, pPtr, nFloats).set(cleanPts);
+
+    const maxVerts = nPts * 12;
     const outFloats = maxVerts * 8;
     const outPtr = this.e.blood_alloc(outFloats * 4, 4);
     const vertCount = this.e.artery_extrude_poly(pPtr, nFloats, yBot, yTop, uvScale, outPtr, outFloats);
 
+    const capVertCount = Math.max(0, (nPts - 2) * 3);
+    const addBottomCap = Boolean(opts.bottomCap) && capVertCount > 0 && vertCount >= capVertCount;
+    const totalVerts = vertCount + (addBottomCap ? capVertCount : 0);
+
     const raw = new Float32Array(this.e.memory.buffer, outPtr, vertCount * 8);
-    const positions = new Float32Array(vertCount * 3);
-    const normals   = new Float32Array(vertCount * 3);
-    const uvs       = new Float32Array(vertCount * 2);
+    const positions = new Float32Array(totalVerts * 3);
+    const normals   = new Float32Array(totalVerts * 3);
+    const uvs       = new Float32Array(totalVerts * 2);
     for (let i = 0; i < vertCount; i++) {
       const s = i * 8;
       positions[i*3]   = raw[s];     positions[i*3+1] = raw[s+1]; positions[i*3+2] = raw[s+2];
       normals[i*3]     = raw[s+3];   normals[i*3+1]   = raw[s+4]; normals[i*3+2]   = raw[s+5];
       uvs[i*2]         = raw[s+6];   uvs[i*2+1]       = raw[s+7];
     }
+
+    // Optional -Y bottom cap for overhanging tunnel lintels & floating archways
+    if (addBottomCap) {
+      let dst = vertCount;
+      for (let t = 0; t + 2 < capVertCount; t += 3) {
+        for (const srcIdx of [t, t + 2, t + 1]) {
+          const s = srcIdx * 8;
+          positions[dst * 3]     = raw[s];
+          positions[dst * 3 + 1] = yBot;
+          positions[dst * 3 + 2] = raw[s + 2];
+          normals[dst * 3]       = 0;
+          normals[dst * 3 + 1]   = -1;
+          normals[dst * 3 + 2]   = 0;
+          uvs[dst * 2]           = raw[s + 6];
+          uvs[dst * 2 + 1]       = raw[s + 7];
+          dst++;
+        }
+      }
+    }
+
     this.e.blood_free(pPtr, nFloats * 4, 4);
     this.e.blood_free(outPtr, outFloats * 4, 4);
 
     return {
-      bone: 'root',
+      bone: opts.bone || 'root',
       mat: matName,
       baseCol,
       positions,
       normals,
       uvs,
-      vertexCount: vertCount,
-      triangles: vertCount / 3,
+      vertexCount: totalVerts,
+      triangles: totalVerts / 3,
+      castShadow: opts.castShadow !== false,
     };
   }
 }
@@ -213,6 +269,7 @@ export class ArteryAudioBank {
     this.ac = null;
     this.buffers = [];
     this.muted = false;
+    this.loopSource = null;
   }
 
   unlock() {
@@ -231,15 +288,26 @@ export class ArteryAudioBank {
     }
   }
 
-  play(sfxId, gainVal = 0.24, rateJitter = 0.04) {
+  stopPreviewLoop() {
+    if (this.loopSource) {
+      try { this.loopSource.stop(); } catch {}
+      try { this.loopSource.disconnect(); } catch {}
+      this.loopSource = null;
+    }
+  }
+
+  play(sfxId, gainVal = 0.24, rateJitter = 0.04, baseRate = 1.0, loop = false) {
     if (this.muted || !this.ac || !this.buffers[sfxId]) return;
+    if (loop) this.stopPreviewLoop();
     const src = this.ac.createBufferSource();
     src.buffer = this.buffers[sfxId];
-    src.playbackRate.value = 1.0 + (Math.random() - 0.5) * rateJitter * 2.0;
+    src.loop = Boolean(loop);
+    src.playbackRate.value = Math.max(0.35, Math.min(2.2, baseRate * (1.0 + (Math.random() - 0.5) * rateJitter * 2.0)));
     const g = this.ac.createGain();
     g.gain.value = gainVal;
     src.connect(g);
     g.connect(this.ac.destination);
     src.start();
+    if (loop) this.loopSource = src;
   }
 }

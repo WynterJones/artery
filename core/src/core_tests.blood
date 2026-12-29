@@ -55,6 +55,23 @@ test "bvh_raycast_finds_nearest_tagged_triangle" {
     assert(!miss.hit)
 }
 
+fn assert_extrusion_outward_ccw(buf: [f32], verts: u32) {
+    let t: u32 = 0u32
+    while t + 2u32 < verts {
+        let b0 = (t * 8u32).to_u64()
+        let b1 = ((t + 1u32) * 8u32).to_u64()
+        let b2 = ((t + 2u32) * 8u32).to_u64()
+        let p0 = v3(buf[b0], buf[b0 + 1u64], buf[b0 + 2u64])
+        let p1 = v3(buf[b1], buf[b1 + 1u64], buf[b1 + 2u64])
+        let p2 = v3(buf[b2], buf[b2 + 1u64], buf[b2 + 2u64])
+        let n  = v3(buf[b0 + 3u64], buf[b0 + 4u64], buf[b0 + 5u64])
+        let geom_n = v3_cross(v3_sub(p1, p0), v3_sub(p2, p0))
+        // Every cap and side-wall triangle's right-hand geometric normal must agree with its outward normal!
+        assert(v3_dot(geom_n, n) > 0.0001f32)
+        t = t + 3u32
+    }
+}
+
 test "earcut_concave_polygon_and_3d_extrusion" {
     // Concave L-shaped 6-vertex polygon -> (6 - 2) = 4 cap triangles (12 indices) + 6 walls * 6 verts = 48 total extruded verts!
     let poly: Vec<f32> = [
@@ -71,6 +88,21 @@ test "earcut_concave_polygon_and_3d_extrusion" {
     let buf = Vec.filled<f32>(64u64 * 8u64, 0.0f32)
     let verts = extrude_poly_3d(poly.view_of(), 0.0f32, 3.0f32, 0.25f32, mut buf.items.slice_mut(0u64, 64u64 * 8u64))
     assert(verts == 48u32)
+    assert_extrusion_outward_ccw(buf.view_of(), verts)
+
+    // Verify reversed (CW) input polygons also extrude strictly outward-CCW on both caps and walls!
+    let rev_poly: Vec<f32> = [
+        0.0f32, 4.0f32,
+        2.0f32, 4.0f32,
+        2.0f32, 2.0f32,
+        4.0f32, 2.0f32,
+        4.0f32, 0.0f32,
+        0.0f32, 0.0f32
+    ]
+    let buf2 = Vec.filled<f32>(64u64 * 8u64, 0.0f32)
+    let verts2 = extrude_poly_3d(rev_poly.view_of(), -1.0f32, 5.0f32, 0.20f32, mut buf2.items.slice_mut(0u64, 64u64 * 8u64))
+    assert(verts2 == 48u32)
+    assert_extrusion_outward_ccw(buf2.view_of(), verts2)
 }
 
 test "lut3d_and_procedural_sfx_wav_valid" {

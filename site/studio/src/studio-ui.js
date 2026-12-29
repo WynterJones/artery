@@ -1,15 +1,30 @@
-// Artery Studio — 5-Pipeline Interactive Workbench UI
+// Artery Studio — 7-Pipeline Interactive Engine Workbench UI (`studio-ui.js`)
 // Restyled from Snow foundations:
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
 const ICONS = {
-  thumbUp: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>`,
-  thumbDown: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>`,
-  close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
-  play: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
-  sliders: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>`,
+  close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+  play:     `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  sliders:  `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>`,
+  shaders:  `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 8l6.5 6.5"/><path d="M12 13l4.5 4.5"/></svg>`,
+  lighting: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
+  fx:       `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+  models:   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+  audio:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`,
+  dialogue: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>`,
+  slices:   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
 };
+
+const TAB_DEFS = [
+  { id: 'shaders',  label: 'Shaders', icon: ICONS.shaders },
+  { id: 'lighting', label: 'Light',   icon: ICONS.lighting },
+  { id: 'fx',       label: 'FX',      icon: ICONS.fx },
+  { id: 'models',   label: 'Models',  icon: ICONS.models },
+  { id: 'audio',    label: 'Audio',   icon: ICONS.audio },
+  { id: 'dialogue', label: 'Dialog',  icon: ICONS.dialogue },
+  { id: 'slices',   label: 'Slices',  icon: ICONS.slices },
+];
 
 export function mountArteryStudioUI({
   pipeline,
@@ -19,26 +34,23 @@ export function mountArteryStudioUI({
   onTriggerFx,
   onTriggerDialogue,
   onSyncVfxTunables,
+  onLayoutChange,
 }) {
   const root = document.createElement('div');
   root.id = 'artery-ui-root';
   root.innerHTML = `
     <!-- snow:kpi-telemetry-strip -->
     <section id="fps-hud" aria-label="Live Engine Telemetry">
-      <div class="fps-top">
+      <div class="fps-metrics">
         <span id="fps-val">60 FPS</span>
-        <span id="fps-ms">16.7 ms · 1% 58</span>
+        <span id="fps-ms">16.7 ms</span>
       </div>
-      <canvas id="fps-spark" width="168" height="22"></canvas>
-      <div id="fps-meta">0 draws · 0k tris · 0.78x</div>
+      <canvas id="fps-spark" width="88" height="20" aria-hidden="true"></canvas>
     </section>
 
-    <button id="studio-toggle-btn" type="button" aria-expanded="true" aria-controls="studio-drawer">
+    <button id="studio-toggle-btn" type="button" aria-expanded="true" aria-controls="studio-drawer" title="Toggle Artery Studio (\\)">
       ${ICONS.sliders}
-      <div class="stb-text">
-        <span>PIPELINE STUDIO</span>
-        <small id="stb-sub">01 · PS2 Golden Era</small>
-      </div>
+      <span>Studio</span>
     </button>
 
     <div id="split-handle" class="hidden" title="Drag left or right to compare Baseline vs Active Shader">
@@ -48,42 +60,55 @@ export function mountArteryStudioUI({
     </div>
 
     <!-- snow:structured-detail-panel -->
-    <aside id="studio-drawer" aria-label="Artery Pipeline Studio">
+    <aside id="studio-drawer" aria-label="Artery Engine Studio">
       <div class="sd-head">
-        <div>
-          <strong>ARTERY PIPELINE STUDIO</strong>
-          <small id="sd-summary">0 Liked · 0 Skipped · [ / ] Cycle</small>
+        <div class="sd-head-titles">
+          <strong id="sd-head-title">SHADERS &amp; 3D LUTS</strong>
+          <small id="sd-summary">01 · PS2 Golden Era</small>
         </div>
-        <button id="sd-close" type="button" aria-label="Collapse Studio Drawer (Tab)">${ICONS.close}</button>
+        <button id="sd-close" type="button" aria-label="Collapse Studio Workbench (\\)">${ICONS.close}</button>
       </div>
 
-      <div class="sd-tabs" role="tablist" aria-label="Engine Pipelines">
-        <button type="button" role="tab" id="tab-shaders" data-tab="shaders" aria-selected="true" class="active">Shader</button>
-        <button type="button" role="tab" id="tab-lighting" data-tab="lighting" aria-selected="false">Light</button>
-        <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-selected="false">FX</button>
-        <button type="button" role="tab" id="tab-models" data-tab="models" aria-selected="false">Model</button>
-        <button type="button" role="tab" id="tab-audio" data-tab="audio" aria-selected="false">Audio</button>
-        <button type="button" role="tab" id="tab-dialogue" data-tab="dialogue" aria-selected="false">Dialog</button>
-        <button type="button" role="tab" id="tab-slices" data-tab="slices" aria-selected="false">Slice</button>
+      <div class="sd-body">
+        <div class="sd-tabs" role="tablist" aria-label="Engine Pipelines">
+          ${TAB_DEFS.map((t, i) => `
+            <button type="button" role="tab" id="tab-${t.id}" data-tab="${t.id}" aria-selected="${i === 0 ? 'true' : 'false'}" class="${i === 0 ? 'active' : ''}">
+              ${t.icon}
+              <span>${t.label}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div id="sd-tabpanel" role="tabpanel" aria-labelledby="tab-shaders">
+          <div id="sd-subbar" class="sd-toolbar"></div>
+          <div id="sd-list" class="sd-list"></div>
+          <div id="sd-detail" class="sd-detail"></div>
+          <div id="sd-json-fallback" class="sd-json-box" hidden>
+            <label for="sd-json-ta">Preset JSON (Cmd/Ctrl+C)</label>
+            <textarea id="sd-json-ta" readonly rows="3"></textarea>
+          </div>
+          <div class="sd-foot">
+            <button type="button" id="sd-prev">◀ Prev</button>
+            <button type="button" id="sd-export">Copy Preset JSON</button>
+            <button type="button" id="sd-next">Next ▶</button>
+          </div>
+        </div>
       </div>
 
-      <div id="sd-tabpanel" role="tabpanel" aria-labelledby="tab-shaders">
-        <div id="sd-subbar" class="sd-toolbar"></div>
-        <div id="sd-list" class="sd-list"></div>
-        <div id="sd-detail" class="sd-detail"></div>
-      </div>
-
-      <div class="sd-foot">
-        <button type="button" id="sd-prev">◀ Prev</button>
-        <button type="button" id="sd-export">Copy Liked Stack</button>
-        <button type="button" id="sd-next">Next ▶</button>
+      <div class="sd-stats-foot" id="fps-meta" aria-live="off">
+        <span>0 pts</span>
+        <span>·</span>
+        <span>0 draws</span>
+        <span>·</span>
+        <span>0.0k tris</span>
+        <span>·</span>
+        <span>0.78x</span>
       </div>
     </aside>
   `;
   document.body.appendChild(root);
 
   let activeTab = 'shaders';
-  let filterMode = 'all';
   let drawerOpen = window.innerWidth >= 900;
   let activeAudioId = 'sfx_cannon';
   let activeDialogueId = 'dlg_overpass';
@@ -94,91 +119,228 @@ export function mountArteryStudioUI({
   const detailEl = $('#sd-detail');
   const drawerEl = $('#studio-drawer');
   const splitHandle = $('#split-handle');
+  const jsonBoxEl = $('#sd-json-fallback');
+  const jsonTaEl = $('#sd-json-ta');
   const sparkCtx = $('#fps-spark').getContext('2d');
 
-  function makeVoteButtons(itemId) {
-    const vote = pipeline.votes[itemId] || null;
-    return `
-      <div class="sd-votes">
-        <button type="button" class="v-btn v-like${vote === 'like' ? ' on' : ''}" data-vote-id="${itemId}" data-vote="like" aria-label="Like ${itemId}">${ICONS.thumbUp}</button>
-        <button type="button" class="v-btn v-dis${vote === 'dislike' ? ' on' : ''}" data-vote-id="${itemId}" data-vote="dislike" aria-label="Skip ${itemId}">${ICONS.thumbDown}</button>
-      </div>
-    `;
+  function notifyLayout() {
+    if (onLayoutChange) onLayoutChange();
   }
 
-  function wireVoteClicks(container) {
-    container.querySelectorAll('[data-vote-id]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        pipeline.setVote(btn.dataset.voteId, btn.dataset.vote);
-        render();
-      });
+  function syncRangeTrack(input) {
+    const min = parseFloat(input.min || '0');
+    const max = parseFloat(input.max || '100');
+    const val = parseFloat(input.value || '0');
+    const pct = Math.max(0, Math.min(100, ((val - min) / Math.max(1e-6, max - min)) * 100));
+    input.style.setProperty('--slider-pct', `${pct.toFixed(1)}%`);
+  }
+
+  function wireSliders(container) {
+    container.querySelectorAll('input[type="range"]').forEach((inp) => {
+      syncRangeTrack(inp);
+      inp.addEventListener('input', () => syncRangeTrack(inp));
+      // Blur range sliders after drag release so WASD tank driving & studio hotkeys respond immediately
+      inp.addEventListener('pointerup', () => inp.blur());
     });
+  }
+
+  function playSelectedAudio() {
+    const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
+    const aud = getAudio();
+    if (aud) {
+      aud.unlock();
+      aud.play(a.sfxIdx, pipeline.audioOpts.volume, 0.0, pipeline.audioOpts.pitch, pipeline.audioOpts.loop);
+    }
+  }
+
+  function cycleActivePreset(delta) {
+    if (activeTab === 'shaders') {
+      pipeline.setShaderIndex(pipeline.shaderIdx + delta);
+    } else if (activeTab === 'lighting') {
+      pipeline.setLightingIndex(pipeline.lightingIdx + delta);
+    } else if (activeTab === 'fx') {
+      const n = pipeline.fxList.length;
+      pipeline.activeFxIdx = ((pipeline.activeFxIdx + delta) % n + n) % n;
+      const fx = pipeline.fxList[pipeline.activeFxIdx];
+      if (onTriggerFx) onTriggerFx(fx, false);
+    } else if (activeTab === 'models') {
+      const list = pipeline.models;
+      const cur = Math.max(0, list.findIndex((m) => m.id === pipeline.inspectedModelId));
+      const next = list[((cur + delta) % list.length + list.length) % list.length];
+      pipeline.inspectedModelId = next.id;
+      notifyLayout();
+    } else if (activeTab === 'audio') {
+      const list = pipeline.audios;
+      const cur = Math.max(0, list.findIndex((a) => a.id === activeAudioId));
+      activeAudioId = list[((cur + delta) % list.length + list.length) % list.length].id;
+      playSelectedAudio();
+    } else if (activeTab === 'dialogue') {
+      const list = pipeline.dialogues;
+      const cur = Math.max(0, list.findIndex((d) => d.id === activeDialogueId));
+      const next = list[((cur + delta) % list.length + list.length) % list.length];
+      activeDialogueId = next.id;
+      if (onTriggerDialogue) onTriggerDialogue(next);
+    } else if (activeTab === 'slices') {
+      const curSlice = getBlood() ? getBlood().sliceId : 0;
+      const nextIdx = (curSlice + 1) % pipeline.slices.length;
+      pipeline.inspectedModelId = null;
+      onSelectSlice(nextIdx);
+    }
+    render();
+  }
+
+  function getHeaderInfo() {
+    if (activeTab === 'shaders') {
+      const s = pipeline.getActiveShader();
+      return ['SHADERS & 3D LUTS', `${s.code} · ${s.name}`];
+    }
+    if (activeTab === 'lighting') {
+      const l = pipeline.getActiveLighting();
+      return ['LIGHT & ATMOSPHERE', `${l.code} · ${l.name}`];
+    }
+    if (activeTab === 'fx') {
+      const f = pipeline.fxList[pipeline.activeFxIdx] || pipeline.fxList[0];
+      return ['8K PARTICLE SOLVER', `${f.code} · ${f.name}`];
+    }
+    if (activeTab === 'models') {
+      const m = pipeline.models.find((x) => x.id === pipeline.inspectedModelId);
+      return ['3D LOOK-DEV HANGAR', m ? `${m.code} · ${m.name}` : 'Live Slice Viewport'];
+    }
+    if (activeTab === 'audio') {
+      const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[0];
+      return ['BLOOD PCM AUDIO', `${a.code} · ${a.name}`];
+    }
+    if (activeTab === 'dialogue') {
+      const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
+      return ['CODEC & VOICE SYNTH', `${d.code} · ${d.name}`];
+    }
+    const curSlice = getBlood() ? getBlood().sliceId : 0;
+    const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
+    return ['GAME VERTICAL SLICES', `${s.code} · ${s.name}`];
   }
 
   function renderSubbar() {
     if (activeTab === 'shaders') {
       subbarEl.innerHTML = `
-        <div class="sd-filters">
-          <button type="button" data-f="all" class="${filterMode === 'all' ? 'active' : ''}">All (10)</button>
-          <button type="button" data-f="like" class="${filterMode === 'like' ? 'active' : ''}">Liked</button>
-          <button type="button" data-f="dislike" class="${filterMode === 'dislike' ? 'active' : ''}">Skipped</button>
-        </div>
+        <span class="sd-subnote">10 Post-Process &amp; 3D LUT Passes</span>
         <button type="button" id="sd-wipe-btn" class="${pipeline.splitEnabled ? 'active' : ''}">A/B Wipe (C)</button>
       `;
-      subbarEl.querySelectorAll('[data-f]').forEach((b) => {
-        b.addEventListener('click', () => { filterMode = b.dataset.f; render(); });
-      });
       $('#sd-wipe-btn').addEventListener('click', () => {
         pipeline.splitEnabled = !pipeline.splitEnabled;
         render();
       });
+    } else if (activeTab === 'lighting') {
+      subbarEl.innerHTML = `
+        <span class="sd-subnote">Sun, Sky Ray, Horizon Haze &amp; Fire</span>
+        <button type="button" id="sd-reset-lgt-top">Reset Rig</button>
+      `;
+      $('#sd-reset-lgt-top').addEventListener('click', () => {
+        pipeline.resetActiveLightOverrides();
+        render();
+      });
     } else if (activeTab === 'fx') {
       subbarEl.innerHTML = `
-        <span class="sd-subnote" id="sd-fx-count">${pipeline.frameStats.particles.toLocaleString()} / 8,192 live pts</span>
-        <button type="button" id="sd-spawn-fx" class="active">Spawn FX (F)</button>
+        <span class="sd-subnote" id="sd-fx-count">${pipeline.frameStats.particles.toLocaleString()} / 8,192 pts</span>
+        <div class="sd-filters">
+          <button type="button" id="sd-auto-fx" class="${pipeline.fxAutoRepeat ? 'active' : ''}">Auto</button>
+          <button type="button" id="sd-spawn-fx" class="active">Spawn (F)</button>
+        </div>
       `;
+      $('#sd-auto-fx').addEventListener('click', () => {
+        pipeline.fxAutoRepeat = !pipeline.fxAutoRepeat;
+        render();
+      });
       $('#sd-spawn-fx').addEventListener('click', () => {
         const fx = pipeline.fxList[pipeline.activeFxIdx] || pipeline.fxList[0];
         if (onTriggerFx) onTriggerFx(fx, false);
       });
     } else if (activeTab === 'models') {
-      const modes = [['0', 'Lit'], ['1', 'Wireframe'], ['2', 'Normals'], ['3', 'Clay']];
+      const modes = [['0', 'Lit'], ['1', 'Wire'], ['2', 'Normals'], ['3', 'Clay']];
       subbarEl.innerHTML = `
-        <div class="sd-filters">
+        <div class="sd-filters" role="group" aria-label="Mesh Shading Mode">
           ${modes.map(([m, lbl]) => `<button type="button" data-md="${m}" class="${pipeline.meshDebugMode === Number(m) ? 'active' : ''}">${lbl}</button>`).join('')}
         </div>
-        <button type="button" id="sd-exit-tt" class="${pipeline.inspectedModelId ? 'active' : ''}">${pipeline.inspectedModelId ? 'Live Game' : 'Live'}</button>
+        <button type="button" id="sd-exit-tt" class="${pipeline.inspectedModelId ? 'active' : ''}">${pipeline.inspectedModelId ? 'Exit Stage' : 'In Slice'}</button>
       `;
       subbarEl.querySelectorAll('[data-md]').forEach((b) => {
-        b.addEventListener('click', () => { pipeline.meshDebugMode = Number(b.dataset.md); render(); });
+        b.addEventListener('click', () => {
+          if (!pipeline.inspectedModelId) pipeline.inspectedModelId = pipeline.models[1].id;
+          pipeline.meshDebugMode = Number(b.dataset.md);
+          notifyLayout();
+          render();
+        });
       });
       $('#sd-exit-tt').addEventListener('click', () => {
-        pipeline.inspectedModelId = null;
-        pipeline.meshDebugMode = 0;
+        if (pipeline.inspectedModelId) {
+          pipeline.inspectedModelId = null;
+          pipeline.meshDebugMode = 0;
+        } else {
+          pipeline.inspectedModelId = pipeline.models[1].id;
+        }
+        notifyLayout();
         render();
       });
+    } else if (activeTab === 'audio') {
+      subbarEl.innerHTML = `
+        <span class="sd-subnote">22,050 Hz Blood WASM Synth</span>
+        <div class="sd-filters">
+          <button type="button" id="sd-aud-loop" class="${pipeline.audioOpts.loop ? 'active' : ''}">Loop</button>
+          <button type="button" id="sd-aud-play" class="active">Play</button>
+        </div>
+      `;
+      $('#sd-aud-loop').addEventListener('click', () => {
+        pipeline.audioOpts.loop = !pipeline.audioOpts.loop;
+        const aud = getAudio();
+        if (!pipeline.audioOpts.loop && aud) aud.stopPreviewLoop();
+        else if (pipeline.audioOpts.loop) playSelectedAudio();
+        render();
+      });
+      $('#sd-aud-play').addEventListener('click', () => playSelectedAudio());
     } else if (activeTab === 'dialogue') {
       subbarEl.innerHTML = `
-        <span class="sd-subnote">Dual-Portrait Console Codec &amp; Barks</span>
-        <button type="button" id="sd-play-dlg" class="active">Launch Codec</button>
+        <span class="sd-subnote">Console Codec &amp; Combat Barks</span>
+        <button type="button" id="sd-play-dlg" class="active">Launch</button>
       `;
       $('#sd-play-dlg').addEventListener('click', () => {
         const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
         if (window.innerWidth < 900 && d.kind === 'scene') {
           drawerOpen = false;
+          notifyLayout();
           render();
         }
         if (onTriggerDialogue) onTriggerDialogue(d);
       });
     } else {
-      const desc = activeTab === 'lighting'
-        ? 'Real-time Sun, Sky, Fog & Fire Barrel Rigs'
-        : activeTab === 'audio'
-          ? 'Synthesized at boot inside artery.wasm (22,050 Hz PCM)'
-          : 'Deterministic 60 Hz Blood WASM Game Slices';
-      subbarEl.innerHTML = `<span class="sd-subnote">${desc}</span>`;
+      const p = pipeline.simOpts.paused;
+      subbarEl.innerHTML = `
+        <span class="sd-subnote">60 Hz Q16.16 Deterministic Sim</span>
+        <div class="sd-filters">
+          <button type="button" id="sd-sim-pause" class="${p ? 'active' : ''}">${p ? 'Resume' : 'Pause'}</button>
+          <button type="button" id="sd-sim-step" title="Advance 1 deterministic 60 Hz frame">+1 Tick</button>
+        </div>
+      `;
+      $('#sd-sim-pause').addEventListener('click', () => {
+        pipeline.simOpts.paused = !pipeline.simOpts.paused;
+        render();
+      });
+      $('#sd-sim-step').addEventListener('click', () => {
+        pipeline.simOpts.paused = true;
+        pipeline.simOpts.stepOnce++;
+        render();
+      });
     }
+  }
+
+  function makePresetButton(codeHtml, name, subtitle, isActive, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `sd-item${isActive ? ' active' : ''}`;
+    btn.innerHTML = `
+      <span class="sd-item-title"><span class="sd-code">${codeHtml}</span><b>${name}</b></span>
+      <small>${subtitle}</small>
+    `;
+    btn.addEventListener('click', onClick);
+    listEl.appendChild(btn);
   }
 
   function renderList() {
@@ -186,149 +348,81 @@ export function mountArteryStudioUI({
     if (activeTab === 'shaders') {
       const cur = pipeline.getActiveShader();
       pipeline.shaders.forEach((p, idx) => {
-        const vote = pipeline.votes[p.id] || null;
-        if (filterMode === 'like' && vote !== 'like') return;
-        if (filterMode === 'dislike' && vote !== 'dislike') return;
-        const row = document.createElement('div');
-        row.className = `sd-item${p.id === cur.id ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${p.code}</span><b>${p.name}</b></span>
-            <small>${p.tag}</small>
-          </button>
-          ${makeVoteButtons(p.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => { pipeline.setShaderIndex(idx); render(); });
-        listEl.appendChild(row);
+        makePresetButton(p.code, p.name, p.tag, p.id === cur.id, () => {
+          pipeline.setShaderIndex(idx);
+          render();
+        });
       });
-      if (!listEl.children.length) {
-        listEl.innerHTML = `<div class="sd-empty">No shaders tagged here yet — tap thumbs-up or thumbs-down on any preset.</div>`;
-      }
     } else if (activeTab === 'lighting') {
       const cur = pipeline.getActiveLighting();
       pipeline.lightings.forEach((l, idx) => {
-        const vote = pipeline.votes[l.id] || null;
-        const row = document.createElement('div');
-        row.className = `sd-item${l.id === cur.id ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${l.code}</span><b>${l.name}</b></span>
-            <small>${l.tag}</small>
-          </button>
-          ${makeVoteButtons(l.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => { pipeline.lightingIdx = idx; render(); });
-        listEl.appendChild(row);
+        makePresetButton(l.code, l.name, l.tag, l.id === cur.id, () => {
+          pipeline.setLightingIndex(idx);
+          render();
+        });
       });
     } else if (activeTab === 'fx') {
       pipeline.fxList.forEach((fx, idx) => {
-        const vote = pipeline.votes[fx.id] || null;
-        const isSel = pipeline.activeFxIdx === idx;
-        const row = document.createElement('div');
-        row.className = `sd-item${isSel ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${fx.code}</span><b>${fx.name}</b></span>
-            <small>${fx.tag}</small>
-          </button>
-          ${makeVoteButtons(fx.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+        makePresetButton(fx.code, fx.name, fx.tag, pipeline.activeFxIdx === idx, () => {
           pipeline.activeFxIdx = idx;
           pipeline.inspectedModelId = null;
           if (onTriggerFx) onTriggerFx(fx, false);
+          notifyLayout();
           render();
         });
-        listEl.appendChild(row);
       });
     } else if (activeTab === 'models') {
       pipeline.models.forEach((m) => {
-        const vote = pipeline.votes[m.id] || null;
-        const isSel = pipeline.inspectedModelId === m.id;
-        const row = document.createElement('div');
-        row.className = `sd-item${isSel ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${m.code}</span><b>${m.name}</b></span>
-            <small>${m.tris} tris · ${m.size} · ${m.tag}</small>
-          </button>
-          ${makeVoteButtons(m.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => {
-          pipeline.inspectedModelId = pipeline.inspectedModelId === m.id ? null : m.id;
-          render();
-        });
-        listEl.appendChild(row);
+        makePresetButton(
+          m.code,
+          m.name,
+          `${m.tris} tris · ${m.size}`,
+          pipeline.inspectedModelId === m.id,
+          () => {
+            const nextId = pipeline.inspectedModelId === m.id ? null : m.id;
+            pipeline.inspectedModelId = nextId;
+            if (nextId && m.animModes.length > 0) {
+              const valid = m.animModes.some(([st]) => st === pipeline.turntable.animState);
+              if (!valid) pipeline.turntable.animState = m.animModes[1]?.[0] ?? m.animModes[0][0];
+            }
+            notifyLayout();
+            render();
+          },
+        );
       });
     } else if (activeTab === 'audio') {
       pipeline.audios.forEach((a) => {
-        const vote = pipeline.votes[a.id] || null;
-        const row = document.createElement('div');
-        row.className = `sd-item${activeAudioId === a.id ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${ICONS.play}</span><b>${a.name}</b></span>
-            <small>${a.tag}</small>
-          </button>
-          ${makeVoteButtons(a.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+        makePresetButton(ICONS.play, a.name, a.tag, activeAudioId === a.id, () => {
           activeAudioId = a.id;
-          const aud = getAudio();
-          if (aud) {
-            aud.unlock();
-            aud.play(a.sfxIdx, 0.30, 0.0);
-          }
+          playSelectedAudio();
           render();
         });
-        listEl.appendChild(row);
       });
     } else if (activeTab === 'dialogue') {
       pipeline.dialogues.forEach((d) => {
-        const vote = pipeline.votes[d.id] || null;
-        const row = document.createElement('div');
-        row.className = `sd-item${activeDialogueId === d.id ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${d.code}</span><b>${d.name}</b></span>
-            <small>${d.tag}</small>
-          </button>
-          ${makeVoteButtons(d.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+        makePresetButton(d.code, d.name, d.tag, activeDialogueId === d.id, () => {
           activeDialogueId = d.id;
           pipeline.inspectedModelId = null;
           if (window.innerWidth < 900 && d.kind === 'scene') {
             drawerOpen = false;
           }
+          notifyLayout();
           if (onTriggerDialogue) onTriggerDialogue(d);
           render();
         });
-        listEl.appendChild(row);
       });
     } else if (activeTab === 'slices') {
       const curSlice = getBlood() ? getBlood().sliceId : 0;
       pipeline.slices.forEach((s) => {
-        const vote = pipeline.votes[s.id] || null;
         const isCur = curSlice === s.sliceIdx && !pipeline.inspectedModelId;
-        const row = document.createElement('div');
-        row.className = `sd-item${isCur ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
-        row.innerHTML = `
-          <button type="button" class="sd-item-pick">
-            <span class="sd-item-title"><span class="sd-code">${s.code}</span><b>${s.name}</b></span>
-            <small>${s.genre} — ${s.tag}</small>
-          </button>
-          ${makeVoteButtons(s.id)}
-        `;
-        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+        makePresetButton(s.code, s.name, `${s.genre} · ${s.tag}`, isCur, () => {
           pipeline.inspectedModelId = null;
           onSelectSlice(s.sliceIdx);
+          notifyLayout();
           render();
         });
-        listEl.appendChild(row);
       });
     }
-    wireVoteClicks(listEl);
   }
 
   function renderDetail() {
@@ -337,21 +431,21 @@ export function mountArteryStudioUI({
       detailEl.innerHTML = `
         <div class="sd-sliders">
           <div class="sd-slider-head">
-            <span>TWEAK: <b>${cfg.name}</b></span>
+            <span>PARAMETERS · <b>${cfg.name}</b></span>
             <button type="button" id="sd-reset-ov">Reset</button>
           </div>
           <label for="sl-mix"><span>Effect Mix</span><input id="sl-mix" name="mix" type="range" min="0" max="1.4" step="0.05" value="${cfg.mix}"><b id="sv-mix">${Math.round(cfg.mix*100)}%</b></label>
-          <label for="sl-bloom"><span>Bloom / Glow</span><input id="sl-bloom" name="bloom" type="range" min="0" max="2.0" step="0.05" value="${cfg.bloom}"><b id="sv-bloom">${Math.round(cfg.bloom*100)}%</b></label>
-          <label for="sl-grit"><span>Outlines / Grit</span><input id="sl-grit" name="grit" type="range" min="0" max="2.0" step="0.05" value="${cfg.grit}"><b id="sv-grit">${Math.round(cfg.grit*100)}%</b></label>
-          <label for="sl-res"><span>Internal Res</span><input id="sl-res" name="resScale" type="range" min="0.30" max="1.00" step="0.02" value="${cfg.resScale}"><b id="sv-res">${cfg.resScale.toFixed(2)}x</b></label>
+          <label for="sl-bloom"><span>Bloom Glow</span><input id="sl-bloom" name="bloom" type="range" min="0" max="2.0" step="0.05" value="${cfg.bloom}"><b id="sv-bloom">${Math.round(cfg.bloom*100)}%</b></label>
+          <label for="sl-grit"><span>Ink / Grit</span><input id="sl-grit" name="grit" type="range" min="0" max="2.0" step="0.05" value="${cfg.grit}"><b id="sv-grit">${Math.round(cfg.grit*100)}%</b></label>
+          <label for="sl-res"><span>Render Scale</span><input id="sl-res" name="resScale" type="range" min="0.30" max="1.00" step="0.02" value="${cfg.resScale}"><b id="sv-res">${cfg.resScale.toFixed(2)}x</b></label>
         </div>
       `;
       $('#sd-reset-ov').addEventListener('click', () => { pipeline.resetActiveOverrides(); render(); });
       for (const [id, key, fmt] of [
-        ['#sl-mix', 'mix', (v) => `${Math.round(v*100)}%`],
-        ['#sl-bloom', 'bloom', (v) => `${Math.round(v*100)}%`],
-        ['#sl-grit', 'grit', (v) => `${Math.round(v*100)}%`],
-        ['#sl-res', 'resScale', (v) => `${v.toFixed(2)}x`],
+        ['#sl-mix',   'mix',      (v) => `${Math.round(v*100)}%`],
+        ['#sl-bloom', 'bloom',    (v) => `${Math.round(v*100)}%`],
+        ['#sl-grit',  'grit',     (v) => `${Math.round(v*100)}%`],
+        ['#sl-res',   'resScale', (v) => `${v.toFixed(2)}x`],
       ]) {
         $(id).addEventListener('input', (e) => {
           const val = parseFloat(e.target.value);
@@ -359,19 +453,50 @@ export function mountArteryStudioUI({
           e.target.nextElementSibling.textContent = fmt(val);
         });
       }
+      wireSliders(detailEl);
+    } else if (activeTab === 'lighting') {
+      const l = pipeline.getActiveLighting();
+      detailEl.innerHTML = `
+        <div class="sd-sliders">
+          <div class="sd-slider-head">
+            <span>ATMOSPHERE · <b>${l.name}</b></span>
+            <button type="button" id="sd-reset-lgt">Reset</button>
+          </div>
+          <label for="sl-laz"><span>Sun Angle</span><input id="sl-laz" name="sunAzimuth" type="range" min="-180" max="180" step="2" value="${l.sunAzimuth}"><b>${l.sunAzimuth}°</b></label>
+          <label for="sl-lel"><span>Sun Height</span><input id="sl-lel" name="sunElevation" type="range" min="12" max="84" step="1" value="${l.sunElevation}"><b>${l.sunElevation}°</b></label>
+          <label for="sl-lint"><span>Key Power</span><input id="sl-lint" name="sunIntensity" type="range" min="0.25" max="2.00" step="0.05" value="${l.sunIntensity}"><b>${Math.round(l.sunIntensity*100)}%</b></label>
+          <label for="sl-lfog"><span>Fog Haze</span><input id="sl-lfog" name="fogDensity" type="range" min="0.0" max="1.8" step="0.05" value="${l.fogDensity}"><b>${Math.round(l.fogDensity*100)}%</b></label>
+          <label for="sl-lfire"><span>Fire Light</span><input id="sl-lfire" name="fireInt" type="range" min="0.0" max="2.4" step="0.05" value="${l.fireInt}"><b>${Math.round(l.fireInt*100)}%</b></label>
+        </div>
+      `;
+      $('#sd-reset-lgt').addEventListener('click', () => { pipeline.resetActiveLightOverrides(); render(); });
+      for (const [id, key, fmt] of [
+        ['#sl-laz',   'sunAzimuth',   (v) => `${Math.round(v)}°`],
+        ['#sl-lel',   'sunElevation', (v) => `${Math.round(v)}°`],
+        ['#sl-lint',  'sunIntensity', (v) => `${Math.round(v*100)}%`],
+        ['#sl-lfog',  'fogDensity',   (v) => `${Math.round(v*100)}%`],
+        ['#sl-lfire', 'fireInt',      (v) => `${Math.round(v*100)}%`],
+      ]) {
+        $(id).addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          pipeline.setLightOverride(key, val);
+          e.target.nextElementSibling.textContent = fmt(val);
+        });
+      }
+      wireSliders(detailEl);
     } else if (activeTab === 'fx') {
       const vt = pipeline.vfxTunables;
       const fx = pipeline.fxList[pipeline.activeFxIdx] || pipeline.fxList[0];
       detailEl.innerHTML = `
         <div class="sd-sliders">
           <div class="sd-slider-head">
-            <span>SOLVER: <b>${fx.name}</b></span>
+            <span>SOLVER · <b>${fx.name}</b></span>
             <button type="button" id="sd-reset-vfx">Reset</button>
           </div>
           <label for="sl-vfire"><span>Fire &amp; Heat</span><input id="sl-vfire" name="fire" type="range" min="0" max="2.0" step="0.05" value="${vt.fire}"><b>${Math.round(vt.fire*100)}%</b></label>
-          <label for="sl-vsmoke"><span>Smoke Plumes</span><input id="sl-vsmoke" name="smoke" type="range" min="0" max="2.0" step="0.05" value="${vt.smoke}"><b>${Math.round(vt.smoke*100)}%</b></label>
+          <label for="sl-vsmoke"><span>Smoke Mass</span><input id="sl-vsmoke" name="smoke" type="range" min="0" max="2.0" step="0.05" value="${vt.smoke}"><b>${Math.round(vt.smoke*100)}%</b></label>
           <label for="sl-vwind"><span>Curl Wind</span><input id="sl-vwind" name="wind" type="range" min="0" max="2.0" step="0.05" value="${vt.wind}"><b>${Math.round(vt.wind*100)}%</b></label>
-          <label for="sl-vash"><span>War Embers</span><input id="sl-vash" name="ash" type="range" min="0" max="2.0" step="0.05" value="${vt.ash}"><b>${Math.round(vt.ash*100)}%</b></label>
+          <label for="sl-vash"><span>Cinders</span><input id="sl-vash" name="ash" type="range" min="0" max="2.0" step="0.05" value="${vt.ash}"><b>${Math.round(vt.ash*100)}%</b></label>
         </div>
       `;
       $('#sd-reset-vfx').addEventListener('click', () => {
@@ -380,10 +505,10 @@ export function mountArteryStudioUI({
         render();
       });
       for (const [id, key] of [
-        ['#sl-vfire', 'fire'],
+        ['#sl-vfire',  'fire'],
         ['#sl-vsmoke', 'smoke'],
-        ['#sl-vwind', 'wind'],
-        ['#sl-vash', 'ash'],
+        ['#sl-vwind',  'wind'],
+        ['#sl-vash',   'ash'],
       ]) {
         $(id).addEventListener('input', (e) => {
           const val = parseFloat(e.target.value);
@@ -392,34 +517,98 @@ export function mountArteryStudioUI({
           if (onSyncVfxTunables) onSyncVfxTunables();
         });
       }
+      wireSliders(detailEl);
     } else if (activeTab === 'models') {
-      const m = pipeline.models.find((x) => x.id === pipeline.inspectedModelId) || pipeline.models[0];
+      const m = pipeline.models.find((x) => x.id === pipeline.inspectedModelId) || pipeline.models[1];
+      const tt = pipeline.turntable;
+      const animBtns = m.animModes.length > 0 ? `
+        <div class="sd-ctrl-row">
+          <span class="sd-ctrl-lbl">Pose</span>
+          <div class="sd-filters" role="group" aria-label="Character Animation State">
+            ${m.animModes.map(([st, lbl]) => `
+              <button type="button" data-anim="${st}" class="${tt.animState === st ? 'active' : ''}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
       detailEl.innerHTML = `
-        <dl class="sd-kv">
-          <dt>Asset</dt><dd>${m.name}</dd>
-          <dt>Budget</dt><dd>${m.tris} tris · ${m.size}</dd>
-          <dt>Pipeline</dt><dd>${m.source}</dd>
-        </dl>
-      `;
-    } else if (activeTab === 'audio') {
-      const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
-      detailEl.innerHTML = `
-        <div class="sd-wave-box">
-          <div class="sd-slider-head"><span>PCM WAVEFORM: <b>${a.name}</b></span><span>22.05 kHz</span></div>
-          <canvas id="sd-wave-cv" width="280" height="46"></canvas>
+        <div class="sd-model-controls">
+          ${animBtns}
+          <div class="sd-ctrl-row">
+            <span class="sd-ctrl-lbl">Stage</span>
+            <div class="sd-filters">
+              <button type="button" id="sd-tt-spin" class="${tt.autoSpin ? 'active' : ''}">${tt.autoSpin ? 'Spin On' : 'Spin Off'}</button>
+              <button type="button" id="sd-tt-reset">Reset View</button>
+            </div>
+          </div>
+          <div class="sd-sliders">
+            <label for="sl-tt-light"><span>Stage Light</span><input id="sl-tt-light" type="range" min="0.45" max="1.80" step="0.05" value="${tt.stageLight}"><b>${Math.round(tt.stageLight*100)}%</b></label>
+          </div>
+          <dl class="sd-kv">
+            <dt>Geometry</dt><dd>${m.tris} tris · ${m.size}</dd>
+            <dt>Rigging</dt><dd>${m.tag}</dd>
+          </dl>
         </div>
       `;
+      detailEl.querySelectorAll('[data-anim]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (!pipeline.inspectedModelId) pipeline.inspectedModelId = m.id;
+          pipeline.turntable.animState = Number(b.dataset.anim);
+          notifyLayout();
+          render();
+        });
+      });
+      $('#sd-tt-spin').addEventListener('click', () => {
+        pipeline.turntable.autoSpin = !pipeline.turntable.autoSpin;
+        render();
+      });
+      $('#sd-tt-reset').addEventListener('click', () => {
+        if (!pipeline.inspectedModelId) pipeline.inspectedModelId = m.id;
+        pipeline.requestTurntableReset();
+        notifyLayout();
+        render();
+      });
+      $('#sl-tt-light').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        pipeline.turntable.stageLight = val;
+        e.target.nextElementSibling.textContent = `${Math.round(val * 100)}%`;
+      });
+      wireSliders(detailEl);
+    } else if (activeTab === 'audio') {
+      const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
+      const ao = pipeline.audioOpts;
+      detailEl.innerHTML = `
+        <div class="sd-sliders">
+          <label for="sl-apitch"><span>Pitch Rate</span><input id="sl-apitch" type="range" min="0.55" max="1.65" step="0.05" value="${ao.pitch}"><b>${ao.pitch.toFixed(2)}x</b></label>
+          <label for="sl-avol"><span>Gain Level</span><input id="sl-avol" type="range" min="0.05" max="0.60" step="0.02" value="${ao.volume}"><b>${Math.round(ao.volume*100)}%</b></label>
+        </div>
+        <div class="sd-wave-box">
+          <div class="sd-slider-head"><span>WAVEFORM · <b>${a.name}</b></span><span>22.05 kHz</span></div>
+          <canvas id="sd-wave-cv" width="268" height="44"></canvas>
+        </div>
+      `;
+      $('#sl-apitch').addEventListener('input', (e) => {
+        ao.pitch = parseFloat(e.target.value);
+        e.target.nextElementSibling.textContent = `${ao.pitch.toFixed(2)}x`;
+      });
+      $('#sl-avol').addEventListener('input', (e) => {
+        ao.volume = parseFloat(e.target.value);
+        e.target.nextElementSibling.textContent = `${Math.round(ao.volume*100)}%`;
+      });
+      wireSliders(detailEl);
+
       const bl = getBlood();
-      const pcm = bl ? bl.sfxPcm[a.sfxIdx] : new Float32Array(280);
+      const pcm = bl ? bl.sfxPcm[a.sfxIdx] : new Float32Array(268);
       const wctx = $('#sd-wave-cv').getContext('2d');
       wctx.fillStyle = '#090c0e';
-      wctx.fillRect(0, 0, 280, 46);
+      wctx.fillRect(0, 0, 268, 44);
       wctx.strokeStyle = '#a3e635';
       wctx.lineWidth = 1.25;
       wctx.beginPath();
-      for (let x = 0; x < 280; x++) {
-        const idx = Math.floor((x / 280) * pcm.length);
-        const y = 23 - pcm[idx] * 20;
+      for (let x = 0; x < 268; x++) {
+        const idx = Math.floor((x / 268) * pcm.length);
+        const y = 22 - pcm[idx] * 19;
         if (x === 0) wctx.moveTo(x, y);
         else wctx.lineTo(x, y);
       }
@@ -428,52 +617,71 @@ export function mountArteryStudioUI({
       const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
       detailEl.innerHTML = `
         <div class="sd-wave-box">
-          <div class="sd-slider-head"><span>CODEC VOICE PCM: <b>${d.name}</b></span><span>22.05 kHz</span></div>
-          <canvas id="sd-dlg-wave" width="280" height="42"></canvas>
+          <div class="sd-slider-head"><span>FORMANT SYNTH · <b>${d.name}</b></span><span>22.05 kHz</span></div>
+          <canvas id="sd-dlg-wave" width="268" height="42"></canvas>
         </div>
       `;
       const bl = getBlood();
-      const pcm = bl?.codecPcm?.[d.voiceId ?? 0] || new Float32Array(280);
+      const pcm = bl?.codecPcm?.[d.voiceId ?? 0] || new Float32Array(268);
       const wctx = $('#sd-dlg-wave').getContext('2d');
       wctx.fillStyle = '#090c0e';
-      wctx.fillRect(0, 0, 280, 42);
+      wctx.fillRect(0, 0, 268, 42);
       wctx.strokeStyle = d.voiceId === 2 ? '#f87171' : (d.voiceId === 3 ? '#e879f9' : '#a3e635');
       wctx.lineWidth = 1.3;
       wctx.beginPath();
-      for (let x = 0; x < 280; x++) {
-        const idx = Math.floor((x / 280) * pcm.length);
+      for (let x = 0; x < 268; x++) {
+        const idx = Math.floor((x / 268) * pcm.length);
         const y = 21 - pcm[idx] * 18;
         if (x === 0) wctx.moveTo(x, y);
         else wctx.lineTo(x, y);
       }
       wctx.stroke();
     } else if (activeTab === 'slices') {
+      const curSlice = getBlood() ? getBlood().sliceId : 0;
+      const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
+      const spd = pipeline.simOpts.speed;
       detailEl.innerHTML = `
-        <div class="sd-cli-box">
-          <span>Scaffold your next vertical slice idea:</span>
-          <code>artery new mech-bridge "Mech Bridge Duel"</code>
+        <div class="sd-model-controls">
+          <div class="sd-ctrl-row">
+            <span class="sd-ctrl-lbl">Speed</span>
+            <div class="sd-filters" role="group" aria-label="Simulation Speed">
+              ${[[0.25, '0.25×'], [0.5, '0.5×'], [1.0, '1×']].map(([v, lbl]) => `
+                <button type="button" data-spd="${v}" class="${Math.abs(spd - v) < 0.01 ? 'active' : ''}">${lbl}</button>
+              `).join('')}
+              <button type="button" id="sd-new-seed">New Seed</button>
+            </div>
+          </div>
+          <dl class="sd-kv">
+            <dt>Controls</dt><dd>${s.controls}</dd>
+          </dl>
         </div>
       `;
-    } else {
-      const l = pipeline.getActiveLighting();
-      detailEl.innerHTML = `
-        <dl class="sd-kv">
-          <dt>Lighting Rig</dt><dd>${l.name}</dd>
-          <dt>Fire Intensity</dt><dd>${Math.round(l.fireInt * 100)}%</dd>
-        </dl>
-      `;
+      detailEl.querySelectorAll('[data-spd]').forEach((b) => {
+        b.addEventListener('click', () => {
+          pipeline.simOpts.speed = parseFloat(b.dataset.spd);
+          pipeline.simOpts.paused = false;
+          render();
+        });
+      });
+      $('#sd-new-seed').addEventListener('click', () => {
+        const bl = getBlood();
+        onSelectSlice(curSlice, bl ? bl.seed + 1 : 2027);
+        render();
+      });
     }
   }
 
   function render() {
     const cfg = pipeline.getActiveShader();
-    const likes = Object.values(pipeline.votes).filter((v) => v === 'like').length;
-    const skips = Object.values(pipeline.votes).filter((v) => v === 'dislike').length;
+    const [headTitle, headSub] = getHeaderInfo();
 
     drawerEl.classList.toggle('collapsed', !drawerOpen);
-    $('#studio-toggle-btn').setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
-    $('#stb-sub').textContent = `${cfg.code} · ${cfg.name}`;
-    $('#sd-summary').textContent = `${likes} Liked · ${skips} Skipped · [ / ] Cycle`;
+    const toggleBtn = $('#studio-toggle-btn');
+    toggleBtn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
+    toggleBtn.classList.toggle('active', drawerOpen);
+
+    $('#sd-head-title').textContent = headTitle;
+    $('#sd-summary').textContent = headSub;
     $('#split-right-label').textContent = cfg.name.toUpperCase();
     splitHandle.classList.toggle('hidden', !pipeline.splitEnabled);
     splitHandle.style.left = `${pipeline.splitX * 100}%`;
@@ -495,34 +703,66 @@ export function mountArteryStudioUI({
   const tabButtons = Array.from(root.querySelectorAll('.sd-tabs button'));
   tabButtons.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
+      const prevTab = activeTab;
       activeTab = btn.dataset.tab;
-      if (activeTab !== 'models' && pipeline.inspectedModelId) {
+      if (prevTab === 'audio' && activeTab !== 'audio') {
+        const aud = getAudio();
+        if (aud) aud.stopPreviewLoop();
+      }
+      if (activeTab === 'models' && !pipeline.inspectedModelId) {
+        pipeline.inspectedModelId = pipeline.models[1].id; // default to Armored Marine + SCAR-H showcase!
+      } else if (activeTab !== 'models' && pipeline.inspectedModelId) {
         pipeline.inspectedModelId = null;
         pipeline.meshDebugMode = 0;
       }
+      jsonBoxEl.hidden = true;
+      notifyLayout();
       render();
     });
     btn.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+      const isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+      if (!isNext && !isPrev) return;
       e.preventDefault();
-      const next = tabButtons[(idx + (e.key === 'ArrowRight' ? 1 : tabButtons.length - 1)) % tabButtons.length];
+      const next = tabButtons[(idx + (isNext ? 1 : tabButtons.length - 1)) % tabButtons.length];
       next.focus();
       next.click();
     });
   });
 
-  $('#studio-toggle-btn').addEventListener('click', () => { drawerOpen = !drawerOpen; render(); });
-  $('#sd-close').addEventListener('click', () => { drawerOpen = false; render(); });
-  $('#sd-prev').addEventListener('click', () => { pipeline.setShaderIndex(pipeline.shaderIdx - 1); render(); });
-  $('#sd-next').addEventListener('click', () => { pipeline.setShaderIndex(pipeline.shaderIdx + 1); render(); });
+  $('#studio-toggle-btn').addEventListener('click', () => {
+    drawerOpen = !drawerOpen;
+    notifyLayout();
+    render();
+  });
+  $('#sd-close').addEventListener('click', () => {
+    drawerOpen = false;
+    notifyLayout();
+    render();
+  });
+  $('#sd-prev').addEventListener('click', () => cycleActivePreset(-1));
+  $('#sd-next').addEventListener('click', () => cycleActivePreset(1));
 
   $('#sd-export').addEventListener('click', async () => {
-    const payload = JSON.stringify(pipeline.exportEngineStack(), null, 2);
-    try { await navigator.clipboard.writeText(payload); } catch {}
+    const payload = JSON.stringify(pipeline.exportTabPreset(activeTab), null, 2);
     const btn = $('#sd-export');
-    const old = btn.textContent;
-    btn.textContent = 'Copied Stack JSON!';
-    setTimeout(() => { btn.textContent = old; }, 1400);
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(payload);
+        copied = true;
+      }
+    } catch {}
+    if (copied) {
+      jsonBoxEl.hidden = true;
+      btn.textContent = 'Copied JSON';
+      setTimeout(() => { btn.textContent = 'Copy Preset JSON'; }, 1400);
+    } else {
+      jsonTaEl.value = payload;
+      jsonBoxEl.hidden = false;
+      jsonTaEl.focus();
+      jsonTaEl.select();
+    }
   });
 
   let draggingSplit = false;
@@ -535,14 +775,13 @@ export function mountArteryStudioUI({
   window.addEventListener('pointerup', () => { draggingSplit = false; });
 
   window.addEventListener('keydown', (e) => {
-    if (e.target && e.target.tagName === 'INPUT') return;
-    if (e.code === 'BracketLeft') { pipeline.setShaderIndex(pipeline.shaderIdx - 1); render(); }
-    else if (e.code === 'BracketRight') { pipeline.setShaderIndex(pipeline.shaderIdx + 1); render(); }
-    else if (e.code === 'KeyL') { pipeline.setVote(pipeline.getActiveShader().id, 'like'); render(); }
-    else if (e.code === 'KeyX') { pipeline.setVote(pipeline.getActiveShader().id, 'dislike'); render(); }
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.code === 'BracketLeft') { cycleActivePreset(-1); }
+    else if (e.code === 'BracketRight') { cycleActivePreset(1); }
     else if (e.code === 'KeyC') { pipeline.splitEnabled = !pipeline.splitEnabled; render(); }
-    else if (e.code === 'Tab') { e.preventDefault(); drawerOpen = !drawerOpen; render(); }
-    else if (e.code === 'Escape' && drawerOpen && window.innerWidth < 900) { drawerOpen = false; render(); }
+    else if (e.code === 'Backslash') { e.preventDefault(); drawerOpen = !drawerOpen; notifyLayout(); render(); }
+    else if (e.code === 'Escape' && drawerOpen && window.innerWidth < 900) { drawerOpen = false; notifyLayout(); render(); }
   });
 
   let lastHud = 0;
@@ -552,15 +791,23 @@ export function mountArteryStudioUI({
     const fpsEl = $('#fps-val');
     fpsEl.textContent = `${pipeline.fps} FPS`;
     fpsEl.style.color = pipeline.fps >= 55 ? '#4ade80' : pipeline.fps >= 35 ? '#fbbf24' : '#f87171';
-    $('#fps-ms').textContent = `${pipeline.avgMs.toFixed(1)} ms · 1% ${pipeline.low1Fps}`;
+    $('#fps-ms').textContent = `${pipeline.avgMs.toFixed(1)} ms`;
     const st = pipeline.frameStats;
-    $('#fps-meta').textContent = `${st.particles.toLocaleString()} pts · ${st.draws} draws · ${(st.tris / 1000).toFixed(1)}k tris`;
+    $('#fps-meta').innerHTML = `
+      <span>${st.particles.toLocaleString()} pts</span>
+      <span>·</span>
+      <span>${st.draws} draws</span>
+      <span>·</span>
+      <span>${(st.tris / 1000).toFixed(1)}k tris</span>
+      <span>·</span>
+      <span>${st.resScale.toFixed(2)}x</span>
+    `;
     const fxCountEl = $('#sd-fx-count');
-    if (fxCountEl) fxCountEl.textContent = `${st.particles.toLocaleString()} / 8,192 live pts`;
+    if (fxCountEl) fxCountEl.textContent = `${st.particles.toLocaleString()} / 8,192 pts`;
 
-    const w = 168, h = 22;
+    const w = 88, h = 20;
     sparkCtx.clearRect(0, 0, w, h);
-    sparkCtx.fillStyle = 'rgba(255,255,255,0.08)';
+    sparkCtx.fillStyle = 'rgba(255,255,255,0.10)';
     sparkCtx.fillRect(0, Math.round(h * 0.5), w, 1);
     if (pipeline.histFilled > 1) {
       sparkCtx.beginPath();
@@ -582,7 +829,8 @@ export function mountArteryStudioUI({
   return {
     render,
     updateTelemetry,
-    setTab: (t) => { activeTab = t; render(); },
-    setDrawerOpen: (v) => { drawerOpen = Boolean(v); render(); },
+    isDrawerOpen: () => drawerOpen,
+    setTab: (t) => { activeTab = t; notifyLayout(); render(); },
+    setDrawerOpen: (v) => { drawerOpen = Boolean(v); notifyLayout(); render(); },
   };
 }

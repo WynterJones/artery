@@ -357,15 +357,29 @@ pub fn earcut_2d(pts_xz: [f32]) -> Vec<u32> {
 }
 
 /// Extrudes a 2D polygon into interleaved 3D vertices [px,py,pz, nx,ny,nz, u,v] (8 floats/vert)!
+/// Automatically normalizes polygon winding so top caps (+Y) and all vertical walls face strictly outward (CCW).
 pub fn extrude_poly_3d(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut out_verts: [f32]) -> u32 {
-    let tris = earcut_2d(pts_xz)
     let n = (pts_xz.len() / 2u64).to_u32()
     if n < 3u32 { return 0u32 }
 
+    let area = 0.0f32
+    let ai: u32 = 0u32
+    while ai < n {
+        let aj = (ai + 1u32) % n
+        let xi = pts_xz[(ai * 2u32).to_u64()]
+        let zi = pts_xz[(ai * 2u32 + 1u32).to_u64()]
+        let xj = pts_xz[(aj * 2u32).to_u64()]
+        let zj = pts_xz[(aj * 2u32 + 1u32).to_u64()]
+        area = area + (xi * zj - xj * zi)
+        ai = ai + 1u32
+    }
+    let ccw_xz = area >= 0.0f32
+
+    let tris = earcut_2d(pts_xz)
     let written: u32 = 0u32
     let cap_verts = (out_verts.len() / 8u64).to_u32()
 
-    // 1. Top cap (+Y normal)
+    // 1. Top cap (+Y normal, outward CCW in right-handed WebGL2)
     let t: u64 = 0u64
     while t + 2u64 < tris.len() && written + 3u32 <= cap_verts {
         let i0 = tris[t]
@@ -373,8 +387,13 @@ pub fn extrude_poly_3d(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut
         let i2 = tris[t + 2u64]
         let k: u32 = 0u32
         while k < 3u32 {
-            // Ensure CCW facing +Y
-            let idx = if k == 0u32 { i0 } else if k == 1u32 { i2 } else { i1 }
+            let idx = if k == 0u32 {
+                i0
+            } else if k == 1u32 {
+                if ccw_xz { i2 } else { i1 }
+            } else {
+                if ccw_xz { i1 } else { i2 }
+            }
             let x = pts_xz[(idx * 2u32).to_u64()]
             let z = pts_xz[(idx * 2u32 + 1u32).to_u64()]
             let base = (written * 8u32).to_u64()
@@ -392,14 +411,16 @@ pub fn extrude_poly_3d(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut
         t = t + 3u64
     }
 
-    // 2. Vertical side walls
+    // 2. Vertical side walls (outward normal + matching outward CCW triangles (B0, T1, B1) & (B0, T0, T1))
     let e: u32 = 0u32
     while e < n && written + 6u32 <= cap_verts {
-        let e2 = (e + 1u32) % n
-        let x0 = pts_xz[(e * 2u32).to_u64()]
-        let z0 = pts_xz[(e * 2u32 + 1u32).to_u64()]
-        let x1 = pts_xz[(e2 * 2u32).to_u64()]
-        let z1 = pts_xz[(e2 * 2u32 + 1u32).to_u64()]
+        let e_next = (e + 1u32) % n
+        let i_a = if ccw_xz { e } else { e_next }
+        let i_b = if ccw_xz { e_next } else { e }
+        let x0 = pts_xz[(i_a * 2u32).to_u64()]
+        let z0 = pts_xz[(i_a * 2u32 + 1u32).to_u64()]
+        let x1 = pts_xz[(i_b * 2u32).to_u64()]
+        let z1 = pts_xz[(i_b * 2u32 + 1u32).to_u64()]
         let dx = x1 - x0
         let dz = z1 - z0
         let len_m = i64_sqrt(((dx * 1000.0f32).to_i64() * (dx * 1000.0f32).to_i64()) + ((dz * 1000.0f32).to_i64() * (dz * 1000.0f32).to_i64())).to_f32() / 1000.0f32
@@ -407,11 +428,11 @@ pub fn extrude_poly_3d(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut
         let nx = dz * inv_l
         let nz = -dx * inv_l
 
-        // Two triangles per wall quad
+        // Two outward-facing CCW triangles per wall quad: (B0, T1, B1) and (B0, T0, T1)
         let s: u32 = 0u32
         while s < 6u32 {
-            let use_1 = s == 1u32 || s == 2u32 || s == 4u32
-            let use_top = s == 2u32 || s == 4u32 || s == 5u32
+            let use_1 = s == 1u32 || s == 2u32 || s == 5u32
+            let use_top = s == 1u32 || s == 4u32 || s == 5u32
             let px = if use_1 { x1 } else { x0 }
             let pz = if use_1 { z1 } else { z0 }
             let py = if use_top { y_top } else { y_bot }

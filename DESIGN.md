@@ -3,7 +3,7 @@
 ## Job and visual direction
 Artery ships two dark-obsidian hardware surfaces on `https://artery.wynter.ai`:
 1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Explains the Bloodlang 3D engine, interactive 6-pipeline hero stage, 8K fire/smoke particle solver, AI-to-Baku PS2 model budget, zero-import WASM ABI, and playable vertical slices, finished with `<wynter-ecosystem theme="dark">` and the single-row `Created by Wynter Jones` footer.
-2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players test playable Bloodlang+WebGL2 vertical slices live in the main 3D viewport while switching and rating **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Model Turntables/Wireframes**, **Blood Procedural SFX**, and **Vertical Slices** in a collapsible right-hand Studio Inspector.
+2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players experiment live with playable Bloodlang+WebGL2 vertical slices in the main 3D viewport while tweaking **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Look-Dev Hangar Model Turntables**, **Blood Procedural SFX**, **Console Codec Dialogues**, and **Vertical Slices** in a collapsible `360px` right-hand Studio Workbench.
 
 Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `#10141A` alternating bands, `#151A22` elevated cards) paired with **Artery Crimson (`#EF4444`)** unified wordmark accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** tactile primary actions, live telemetry, and solid active selection fills.
 
@@ -14,9 +14,9 @@ Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `
 - **Project-specific exception:** Compact studio density (`32–38px` inspector row controls on desktop, `>= 42px` primary touch controls on mobile `<= 768px`) so all 10 shader pipelines and 4 live parameter sliders fit cleanly beside the live 3D viewport without covering gameplay.
 
 ## States and layout
-- **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right live FPS KPI strip; right-side collapsible `324px` Pipeline Inspector (`Tab` toggles); bottom-center tactile game command bar.
-- **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `44px` `Studio` button and opens as a clean bottom sheet (`max-height: 62dvh; overflow-y: auto`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
-- **Interactive states:** Every preset row supports active solid-fill selection, `Like` / `Skip` persistence in `localStorage`, empty-filter guidance when `Liked` or `Skipped` has 0 items, visible `:focus-visible` outlines, `Escape` / `Tab` drawer close, and `prefers-reduced-motion` instant transitions.
+- **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right `44px` live FPS KPI strip + `Studio` toggle button; right-side collapsible `360px` Studio Workbench (`\` toggles, vertical 7-tab icon rail + spacious preset list + live sliders + bottom stats footer); bottom-center tactile game command bar.
+- **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `42px` `Studio` button and opens as a clean bottom sheet (`max-height: 60dvh`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
+- **Interactive states:** Every preset row supports active solid-fill selection, live parameter sliders with `Reset` and `Copy Preset JSON`, visible `:focus-visible` outlines, `Escape` / `\` drawer close (preserving native `Tab` focus traversal), and `prefers-reduced-motion` instant transitions.
 
 ## Acceptance
 

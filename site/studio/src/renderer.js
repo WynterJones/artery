@@ -1,21 +1,24 @@
-// Artery Engine — WebGL2 Multi-Pass 3D Renderer
+// Artery Engine — WebGL2 Multi-Pass 3D Renderer (`renderer.js`)
 // Supports:
-//   - Multiple Vertical Slices (Slice 01 Overpass Bridge + Slice 02 Blood-Extruded Iron Canyon)
-//   - 360° 3D Model Turntable Stage + Barycentric GPU Wireframe / Normal / Clay Sculpt Inspection
-//   - Dynamic Lighting Rigs + 2048x2048 PCF Directional Shadows + Continuous GPU Vertex Skinning
-//   - ArteryPipelineManager (10 Shaders + Blood 16x16x16 3D .cube LUTs + Quarter-Res Halation Bloom)
+//   - Monumental 360° Worlds (`environments.js`) for Slice 01 (Overpass Gorge) & Slice 02 (Iron Canyon Blitz)
+//   - Dedicated 360° 3D Look-Dev Hangar Stage + Exact Bounding-Cylinder Safe-Viewport Asymmetric Frustum Auto-Framing
+//   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
+//   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js?v=c51056c628';
-import { ArteryPipelineManager } from './pipelines.js?v=c51056c628';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=8ae2b3b73c';
+import { ArteryPipelineManager } from './pipelines.js?v=8ae2b3b73c';
 import {
   ARTERY_SKIN_GLSL,
-  arteryRigTypeForUnit,
-  arteryAnimFreqForKind,
-} from './artery-anim.js?v=c51056c628';
-
-const BARREL_FIRES = [
-  [33.6, 2.85, -8.2], [33.6, 2.85, 8.2], [-34.6, 3.30, -4.4], [-34.6, 3.30, 4.4],
-];
+  MARINE_RIFLE_REST,
+  HELLBRUTE_AXE_REST,
+  evalArteryCharacterDQs,
+} from './artery-anim.js?v=8ae2b3b73c';
+import {
+  SLICE_FIRE_LIGHTS,
+  buildOverpassEnv,
+  buildCanyonEnv,
+  buildLookdevStage,
+} from './environments.js?v=8ae2b3b73c';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -30,10 +33,10 @@ function m4Ortho(o, l, r, b, t, n, f) {
   o[12]=-(r+l)/(r-l); o[13]=-(t+b)/(t-b); o[14]=-(f+n)/(f-n); o[15]=1;
   return o;
 }
-function m4Look(o, eye, ctr, up) {
+function m4Look(o, eye, ctr, upX, upY, upZ) {
   let zx=eye[0]-ctr[0], zy=eye[1]-ctr[1], zz=eye[2]-ctr[2];
   let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
-  let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+  let xx=upY*zz-upZ*zy, xy=upZ*zx-upX*zz, xz=upX*zy-upY*zx;
   let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
   const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
   o[0]=xx; o[1]=yx; o[2]=zx; o[3]=0;
@@ -73,10 +76,12 @@ function m4Inv(out, m) {
   return out;
 }
 
-function project(vp, x, y, z, w, h) {
+function projectInto(out, vp, x, y, z, w, h) {
   const cx=vp[0]*x+vp[4]*y+vp[8]*z+vp[12], cy=vp[1]*x+vp[5]*y+vp[9]*z+vp[13], cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
   if (cw <= 0.1) return null;
-  return { x: (cx/cw*0.5+0.5)*w, y: (1-(cy/cw*0.5+0.5))*h };
+  out.x = (cx/cw*0.5+0.5)*w;
+  out.y = (1-(cy/cw*0.5+0.5))*h;
+  return out;
 }
 
 function compile(gl, type, src) {
@@ -95,15 +100,13 @@ function link(gl, vs, fs) {
   return p;
 }
 
-const SKIN_GLSL = ARTERY_SKIN_GLSL;
-
 const SHAD_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNorm;
 uniform mat4 uLightVP;
 uniform mat4 uModel;
-${SKIN_GLSL}
+${ARTERY_SKIN_GLSL}
 void main() {
   vec3 sp, sn;
   skinVertex(aPos, aNorm, sp, sn);
@@ -126,7 +129,7 @@ uniform mat4 uVP;
 uniform mat4 uLightVP;
 uniform mat4 uModel;
 uniform float uVertexSnap;
-${SKIN_GLSL}
+${ARTERY_SKIN_GLSL}
 
 out vec3 vWorldPos;
 out vec3 vNorm;
@@ -171,9 +174,14 @@ uniform float uRoughness;
 uniform float uEmissive;
 uniform float uDemonGlow;
 uniform vec3 uCamPos;
+uniform vec3 uCamTarget;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
 uniform vec3 uFogCol;
+uniform vec3 uSkyHor;
+uniform float uFogDensity;
+uniform float uFarFogEnable;
+uniform float uCutaway;
 uniform float uFireInt;
 uniform float uTime;
 uniform float uFlash;
@@ -186,6 +194,18 @@ uniform float uRimBoost;
 uniform int uMeshDebug; // 0=TexturedLit, 1=WireframeOverlay, 2=WorldNormals, 3=ClaySculpt
 
 out vec4 fragColor;
+
+float bayerCut4(vec2 px) {
+  ivec2 p = ivec2(mod(px, 4.0));
+  int idx = p.y * 4 + p.x;
+  const float m[16] = float[16](
+     0.0,  8.0,  2.0, 10.0,
+    12.0,  4.0, 14.0,  6.0,
+     3.0, 11.0,  1.0,  9.0,
+    15.0,  7.0, 13.0,  5.0
+  );
+  return (m[idx] + 0.5) / 16.0;
+}
 
 vec3 perturbNormal(vec3 N, vec3 p, vec2 uv, vec3 mapN) {
   vec3 dp1 = dFdx(p); vec3 dp2 = dFdy(p);
@@ -201,7 +221,7 @@ vec3 perturbNormal(vec3 N, vec3 p, vec2 uv, vec3 mapN) {
 float calcShadow(vec4 sc, float ndl) {
   vec3 proj = sc.xyz / sc.w * 0.5 + 0.5;
   if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
-  float bias = max(0.0028 * (1.0 - ndl), 0.0011);
+  float bias = max(0.0024 * (1.0 - ndl), 0.0009);
   float sh = 0.0;
   vec2 texel = vec2(1.0 / 2048.0);
   for (int x = -1; x <= 1; x++)
@@ -211,6 +231,19 @@ float calcShadow(vec4 sc, float ndl) {
 }
 
 void main() {
+  // Camera sightline dither cutaway for tall environment cliffs between camera & target
+  if (uCutaway > 0.5 && vWorldPos.y > 1.48) {
+    vec3 seg = uCamTarget - uCamPos;
+    float segLen2 = max(dot(seg, seg), 0.001);
+    float t = dot(vWorldPos - uCamPos, seg) / segLen2;
+    if (t > 0.04 && t < 0.86) {
+      vec3 closest = uCamPos + seg * t;
+      float rSight = length((vWorldPos - closest) * vec3(0.65, 1.0, 1.0));
+      float keep = smoothstep(2.2, 6.4, rSight);
+      if (keep < bayerCut4(gl_FragCoord.xy)) discard;
+    }
+  }
+
   vec3 N = normalize(vNorm);
   if (uMeshDebug == 2) {
     fragColor = vec4(N * 0.5 + 0.5, 1.0);
@@ -231,29 +264,31 @@ void main() {
   float ndl = max(dot(N, L), 0.0);
   float shadow = calcShadow(vShadowCoord, ndl);
 
-  float heightAO = smoothstep(-5.5, 0.25, vWorldPos.y);
-  vec3 ambSky = mix(vec3(0.18, 0.16, 0.17), vec3(0.32, 0.38, 0.50), N.y * 0.5 + 0.5);
-  vec3 color = albedo * ambSky * mix(0.62, 1.0, heightAO) * 1.08;
+  float heightAO = smoothstep(-16.0, 0.5, vWorldPos.y);
+  vec3 ambSky = mix(vec3(0.18, 0.16, 0.18), vec3(0.32, 0.38, 0.50), N.y * 0.5 + 0.5);
+  vec3 color = albedo * ambSky * mix(0.64, 1.0, heightAO) * 1.08;
 
   vec3 H = normalize(L + V);
-  float specPow = mix(84.0, 11.0, uRoughness);
-  float rawSpec = pow(max(dot(N, H), 0.0), specPow) * mix(0.22, 1.28, uMetallic);
+  float specPow = mix(88.0, 11.0, uRoughness);
+  float fn = pow(1.0 - max(dot(V, H), 0.0), 5.0);
+  float fresnel = mix(mix(0.04, 0.55, uMetallic), 1.0, fn);
+  float rawSpec = pow(max(dot(N, H), 0.0), specPow) * mix(0.20, 1.32, uMetallic) * (0.55 + 0.45 * fresnel);
   float lit = ndl * (0.18 + 0.82 * shadow);
   float spec = rawSpec * (0.18 + 0.82 * shadow);
   if (uToonBands > 1.5) {
     lit = floor(lit * uToonBands + 0.32) / uToonBands;
     spec = step(0.38, spec) * 0.85;
   }
-  vec3 specCol = mix(vec3(1.0, 0.93, 0.80), albedo, uMetallic * 0.55);
-  color += albedo * lit * uSunCol + specCol * spec * uSunCol * 0.68;
+  vec3 specCol = mix(vec3(1.0, 0.94, 0.82), albedo, uMetallic * 0.58);
+  color += albedo * (1.0 - uMetallic * 0.42) * lit * uSunCol + specCol * spec * uSunCol * 0.72;
 
   if (uFireInt > 0.01) {
     for (int i = 0; i < 4; i++) {
       vec3 lp = uBrazierPos[i] - vWorldPos;
       float d = length(lp);
-      if (d < 12.5) {
+      if (d < 13.5) {
         vec3 pl = lp / max(d, 0.001);
-        float att = pow(1.0 - d / 12.5, 1.8) * (1.28 + 0.22 * sin(uTime * 11.0 + float(i) * 2.1 + uBrazierFlicker));
+        float att = pow(1.0 - d / 13.5, 1.8) * (1.28 + 0.22 * sin(uTime * 11.0 + float(i) * 2.1 + uBrazierFlicker));
         float pndl = max(dot(N, pl), 0.0);
         float pspec = pow(max(dot(N, normalize(pl + V)), 0.0), 22.0) * (0.25 + uMetallic * 0.75);
         vec3 fire = vec3(1.0, 0.45, 0.12);
@@ -274,7 +309,7 @@ void main() {
   float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8);
   if (uToonBands > 1.5) rim = step(0.42, rim) * 0.78;
   vec3 rimTint = (uDemonGlow > 0.5) ? vec3(1.0, 0.36, 0.12) : vec3(0.78, 0.86, 0.98);
-  color += mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5)) * rim * (0.30 + uMetallic * 0.20) * uRimBoost;
+  color += mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5)) * rim * (0.28 + uMetallic * 0.22) * uRimBoost;
 
   if (uDemonGlow > 0.5 && uMeshDebug != 3) {
     float magma = smoothstep(0.035, 0.13, rawTex.r - max(rawTex.g, rawTex.b) * 1.15);
@@ -285,19 +320,27 @@ void main() {
   }
 
   if (uEmissive > 0.05 && uMeshDebug != 3) {
-    float pulse = 1.0 + 0.16 * sin(uTime * 5.2 + vWorldPos.x * 0.7);
-    color = mix(color, uBaseCol * 1.55 * pulse, clamp(uEmissive * 0.82, 0.0, 1.0));
+    float pulse = 1.0 + 0.12 * sin(uTime * 4.8 + vWorldPos.x * 0.7);
+    color = mix(color, uBaseCol * 1.48 * pulse, clamp(uEmissive * 0.84, 0.0, 1.0));
   }
 
   color += vec3(1.0, 0.62, 0.22) * clamp(uFlash, 0.0, 1.0) * (0.20 + 0.75 * rim);
 
   float dist = length(uCamPos - vWorldPos);
-  color = mix(color, uFogCol, smoothstep(28.0, 92.0, dist) * 0.65);
+  if (uFarFogEnable > 0.5) {
+    color = mix(color, uFogCol, clamp(smoothstep(26.0, 105.0, dist) * 0.58 * uFogDensity, 0.0, 0.88));
+  }
 
   color = color / (color + vec3(0.68)) * 1.46;
   color = pow(max(color, 0.0), vec3(0.94));
 
-  // Anti-aliased GPU Barycentric Wireframe Overlay (Models Pipeline Inspection)
+  // Post-tonemap far-horizon sky fusion so 240m basin & 215m mountains dissolve seamlessly into world sky!
+  if (uFarFogEnable > 0.5) {
+    float farHaze = smoothstep(92.0, 238.0, dist) * clamp(0.65 + 0.32 * uFogDensity, 0.0, 0.97);
+    color = mix(color, uSkyHor, farHaze);
+  }
+
+  // Anti-aliased GPU Barycentric Wireframe Overlay (isolated strictly to the inspected model!)
   if (uMeshDebug == 1) {
     vec3 fw = fwidth(vBary);
     vec3 a3 = smoothstep(vec3(0.0), fw * 1.25, vBary);
@@ -318,11 +361,15 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.9999, 1.0);
 }
 `;
+
+// World-Space 3D Ray Atmospheric Sky Dome + Mie Sun Aureole + War Cloud Strata
 const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
+uniform mat4 uInvVP;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
 uniform float uTime;
-uniform float uAspect;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHor;
 out vec4 fragColor;
@@ -336,31 +383,40 @@ float noise(vec2 p) {
 float fbm(vec2 p) { return noise(p)*0.55 + noise(p*2.1+1.7)*0.28 + noise(p*4.3-0.9)*0.17; }
 
 void main() {
-  float y = vUv.y;
-  vec3 mid = mix(uSkyHor, uSkyTop, 0.55);
-  vec3 abyss = uSkyTop * 0.65;
-  vec3 col = y > 0.52
-    ? mix(mid, uSkyTop, clamp((y-0.52)/0.48, 0.0, 1.0))
-    : y > 0.26
-      ? mix(uSkyHor, mid, clamp((y-0.26)/0.26, 0.0, 1.0))
-      : mix(abyss, uSkyHor, clamp(y/0.26, 0.0, 1.0));
+  vec2 ndc = vUv * 2.0 - 1.0;
+  vec4 farW = uInvVP * vec4(ndc, 1.0, 1.0);
+  vec3 worldPt = farW.xyz / max(abs(farW.w), 1e-5);
+  vec3 dir = normalize(worldPt - uCamPos);
 
-  vec2 sun = vec2(0.22, 0.58);
-  float d = length((vUv - sun) * vec2(uAspect, 1.0));
-  col += uSkyHor * exp(-d * 3.8) * 0.65;
+  float el = dir.y;
+  vec3 mid = mix(uSkyHor, uSkyTop, 0.58);
+  vec3 col;
+  if (el < 0.0) {
+    // Below geometric horizon: match uSkyHor haze so distant basin edges never reveal a void seam
+    col = mix(uSkyHor, uSkyTop * 0.45, clamp(-el * 1.35, 0.0, 0.55));
+  } else if (el < 0.24) {
+    col = mix(uSkyHor, mid, el / 0.24);
+  } else {
+    col = mix(mid, uSkyTop, clamp((el - 0.24) / 0.62, 0.0, 1.0));
+  }
 
-  float c = fbm(vec2(vUv.x * 4.8 + uTime * 0.014, vUv.y * 5.2));
-  float cmask = smoothstep(0.40, 0.78, c);
-  float band = smoothstep(0.08, 0.45, y) * smoothstep(0.95, 0.48, y);
-  col = mix(col, mix(uSkyTop * 1.1, uSkyHor * 1.15, exp(-d * 2.4)), cmask * band * 0.68);
+  vec3 L = normalize(uSunDir);
+  float sunCos = max(dot(dir, L), 0.0);
+  col += uSkyHor * pow(sunCos, 7.0) * 0.46;
+  col += mix(uSkyHor, vec3(1.0, 0.95, 0.84), 0.65) * smoothstep(0.9965, 0.9994, sunCos) * 0.85;
+
+  if (el > -0.02) {
+    vec2 cloudUv = dir.xz / max(el + 0.22, 0.14);
+    float c = fbm(cloudUv * 1.15 + vec2(uTime * 0.012, -uTime * 0.006));
+    float cmask = smoothstep(0.42, 0.80, c) * smoothstep(-0.01, 0.16, el) * (1.0 - smoothstep(0.48, 0.88, el));
+    vec3 cloudLit = mix(uSkyTop * 1.12, uSkyHor * 1.18, pow(sunCos, 2.2) * 0.75 + 0.25);
+    col = mix(col, cloudLit, cmask * 0.62);
+  }
+
   fragColor = vec4(col, 1.0);
 }
 `;
 
-// 1-Shot GPU-Baked 256x256 Seamless Tileable 4-Channel VFX Atlas:
-//   R = 4-octave periodic FBM billow cloud density
-//   G = 2-octave periodic inverted Worley cellular flame tongue erosion
-//   B,A = Analytical X/Y puff surface normal (0.5 + 0.5 * grad) for 3D volumetric smoke lighting
 const VFX_ATLAS_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -480,7 +536,7 @@ void main() {
     float svLen = length(sv);
     vec2 dir2 = (svLen > 0.001) ? (sv / svLen) : vec2(0.0, 1.0);
     vec2 perp2 = vec2(-dir2.y, dir2.x);
-    float stretch = clamp(1.1 + spd * 0.24, 1.1, 6.4);
+    float stretch = clamp(1.1 + spd * 0.20, 1.1, 2.1);
     vec2 p2 = dir2 * (aC.x * sz * stretch * 2.0) + perp2 * (aC.y * sz * 0.72);
     worldOffset = uR * p2.x + uU * p2.y;
   } else {
@@ -493,15 +549,13 @@ void main() {
   }
 
   vec3 wp = center + worldOffset;
-
-  // Evaluate point-lights, Mie sun-backlight, and fog per-vertex (4,800x cheaper than per-pixel!)
   vec3 toCam = uCamPos - wp;
   float camDist = length(toCam);
   vec3 viewFwd = toCam / max(camDist, 0.001);
   vec3 L = normalize(uSunDir);
   float sb = max(0.0, dot(-L, viewFwd));
   vSunBack = sb * sb;
-  vFogAmt = smoothstep(30.0, 92.0, camDist) * 0.55;
+  vFogAmt = smoothstep(30.0, 110.0, camDist) * 0.55;
 
   vec3 ptCol = vec3(0.0);
   if (kind < 1.5 || kind > 4.5) {
@@ -525,7 +579,6 @@ void main() {
     }
   }
   vPointLight = ptCol;
-
   gl_Position = uVP * vec4(wp, 1.0);
 }
 `;
@@ -548,6 +601,7 @@ in float vSunBack;
 uniform sampler2D uVfxNoise;
 uniform sampler2D uSceneDepth;
 uniform vec2 uSceneRes;
+uniform vec2 uNearFar;
 uniform float uTime;
 uniform vec3 uR;
 uniform vec3 uU;
@@ -559,7 +613,7 @@ out vec4 fragColor;
 
 float linearizeDepth(float zNdc) {
   float z = zNdc * 2.0 - 1.0;
-  float n = 0.3, f = 180.0;
+  float n = uNearFar.x, f = uNearFar.y;
   return (2.0 * n * f) / max(0.0001, f + n - z * (f - n));
 }
 
@@ -742,6 +796,7 @@ export class ArteryRenderer {
     this.textures = {};
     this.normals = {};
     this.rigs = {};
+    this.rigBounds = {};
     this.ready = false;
 
     this.time = 0;
@@ -752,10 +807,20 @@ export class ArteryRenderer {
     this.camPitch = 0.54;
     this.camDist = 22.0;
     this.camPreset = 'rts';
-    this.turntableYaw = 0.5;
+
+    // Turntable separated model spin vs user camera orbit
+    this.turntableModelYaw = 0.45;
+    this.ttOrbitYaw = 0.18;
+    this.ttOrbitPitch = 0.22;
+    this.ttLastResetSeq = 0;
+    this.ttLastModelId = null;
 
     this.dynLight = { x: 0, y: 2, z: 0, r: 0, cr: 1, cg: 0.6, cb: 0.2, life: 0, maxLife: 0.1 };
 
+    // Preallocated zero-GC math & uniform scratch buffers
+    this.idMat = new Float32Array(16);
+    m4Id(this.idMat);
+    this.ttModelMat = new Float32Array(16);
     this.proj = new Float32Array(16);
     this.view = new Float32Array(16);
     this.vp = new Float32Array(16);
@@ -764,10 +829,28 @@ export class ArteryRenderer {
     this.lightView = new Float32Array(16);
     this.lightVP = new Float32Array(16);
     this.camPos = new Float32Array(3);
+    this.effTarget = new Float32Array(3);
+    this.lightEyeScratch = new Float32Array(3);
+    this.lightCtrScratch = new Float32Array(3);
     this.tmpA = new Float32Array(16);
     this.tmpB = new Float32Array(16);
     this.tmpC = new Float32Array(16);
     this.tmpModel = new Float32Array(16);
+    this.boneQrScratch = new Float32Array(64);
+    this.boneQdScratch = new Float32Array(64);
+    this.hangarSunColScratch = new Float32Array(3);
+    this.projPtScratch = { x: 0, y: 0 };
+
+    this.flatBraziers0 = new Float32Array(12);
+    this.flatBraziers1 = new Float32Array(12);
+    SLICE_FIRE_LIGHTS[0].forEach((b, i) => this.flatBraziers0.set(b, i * 3));
+    SLICE_FIRE_LIGHTS[1].forEach((b, i) => this.flatBraziers1.set(b, i * 3));
+
+    this.ttUnitScratch = {
+      id: 1, kind: 0, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0,
+      animState: 1, animT: 0, recoil: 0, flash: 0,
+    };
+    this.safeRect = { L: 0, R: 1280, T: 0, B: 720, dirty: true, lastAt: 0 };
 
     this.tracers = [];
     this.decals = [];
@@ -788,37 +871,50 @@ export class ArteryRenderer {
     this.resize();
   }
 
+  invalidateSafeViewport() {
+    this.safeRect.dirty = true;
+  }
+
   _initGL() {
     const gl = this.gl;
     this.progShad = link(gl, SHAD_VS, SHAD_FS);
-    this.uShad = {};
-    for (const k of ['uLightVP','uModel','uRigType','uAnimState','uAnimT','uPhase','uTurretDelta','uRecoil']) {
-      this.uShad[k] = gl.getUniformLocation(this.progShad, k);
-    }
+    this.uShad = {
+      uLightVP: gl.getUniformLocation(this.progShad, 'uLightVP'),
+      uModel:   gl.getUniformLocation(this.progShad, 'uModel'),
+      uRigType: gl.getUniformLocation(this.progShad, 'uRigType'),
+      uBoneQr:  gl.getUniformLocation(this.progShad, 'uBoneQr[0]'),
+      uBoneQd:  gl.getUniformLocation(this.progShad, 'uBoneQd[0]'),
+    };
 
     this.progMain = link(gl, MAIN_VS, MAIN_FS);
     this.u = {};
     for (const k of [
       'uVP','uLightVP','uModel','uAlbedo','uNormalMap','uShadowMap','uUseTex','uNormalStrength',
-      'uBaseCol','uMetallic','uRoughness','uEmissive','uDemonGlow','uCamPos','uSunDir','uSunCol',
-      'uFogCol','uFireInt','uTime','uFlash','uBrazierPos','uBrazierFlicker','uDynLightPos','uDynLightCol',
-      'uToonBands','uRimBoost','uVertexSnap','uMeshDebug',
-      'uRigType','uAnimState','uAnimT','uPhase','uTurretDelta','uRecoil',
+      'uBaseCol','uMetallic','uRoughness','uEmissive','uDemonGlow','uCamPos','uCamTarget','uSunDir','uSunCol',
+      'uFogCol','uSkyHor','uFogDensity','uFarFogEnable','uCutaway','uFireInt','uTime','uFlash',
+      'uBrazierPos','uBrazierFlicker','uDynLightPos','uDynLightCol',
+      'uToonBands','uRimBoost','uVertexSnap','uMeshDebug','uRigType',
     ]) {
       this.u[k] = gl.getUniformLocation(this.progMain, k);
     }
+    this.u.uBoneQr = gl.getUniformLocation(this.progMain, 'uBoneQr[0]');
+    this.u.uBoneQd = gl.getUniformLocation(this.progMain, 'uBoneQd[0]');
 
     this.progSky = link(gl, SKY_VS, SKY_FS);
-    this.uSkyTime = gl.getUniformLocation(this.progSky, 'uTime');
-    this.uSkyAspect = gl.getUniformLocation(this.progSky, 'uAspect');
-    this.uSkyTop = gl.getUniformLocation(this.progSky, 'uSkyTop');
-    this.uSkyHor = gl.getUniformLocation(this.progSky, 'uSkyHor');
+    this.uSky = {
+      uInvVP:  gl.getUniformLocation(this.progSky, 'uInvVP'),
+      uCamPos: gl.getUniformLocation(this.progSky, 'uCamPos'),
+      uSunDir: gl.getUniformLocation(this.progSky, 'uSunDir'),
+      uTime:   gl.getUniformLocation(this.progSky, 'uTime'),
+      uSkyTop: gl.getUniformLocation(this.progSky, 'uSkyTop'),
+      uSkyHor: gl.getUniformLocation(this.progSky, 'uSkyHor'),
+    };
     this.skyVao = gl.createVertexArray();
 
     this.progPart = link(gl, UBER_PART_VS, UBER_PART_FS);
     this.uPart = {};
     for (const k of [
-      'uVP','uR','uU','uVfxNoise','uSceneDepth','uSceneRes','uTime',
+      'uVP','uR','uU','uVfxNoise','uSceneDepth','uSceneRes','uNearFar','uTime',
       'uCamPos','uSunDir','uSunCol','uFogCol','uBrazierPos','uFireInt','uDynLightPos','uDynLightCol',
     ]) {
       this.uPart[k] = gl.getUniformLocation(this.progPart, k);
@@ -959,8 +1055,24 @@ export class ArteryRenderer {
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
       const bb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bb); gl.bufferData(gl.ARRAY_BUFFER, bary, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 0);
+
+      if (g.joints && g.weights) {
+        const bj = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bj); gl.bufferData(gl.ARRAY_BUFFER, g.joints, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_SHORT, false, 0, 0);
+        const bw = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bw); gl.bufferData(gl.ARRAY_BUFFER, g.weights, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 0, 0);
+      }
+
       gl.bindVertexArray(null);
-      return { bone: g.bone, mat: g.mat, baseCol: g.baseCol, vao, vertexCount: g.vertexCount };
+      return {
+        bone: g.bone,
+        mat: g.mat,
+        baseCol: g.baseCol,
+        castShadow: g.castShadow !== false,
+        props: this._matProps(g.mat, g.baseCol),
+        vao,
+        vertexCount: g.vertexCount,
+      };
     });
   }
 
@@ -978,77 +1090,102 @@ export class ArteryRenderer {
       ['tex_demon_warlock', 'demon_warlock_uv'],
       ['tex_arch_demon',    'arch_demon_uv'],
       ['tex_tank',          'tank_armor'],
+      ['tex_polymer',       'tank_armor'],
       ['tex_gunmetal',      'tank_armor'],
       ['tex_barrel',        'tank_armor'],
       ['tex_ember',         'armor_ember'],
     ];
     let done = 0;
     const total = texKeys.length + 9;
-    for (const [mat, file] of texKeys) {
+    await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=c51056c628`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=c51056c628`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=8ae2b3b73c`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=8ae2b3b73c`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
       done++;
       if (onProgress) onProgress(done / total, `Texture ${file}`);
+    }));
+
+    // Bind rich environment texture aliases that preserve per-group baseCol tints!
+    for (const [alias, src] of [
+      ['env_basalt',     'tex_wall'],
+      ['env_cliff',      'tex_wall'],
+      ['env_horizon',    'tex_wall'],
+      ['env_concrete',   'tex_flagstone'],
+      ['env_obsidian',   'tex_ember'],
+      ['env_plinth_top', 'tex_flagstone'],
+      ['env_hangar_rib', 'tex_gunmetal'],
+    ]) {
+      this.textures[alias] = this.textures[src];
+      this.normals[alias] = this.normals[src];
     }
 
-    const [bridgeGrps, barracksGrps, castleGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=c51056c628'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=c51056c628'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=c51056c628'),
+    const [
+      bridgeGrps, barracksGrps, castleGrps,
+      marineGrps, rifleRaw, tankGrps,
+      demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
+    ] = await Promise.all([
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=8ae2b3b73c'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=8ae2b3b73c'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=8ae2b3b73c'),
+      loadRiggedGlb('./assets/models/marine.glb?v=8ae2b3b73c',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=8ae2b3b73c'),
+      loadRiggedGlb('./assets/models/tank.glb?v=8ae2b3b73c',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=8ae2b3b73c',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=8ae2b3b73c'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=8ae2b3b73c',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=8ae2b3b73c', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=8ae2b3b73c',    { rotateZtoX: true, rigId: 'archDemon' }),
     ]);
-    this.rigs.bridge = this._uploadGroups(bridgeGrps);
+
     this.rigs.barracks = this._uploadGroups(barracksGrps);
     this.rigs.castle = this._uploadGroups(castleGrps);
     this.barracksMat = new Float32Array(16);
     m4Trans(this.barracksMat, -34.2, 0, 0);
     this.castleMat = new Float32Array(16);
     m4Trans(this.castleMat, 34.2, 0, 0);
-    done++; if (onProgress) onProgress(done / total, '72m 4-Lane War Bridge & Fortresses');
 
-    const [marineGrps, rifleRaw] = await Promise.all([
-      loadRiggedGlb('./assets/models/marine.glb?v=c51056c628', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=c51056c628'),
-    ]);
-    const rifleGrps = placeWeaponGroups(rifleRaw, { bone: 'rifle', scale: 0.94, rotYRad: -0.20, translate: [0.40, 1.18, 0.13] });
-    this.rigs.marine = this._uploadGroups([...marineGrps, ...rifleGrps]);
-    this.rigs.rifleOnly = this._uploadGroups(placeWeaponGroups(rifleRaw, { bone: 'root', scale: 1.45, translate: [-0.25, 0.0, 0.0] }));
-    done += 2; if (onProgress) onProgress(done / total, 'Armored Marine + SCAR-H');
+    const rifleGrps = placeWeaponGroups(rifleRaw, MARINE_RIFLE_REST);
+    const marineCombined = [...marineGrps, ...rifleGrps];
+    this.rigs.marine = this._uploadGroups(marineCombined);
+    this.rigBounds.marine = computeRigBounds(marineCombined, 1.12);
 
-    const tankGrps = await loadRiggedGlb('./assets/models/tank.glb?v=c51056c628', { rotateZtoX: true });
+    // Mount standalone SCAR-H & Hell-Cleaver cleanly above plinth y = 0 for Hangar Turntable display!
+    const rifleStandGrps = placeWeaponGroups(rifleRaw, { bone: 'root', jointId: 0, scale: 1.38, translate: [-0.32, 0.44, 0.0] });
+    this.rigs.rifleOnly = this._uploadGroups(rifleStandGrps);
+    this.rigBounds.rifleOnly = computeRigBounds(rifleStandGrps, 1.06);
+
     this.rigs.tank = this._uploadGroups(tankGrps);
-    done++; if (onProgress) onProgress(done / total, 'M41 Bulldog Tank');
+    this.rigBounds.tank = computeRigBounds(tankGrps, 1.06);
 
-    const [demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=c51056c628', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=c51056c628'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=c51056c628', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=c51056c628', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=c51056c628', { rotateZtoX: true }),
-    ]);
-    const axeGrps = placeWeaponGroups(axeRaw, { bone: 'axe', scale: 0.94, rotZRad: -0.95, translate: [0.114, 1.135, 0.98] });
-    this.rigs.hellbrute = this._uploadGroups([...demonGrps, ...axeGrps]);
+    const axeGrps = placeWeaponGroups(axeRaw, HELLBRUTE_AXE_REST);
+    const hellbruteCombined = [...demonGrps, ...axeGrps];
+    this.rigs.hellbrute = this._uploadGroups(hellbruteCombined);
+    this.rigBounds.hellbrute = computeRigBounds(hellbruteCombined, 1.14);
+
     this.rigs.goreStalker = this._uploadGroups(stalkerGrps);
+    this.rigBounds.goreStalker = computeRigBounds(stalkerGrps, 1.12);
+
     this.rigs.demonWarlock = this._uploadGroups(warlockGrps);
+    this.rigBounds.demonWarlock = computeRigBounds(warlockGrps, 1.14);
+
     this.rigs.archDemon = this._uploadGroups(archDemonGrps);
-    this.rigs.axeOnly = this._uploadGroups(placeWeaponGroups(axeRaw, { bone: 'root', scale: 1.05, translate: [0.0, 0.0, 0.0] }));
+    this.rigBounds.archDemon = computeRigBounds(archDemonGrps, 1.12);
 
-    // Build Slice 02 "Iron Canyon Blitz" Jagged Basalt Canyon Walls & Roadway via Blood WASM `earcut_2d` + `extrude_poly_3d`!
-    const canyonFloor = bloodEngine.extrudePolygonGroup([-20,-7.5, 20,-7.5, 20,7.5, -20,7.5], -1.2, 0.0, 0.09, 'tex_road', [0.82,0.84,0.86,1]);
-    const northCliff  = bloodEngine.extrudePolygonGroup([-20,-12.5, -8,-11.5, -2,-8.2, 5,-11.0, 13,-8.0, 20,-12.0, 20,-7.3, -20,-7.3], -1.0, 5.2, 0.18, 'tex_wall', [0.42,0.38,0.40,1]);
-    const southCliff  = bloodEngine.extrudePolygonGroup([-20,7.3, 20,7.3, 20,10.5, 11,8.2, 3,10.2, -5,8.0, -14,10.4, -20,10.0], -1.0, 1.35, 0.18, 'tex_wall', [0.42,0.38,0.40,1]);
-    const spireA      = bloodEngine.extrudePolygonGroup([-3.5,-3.6, -1.7,-3.9, -1.4,-2.2, -3.2,-2.0], 0.0, 2.5, 0.30, 'tex_ember', [0.48,0.38,0.36,1]);
-    const spireB      = bloodEngine.extrudePolygonGroup([4.2,2.1, 6.2,1.9, 6.5,3.4, 4.5,3.6], 0.0, 2.3, 0.30, 'tex_ember', [0.48,0.38,0.36,1]);
-    this.rigs.canyon = this._uploadGroups([canyonFloor, northCliff, southCliff, spireA, spireB]);
+    const axeStandGrps = placeWeaponGroups(axeRaw, { bone: 'root', jointId: 0, scale: 0.96, rotZRad: -0.22, translate: [-0.10, 0.88, 0.0] });
+    this.rigs.axeOnly = this._uploadGroups(axeStandGrps);
+    this.rigBounds.axeOnly = computeRigBounds(axeStandGrps, 1.06);
 
-    // Clean Turntable Pedestal for `Models` Pipeline Inspector!
-    const ped = bloodEngine.extrudePolygonGroup([-2.8,-2.8, 2.8,-2.8, 2.8,2.8, -2.8,2.8], -0.45, 0.0, 0.2, 'tex_road', [0.8,0.82,0.85,1]);
-    this.rigs.pedestal = this._uploadGroups([ped]);
+    done += 6; if (onProgress) onProgress(done / total, 'Building 360° Gorge, Iron Canyon & Hangar Stage');
 
-    done += 2; if (onProgress) onProgress(1.0, 'Artery Engine Ready');
+    // Monumental merged 360° worlds & Look-Dev Hangar Stage
+    this.rigs.bridge = this._uploadGroups(buildOverpassEnv(bloodEngine, bridgeGrps));
+    this.rigs.canyon = this._uploadGroups(buildCanyonEnv(bloodEngine));
+    this.rigs.lookdevStage = this._uploadGroups(buildLookdevStage(bloodEngine));
+
+    done += 3; if (onProgress) onProgress(1.0, 'Artery Engine Ready');
     this.ready = true;
   }
 
@@ -1059,12 +1196,64 @@ export class ArteryRenderer {
     if (this.canvas.width !== Math.floor(w*dpr) || this.canvas.height !== Math.floor(h*dpr)) {
       this.canvas.width = Math.floor(w*dpr);
       this.canvas.height = Math.floor(h*dpr);
+      this.safeRect.dirty = true;
     }
     if (this.overlay.width !== Math.floor(w*dpr) || this.overlay.height !== Math.floor(h*dpr)) {
       this.overlay.width = Math.floor(w*dpr);
       this.overlay.height = Math.floor(h*dpr);
     }
     this.cssW = w; this.cssH = h; this.dpr = dpr;
+  }
+
+  _measureSafeViewportRect(nowMs) {
+    if (!this.safeRect.dirty && nowMs - this.safeRect.lastAt < 250) {
+      return this.safeRect;
+    }
+    const W = Math.max(1, this.cssW);
+    const H = Math.max(1, this.cssH);
+    let L = 14;
+    let R = W - 14;
+    let T = 14;
+    let B = H - 14;
+
+    const topBar = document.getElementById('top-bar');
+    if (topBar) {
+      const r = topBar.getBoundingClientRect();
+      if (r.height > 0 && r.bottom < H * 0.45) T = Math.max(T, r.bottom + 12);
+    }
+    const fpsHud = document.getElementById('fps-hud');
+    if (fpsHud) {
+      const r = fpsHud.getBoundingClientRect();
+      if (r.height > 0 && r.bottom < H * 0.35) T = Math.max(T, r.bottom + 10);
+    }
+    const cmdBar = document.getElementById('cmd-bar');
+    if (cmdBar) {
+      const r = cmdBar.getBoundingClientRect();
+      if (r.height > 0 && r.top > H * 0.55) B = Math.min(B, r.top - 12);
+    }
+    const drawer = document.getElementById('studio-drawer');
+    if (drawer && !drawer.classList.contains('collapsed')) {
+      const r = drawer.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        if (W >= 900) {
+          R = Math.min(R, r.left - 14);
+        } else if (r.top > H * 0.25) {
+          B = Math.min(B, r.top - 10);
+        }
+      }
+    }
+
+    // Ensure a valid positive safe rect even on tiny viewports
+    if (R - L < 110) { L = 10; R = Math.max(120, W - 10); }
+    if (B - T < 110) { T = Math.min(64, H * 0.14); B = Math.max(T + 110, H - 16); }
+
+    this.safeRect.L = L;
+    this.safeRect.R = R;
+    this.safeRect.T = T;
+    this.safeRect.B = B;
+    this.safeRect.dirty = false;
+    this.safeRect.lastAt = nowMs;
+    return this.safeRect;
   }
 
   _buildUnitBase(out, u) {
@@ -1074,7 +1263,7 @@ export class ArteryRenderer {
       const fall = Math.min(1, (u.animT || 0) * 1.8);
       const e = fall * fall;
       if (u.kind === 1) { pitch = -e * 0.14; y -= 0.18 * e; }
-      else { pitch = -e * 0.24; y -= 0.04 * e; }
+      else { pitch = -e * 0.10; y -= 0.02 * e; }
     }
     const sc = u.kind === 1 ? 0.98 : (u.kind === 5 ? 1.06 : (u.kind === 2 ? 1.07 : 1.04));
     m4Trans(this.tmpA, u.x, y, u.z);
@@ -1092,21 +1281,33 @@ export class ArteryRenderer {
   _matProps(matName, baseCol) {
     const isTex = Boolean(this.textures[matName]);
     let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.35, demonGlow = 0.0;
-    let col = baseCol;
+    let col = baseCol ? [baseCol[0], baseCol[1], baseCol[2]] : [0.75, 0.75, 0.75];
     if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.84, 0.88, 0.78]; }
     else if (matName === 'tex_tank') { metallic = 0.30; roughness = 0.56; nStr = 1.45; col = [0.80, 0.90, 0.68]; }
-    else if (matName === 'tex_hellbrute') { metallic = 0.46; roughness = 0.48; nStr = 1.55; demonGlow = 0.55; col = [0.76, 0.64, 0.62]; }
+    else if (matName === 'tex_polymer') { metallic = 0.14; roughness = 0.68; nStr = 1.15; }
+    else if (matName === 'tex_hellbrute') { metallic = 0.44; roughness = 0.50; nStr = 1.55; demonGlow = 0.55; col = [0.76, 0.64, 0.62]; }
     else if (matName === 'tex_gore_stalker') { metallic = 0.22; roughness = 0.64; nStr = 1.65; demonGlow = 0.48; col = [0.82, 0.70, 0.66]; }
     else if (matName === 'tex_demon_warlock') { metallic = 0.34; roughness = 0.58; nStr = 1.55; demonGlow = 0.42; col = [0.80, 0.74, 0.84]; }
     else if (matName === 'tex_arch_demon') { metallic = 0.42; roughness = 0.52; nStr = 1.70; demonGlow = 0.52; col = [0.82, 0.74, 0.68]; }
-    else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.82, 0.84, 0.86]; }
+    else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.80, 0.82, 0.85]; }
     else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
     else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }
-    else if (matName === 'tex_gold') { metallic = 0.56; roughness = 0.44; nStr = 1.25; col = [0.88, 0.72, 0.32]; }
-    else if (matName === 'tex_gunmetal') { metallic = 0.70; roughness = 0.38; nStr = 1.25; col = [0.22, 0.25, 0.29]; }
-    else if (matName === 'tex_barrel') { metallic = 0.76; roughness = 0.32; nStr = 1.15; col = [0.46, 0.50, 0.56]; }
-    else if (matName === 'tex_ember') { metallic = 0.52; roughness = 0.42; nStr = 1.45; demonGlow = 1.0; col = [0.58, 0.44, 0.40]; }
-    else if (matName === 'mat_glow_ember') { emissive = 0.46; metallic = 0.16; roughness = 0.50; demonGlow = 1.0; col = [0.92, 0.28, 0.06]; }
+    else if (matName === 'tex_gold') { metallic = 0.62; roughness = 0.40; nStr = 1.25; col = [0.88, 0.72, 0.32]; }
+    else if (matName === 'tex_gunmetal') { metallic = 0.72; roughness = 0.38; nStr = 1.20; col = [0.24, 0.27, 0.32]; }
+    else if (matName === 'tex_barrel') { metallic = 0.80; roughness = 0.30; nStr = 1.15; col = [0.46, 0.50, 0.56]; }
+    else if (matName === 'tex_ember') { metallic = 0.50; roughness = 0.44; nStr = 1.45; demonGlow = 1.0; col = [0.58, 0.44, 0.40]; }
+    else if (matName.startsWith('env_')) {
+      // Preserve authored per-tier baseCol tint!
+      if (matName === 'env_cyc') { metallic = 0.12; roughness = 0.82; nStr = 0.0; }
+      else if (matName === 'env_plinth_top') { metallic = 0.26; roughness = 0.62; nStr = 0.85; }
+      else if (matName === 'env_hangar_rib') { metallic = 0.55; roughness = 0.45; nStr = 0.90; }
+      else if (matName === 'env_obsidian') { metallic = 0.22; roughness = 0.72; nStr = 1.35; demonGlow = 0.35; }
+      else if (matName === 'env_void') { metallic = 0.0; roughness = 0.98; nStr = 0.0; }
+      else { metallic = 0.06; roughness = 0.88; nStr = 1.25; }
+    }
+    else if (matName === 'mat_glow_ember') { emissive = 0.52; metallic = 0.16; roughness = 0.50; demonGlow = 1.0; col = [0.95, 0.30, 0.07]; }
+    else if (matName === 'mat_glow_softbox') { emissive = 0.86; metallic = 0.0; roughness = 0.25; }
+    else if (matName === 'mat_glow_lime') { emissive = 0.92; metallic = 0.0; roughness = 0.22; }
     else if (matName.includes('glow')) { emissive = 1.0; metallic = 0; roughness = 0.2; }
     return { isTex, metallic, roughness, emissive, nStr, demonGlow, baseCol: col };
   }
@@ -1115,26 +1316,28 @@ export class ArteryRenderer {
     if (!m4Inv(this.invVp, this.vp)) return null;
     const nx = (cssX / this.cssW) * 2 - 1;
     const ny = 1 - (cssY / this.cssH) * 2;
-    const unproj = (z) => {
-      const m = this.invVp;
-      const x = m[0]*nx + m[4]*ny + m[8]*z + m[12];
-      const y = m[1]*nx + m[5]*ny + m[9]*z + m[13];
-      const zz = m[2]*nx + m[6]*ny + m[10]*z + m[14];
-      const w = m[3]*nx + m[7]*ny + m[11]*z + m[15];
-      return [x/w, y/w, zz/w];
-    };
-    const a = unproj(-1), b = unproj(1);
-    const dy = b[1] - a[1];
+    const m = this.invVp;
+    const ax = m[0]*nx + m[4]*ny - m[8] + m[12];
+    const ay = m[1]*nx + m[5]*ny - m[9] + m[13];
+    const az = m[2]*nx + m[6]*ny - m[10] + m[14];
+    const aw = m[3]*nx + m[7]*ny - m[11] + m[15];
+    const bx = m[0]*nx + m[4]*ny + m[8] + m[12];
+    const by = m[1]*nx + m[5]*ny + m[9] + m[13];
+    const bz = m[2]*nx + m[6]*ny + m[10] + m[14];
+    const bw = m[3]*nx + m[7]*ny + m[11] + m[15];
+    const p0x = ax/aw, p0y = ay/aw, p0z = az/aw;
+    const p1x = bx/bw, p1y = by/bw, p1z = bz/bw;
+    const dy = p1y - p0y;
     if (Math.abs(dy) < 1e-4) return null;
-    const t = -a[1] / dy;
-    return { x: a[0] + (b[0]-a[0])*t, z: a[2] + (b[2]-a[2])*t };
+    const t = -p0y / dy;
+    return { x: p0x + (p1x - p0x) * t, z: p0z + (p1z - p0z) * t };
   }
 
   screenToWorldUnit(cssX, cssY, units, teamFilter = null) {
     let best = null, bestD = 54;
     for (const u of units) {
       if (!u.alive || (teamFilter !== null && u.team !== teamFilter)) continue;
-      const p = project(this.vp, u.x, u.kind === 1 ? 1.0 : 1.25, u.z, this.cssW, this.cssH);
+      const p = projectInto(this.projPtScratch, this.vp, u.x, u.kind === 1 ? 1.0 : 1.25, u.z, this.cssW, this.cssH);
       if (!p) continue;
       const d = Math.hypot(p.x - cssX, p.y - cssY);
       if (d < bestD) { bestD = d; best = u; }
@@ -1143,11 +1346,14 @@ export class ArteryRenderer {
   }
 
   getUnitScreenPos(u) {
-    return project(this.vp, u.x, 1.1, u.z, this.cssW, this.cssH);
+    const p = projectInto(this.projPtScratch, this.vp, u.x, 1.1, u.z, this.cssW, this.cssH);
+    return p ? { x: p.x, y: p.y } : null;
   }
 
   flashLight(x, y, z, r, col, life = 0.14) {
-    this.dynLight = { x, y, z, r, cr: col[0], cg: col[1], cb: col[2], life, maxLife: life };
+    this.dynLight.x = x; this.dynLight.y = y; this.dynLight.z = z; this.dynLight.r = r;
+    this.dynLight.cr = col[0]; this.dynLight.cg = col[1]; this.dynLight.cb = col[2];
+    this.dynLight.life = life; this.dynLight.maxLife = life;
   }
 
   spawnTracer(x0, y0, z0, x1, y1, z1, col = [1.0, 0.86, 0.36], width = 0.08, life = 0.08) {
@@ -1182,76 +1388,154 @@ export class ArteryRenderer {
 
   addShake(a) { this.trauma = Math.min(1, this.trauma + a); }
 
-  _updateCamera(dt, lightRig) {
-    let target = this.camTarget;
-    let yaw = this.camYaw;
-    let pitch = this.camPitch;
-    let dist = this.camDist;
+  _updateCamera(dt, lightRig, sliceId, nowMs) {
+    const W = Math.max(1, this.cssW);
+    const H = Math.max(1, this.cssH);
+    const aspect = W / H;
 
     if (this.pipeline.inspectedModelId) {
       const m = this.pipeline.models.find((x) => x.id === this.pipeline.inspectedModelId) || this.pipeline.models[0];
-      this.turntableYaw += dt * 0.55;
-      target = [0, m.yOff, 0];
-      yaw = this.turntableYaw;
-      pitch = 0.24;
-      dist = m.dist;
+      const tt = this.pipeline.turntable;
+      if (this.ttLastModelId !== m.id || this.ttLastResetSeq !== tt.resetSeq) {
+        this.ttLastModelId = m.id;
+        this.ttLastResetSeq = tt.resetSeq;
+        this.turntableModelYaw = 0.48;
+        this.ttOrbitYaw = 0.16;
+        this.ttOrbitPitch = 0.20;
+      }
+      if (tt.autoSpin) {
+        this.turntableModelYaw = (this.turntableModelYaw + dt * tt.spinSpeed) % (Math.PI * 2);
+      }
+      m4RotY(this.ttModelMat, this.turntableModelYaw);
+
+      // Exact yaw-invariant Bounding-Cylinder + Safe-Viewport Asymmetric Frustum Fit (Astra Section B)
+      const bounds = this.rigBounds[m.rigKey] || { centerY: 1.0, halfH: 1.0, radiusXZ: 0.8 };
+      const safe = this._measureSafeViewportRect(nowMs);
+      const vfov = 0.50;
+      const fy = 1.0 / Math.tan(vfov * 0.5);
+      const fx = fy / aspect;
+      const centerX = (safe.L + safe.R) / W - 1.0;
+      const centerY = 1.0 - (safe.T + safe.B) / H;
+      const halfX = Math.max(0.12, (safe.R - safe.L) / W);
+      const halfY = Math.max(0.12, (safe.B - safe.T) / H);
+      const kx = halfX / fx;
+      const ky = halfY / fy;
+
+      const r = bounds.radiusXZ;
+      const h = bounds.halfH;
+      const pitch = this.ttOrbitPitch;
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+
+      const depthRadius = r * Math.abs(cp) + h * Math.abs(sp);
+      const fitX  = r * Math.hypot(cp, 1.0 / kx) + h * Math.abs(sp);
+      const fitY1 = r * Math.abs(cp - sp / ky) + h * Math.abs(sp + cp / ky);
+      const fitY2 = r * Math.abs(cp + sp / ky) + h * Math.abs(sp - cp / ky);
+      const near = 0.08;
+      const baseFitDist = 1.12 * Math.max(fitX, fitY1, fitY2, near + depthRadius);
+      const dist = Math.max(near + depthRadius + 0.15, baseFitDist * Math.max(0.60, Math.min(1.90, tt.userZoom)));
+      const far = Math.max(48.0, dist + 24.0);
+
+      this.effTarget[0] = 0;
+      this.effTarget[1] = bounds.centerY;
+      this.effTarget[2] = 0;
+
+      const ox = Math.sin(this.ttOrbitYaw) * cp * dist;
+      const oy = sp * dist;
+      const oz = Math.cos(this.ttOrbitYaw) * cp * dist;
+      this.camPos[0] = ox;
+      this.camPos[1] = bounds.centerY + oy;
+      this.camPos[2] = oz;
+
+      m4Look(this.view, this.camPos, this.effTarget, 0, 1, 0);
+      m4Persp(this.proj, vfov, aspect, near, far);
+      this.proj[8] = -centerX;
+      this.proj[9] = -centerY;
+      m4Mul(this.vp, this.proj, this.view);
+      m4Inv(this.invVp, this.vp);
+      this.pipeline.nearPlane = near;
+      this.pipeline.farPlane = far;
+
+      // Tight 2048x2048 shadow frustum around the Hangar Turntable Plinth (±5.2m -> 5mm texel sharpness!)
+      const sd = lightRig.sunDir;
+      this.lightEyeScratch[0] = sd[0] * 18;
+      this.lightEyeScratch[1] = bounds.centerY + sd[1] * 18;
+      this.lightEyeScratch[2] = sd[2] * 18;
+      this.lightCtrScratch[0] = 0; this.lightCtrScratch[1] = bounds.centerY * 0.6; this.lightCtrScratch[2] = 0;
+      m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
+      m4Ortho(this.lightProj, -5.2, 5.2, -5.2, 5.2, 1.0, 42.0);
+      m4Mul(this.lightVP, this.lightProj, this.lightView);
+      return;
     }
 
+    // Live Slice 01 / Slice 02 Gameplay Camera (with 480m far plane & texel-snapped shadow frustum!)
+    this.effTarget[0] = this.camTarget[0];
+    this.effTarget[1] = this.camTarget[1];
+    this.effTarget[2] = this.camTarget[2];
+    const yaw = this.camYaw;
+    const pitch = this.camPitch;
+    const dist = this.camDist;
     const ox = Math.sin(yaw) * Math.cos(pitch) * dist;
     const oy = Math.sin(pitch) * dist;
     const oz = Math.cos(yaw) * Math.cos(pitch) * dist;
-    this.camPos[0] = target[0] + ox;
-    this.camPos[1] = target[1] + oy;
-    this.camPos[2] = target[2] + oz;
-    if (this.trauma > 0 && !this.pipeline.inspectedModelId) {
+    this.camPos[0] = this.effTarget[0] + ox;
+    this.camPos[1] = this.effTarget[1] + oy;
+    this.camPos[2] = this.effTarget[2] + oz;
+    if (this.trauma > 0) {
       const s = this.trauma * this.trauma * 0.65;
       this.camPos[0] += (Math.random()-0.5)*s;
       this.camPos[1] += (Math.random()-0.5)*s*0.6;
       this.camPos[2] += (Math.random()-0.5)*s;
       this.trauma = Math.max(0, this.trauma - dt * 2.4);
     }
-    m4Look(this.view, this.camPos, target, [0, 1, 0]);
-    m4Persp(this.proj, (this.camPreset === 'closeup' || this.pipeline.inspectedModelId) ? 0.52 : 0.64, this.cssW / Math.max(1, this.cssH), 0.3, 180);
+
+    const near = 0.3;
+    const far = 480.0;
+    m4Look(this.view, this.camPos, this.effTarget, 0, 1, 0);
+    m4Persp(this.proj, this.camPreset === 'closeup' ? 0.52 : 0.64, aspect, near, far);
     m4Mul(this.vp, this.proj, this.view);
+    m4Inv(this.invVp, this.vp);
+    this.pipeline.nearPlane = near;
+    this.pipeline.farPlane = far;
 
     const sd = lightRig.sunDir;
-    m4Look(this.lightView, [sd[0]*46, sd[1]*46, sd[2]*46], [0, 0, 0], [0, 1, 0]);
-    m4Ortho(this.lightProj, -34, 34, -22, 22, 6, 108);
+    const shHalfX = sliceId === 0 ? 46.0 : 34.0;
+    const shHalfY = sliceId === 0 ? 34.0 : 24.0;
+    const texelWorld = (shHalfX * 2.0) / this.shadSize;
+    const snapX = Math.round(this.effTarget[0] / texelWorld) * texelWorld;
+    this.lightEyeScratch[0] = snapX + sd[0] * 56;
+    this.lightEyeScratch[1] = sd[1] * 56;
+    this.lightEyeScratch[2] = sd[2] * 56;
+    this.lightCtrScratch[0] = snapX; this.lightCtrScratch[1] = 0; this.lightCtrScratch[2] = 0;
+    m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
+    m4Ortho(this.lightProj, -shHalfX, shHalfX, -shHalfY, shHalfY, 4.0, 136.0);
     m4Mul(this.lightVP, this.lightProj, this.lightView);
   }
 
-  _setSkinUniforms(uMap, unit, partBone) {
-    const gl = this.gl;
-    if (!unit) {
-      gl.uniform1i(uMap.uRigType, 0);
-      gl.uniform1i(uMap.uAnimState, 0);
-      gl.uniform1f(uMap.uAnimT, 0);
-      gl.uniform1f(uMap.uPhase, 0);
-      gl.uniform1f(uMap.uTurretDelta, 0);
-      gl.uniform1f(uMap.uRecoil, 0);
-      return;
-    }
-    const rigType = arteryRigTypeForUnit(unit, partBone);
-    const freq = arteryAnimFreqForKind(unit.kind);
-    const phase = this.time * freq + unit.id * 1.9;
-    const tDelta = unit.kind === 1 ? (unit.turretYaw - unit.yaw) : 0;
-
-    gl.uniform1i(uMap.uRigType, rigType);
-    gl.uniform1i(uMap.uAnimState, unit.animState);
-    gl.uniform1f(uMap.uAnimT, unit.animT || 0);
-    gl.uniform1f(uMap.uPhase, phase);
-    gl.uniform1f(uMap.uTurretDelta, tDelta);
-    gl.uniform1f(uMap.uRecoil, unit.recoil || 0);
-  }
-
-  _drawRigPass(rig, model, isShadow, unit = null) {
+  _drawRigPass(rig, model, isShadow, unit = null, forceDebugZero = false) {
+    if (!rig) return;
     const gl = this.gl;
     const uMap = isShadow ? this.uShad : this.u;
     gl.uniformMatrix4fv(uMap.uModel, false, model);
-    for (const part of rig) {
-      this._setSkinUniforms(uMap, unit, part.bone);
+
+    // Evaluate 16-bone Dual-Quaternion palette ONCE per unit draw (not per mesh part!)
+    const rigType = unit ? evalArteryCharacterDQs(unit, this.time, this.boneQrScratch, this.boneQdScratch) : 0;
+    gl.uniform1i(uMap.uRigType, rigType);
+    if (rigType > 0) {
+      gl.uniform4fv(uMap.uBoneQr, this.boneQrScratch);
+      gl.uniform4fv(uMap.uBoneQd, this.boneQdScratch);
+    }
+
+    if (!isShadow) {
+      gl.uniform1i(this.u.uMeshDebug, forceDebugZero ? 0 : this.pipeline.meshDebugMode);
+      gl.uniform1f(this.u.uFlash, unit ? (unit.flash || 0) : 0);
+    }
+
+    for (let i = 0; i < rig.length; i++) {
+      const part = rig[i];
+      if (isShadow && !part.castShadow) continue;
       if (!isShadow) {
-        const props = this._matProps(part.mat, part.baseCol);
+        const props = part.props;
         gl.uniform1f(this.u.uUseTex, props.isTex ? 1.0 : 0.0);
         gl.uniform1f(this.u.uNormalStrength, props.nStr);
         gl.uniform3f(this.u.uBaseCol, props.baseCol[0], props.baseCol[1], props.baseCol[2]);
@@ -1259,7 +1543,6 @@ export class ArteryRenderer {
         gl.uniform1f(this.u.uRoughness, props.roughness);
         gl.uniform1f(this.u.uEmissive, props.emissive);
         gl.uniform1f(this.u.uDemonGlow, props.demonGlow);
-        gl.uniform1f(this.u.uFlash, unit ? unit.flash : 0);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, props.isTex ? this.textures[part.mat] : this.whiteTex);
         gl.activeTexture(gl.TEXTURE1);
@@ -1288,20 +1571,20 @@ export class ArteryRenderer {
     this.hitStop = Math.max(0, this.hitStop - dt);
 
     const lightRig = this.pipeline.getActiveLighting();
-    this._updateCamera(dt, lightRig);
+    const sliceId = viewState.sliceId || 0;
+    const nowMs = performance.now();
+    this._updateCamera(dt, lightRig, sliceId, nowMs);
     if (this.dynLight.life > 0) this.dynLight.life = Math.max(0, this.dynLight.life - dt);
 
     const gl = this.gl;
-    const id = new Float32Array(16);
-    m4Id(id);
-
     const pipeCfg = this.pipeline.beginScenePass(this.canvas.width, this.canvas.height);
     this.pipeline.frameStats.checksum = viewState.checksum;
     const surf = pipeCfg.surface || { toonBands: 0, vertexSnap: 0, rimBoost: 1 };
-    const envRig = viewState.sliceId === 1 ? this.rigs.canyon : this.rigs.bridge;
+    const envRig = sliceId === 1 ? this.rigs.canyon : this.rigs.bridge;
     const isTurntable = Boolean(this.pipeline.inspectedModelId);
+    const flatB = sliceId === 1 ? this.flatBraziers1 : this.flatBraziers0;
 
-    // Turntable dummy unit state so animated rigs pose cleanly on the pedestal
+    // Turntable animated character state (with looping `animT` for Attack/Fire!)
     let ttRig = null, ttUnit = null;
     if (isTurntable) {
       const m = this.pipeline.models.find((x) => x.id === this.pipeline.inspectedModelId) || this.pipeline.models[0];
@@ -1309,7 +1592,14 @@ export class ArteryRenderer {
       const kindMap = { marine: 0, tank: 1, hellbrute: 2, goreStalker: 3, demonWarlock: 4, archDemon: 5 };
       const k = kindMap[m.rigKey];
       if (k !== undefined) {
-        ttUnit = { id: 1, kind: k, alive: true, x: 0, z: 0, yaw: 0, turretYaw: k === 1 ? Math.sin(this.time * 0.9) * 0.65 : 0, animState: 1, animT: 0, recoil: 0, flash: 0 };
+        const st = this.pipeline.turntable.animState;
+        const u = this.ttUnitScratch;
+        u.kind = k;
+        u.animState = st;
+        u.animT = st === 2 ? ((this.time * 0.78) % 1.0) : 0;
+        u.turretYaw = k === 1 ? Math.sin(this.time * 0.9) * 0.68 : 0;
+        u.recoil = (k === 1 && st === 2) ? Math.max(0, 1.0 - ((this.time * 1.1) % 1.0) * 3.2) : (k === 0 && st === 2 ? Math.max(0, Math.sin(this.time * 18.0)) * 0.6 : 0);
+        ttUnit = u;
       }
     }
 
@@ -1324,17 +1614,17 @@ export class ArteryRenderer {
     gl.useProgram(this.progShad);
     gl.uniformMatrix4fv(this.uShad.uLightVP, false, this.lightVP);
     if (isTurntable) {
-      this._drawRigPass(this.rigs.pedestal, id, true, null);
-      this._drawRigPass(ttRig, id, true, ttUnit);
+      this._drawRigPass(ttRig, this.ttModelMat, true, ttUnit, true);
     } else {
-      this._drawRigPass(envRig, id, true, null);
-      if (viewState.sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
-        this._drawRigPass(this.rigs.barracks, this.barracksMat, true, null);
-        this._drawRigPass(this.rigs.castle, this.castleMat, true, null);
+      this._drawRigPass(envRig, this.idMat, true, null, true);
+      if (sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+        this._drawRigPass(this.rigs.barracks, this.barracksMat, true, null, true);
+        this._drawRigPass(this.rigs.castle, this.castleMat, true, null, true);
       }
-      for (const u of viewState.units) {
+      for (let i = 0; i < viewState.units.length; i++) {
+        const u = viewState.units[i];
         this._buildUnitBase(this.tmpModel, u);
-        this._drawRigPass(this._unitRig(u.kind), this.tmpModel, true, u);
+        this._drawRigPass(this._unitRig(u.kind), this.tmpModel, true, u, true);
       }
     }
 
@@ -1344,15 +1634,19 @@ export class ArteryRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.cullFace(gl.BACK);
 
-    gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(this.progSky);
-    gl.uniform1f(this.uSkyTime, this.time);
-    gl.uniform1f(this.uSkyAspect, this.cssW / Math.max(1, this.cssH));
-    gl.uniform3fv(this.uSkyTop, lightRig.skyTop);
-    gl.uniform3fv(this.uSkyHor, lightRig.skyHor);
-    gl.bindVertexArray(this.skyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    this.pipeline.recordDraw(1);
+    if (!isTurntable) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(this.progSky);
+      gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVp);
+      gl.uniform3fv(this.uSky.uCamPos, this.camPos);
+      gl.uniform3fv(this.uSky.uSunDir, lightRig.sunDir);
+      gl.uniform1f(this.uSky.uTime, this.time);
+      gl.uniform3fv(this.uSky.uSkyTop, lightRig.skyTop);
+      gl.uniform3fv(this.uSky.uSkyHor, lightRig.skyHor);
+      gl.bindVertexArray(this.skyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.pipeline.recordDraw(1);
+    }
 
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.progMain);
@@ -1362,19 +1656,27 @@ export class ArteryRenderer {
     gl.uniform1i(this.u.uNormalMap, 1);
     gl.uniform1i(this.u.uShadowMap, 2);
     gl.uniform3fv(this.u.uCamPos, this.camPos);
+    gl.uniform3fv(this.u.uCamTarget, this.effTarget);
     gl.uniform3fv(this.u.uSunDir, lightRig.sunDir);
-    gl.uniform3fv(this.u.uSunCol, lightRig.sunCol);
+    if (isTurntable) {
+      const k = this.pipeline.turntable.stageLight;
+      this.hangarSunColScratch[0] = lightRig.sunCol[0] * k;
+      this.hangarSunColScratch[1] = lightRig.sunCol[1] * k;
+      this.hangarSunColScratch[2] = lightRig.sunCol[2] * k;
+      gl.uniform3fv(this.u.uSunCol, this.hangarSunColScratch);
+    } else {
+      gl.uniform3fv(this.u.uSunCol, lightRig.sunCol);
+    }
     gl.uniform3fv(this.u.uFogCol, lightRig.fogCol);
+    gl.uniform3fv(this.u.uSkyHor, lightRig.skyHor);
+    gl.uniform1f(this.u.uFogDensity, lightRig.fogDensity ?? 1.0);
+    gl.uniform1f(this.u.uFarFogEnable, isTurntable ? 0.0 : 1.0);
     gl.uniform1f(this.u.uFireInt, isTurntable ? 0.0 : lightRig.fireInt);
     gl.uniform1f(this.u.uTime, this.time);
     gl.uniform1f(this.u.uBrazierFlicker, Math.sin(this.time * 23.0));
     gl.uniform1f(this.u.uToonBands, surf.toonBands || 0.0);
     gl.uniform1f(this.u.uRimBoost, surf.rimBoost ?? 1.0);
     gl.uniform1f(this.u.uVertexSnap, surf.vertexSnap || 0.0);
-    gl.uniform1i(this.u.uMeshDebug, this.pipeline.meshDebugMode);
-
-    const flatB = new Float32Array(12);
-    BARREL_FIRES.forEach((b, i) => flatB.set(b, i*3));
     gl.uniform3fv(this.u.uBrazierPos, flatB);
 
     if (this.dynLight.life > 0 && !isTurntable) {
@@ -1389,19 +1691,27 @@ export class ArteryRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.shadTex);
 
     if (isTurntable) {
-      this._drawRigPass(this.rigs.pedestal, id, false, null);
-      this._drawRigPass(ttRig, id, false, ttUnit);
+      gl.uniform1f(this.u.uCutaway, 0.0);
+      // Hangar stage always renders Lit (`forceDebugZero = true`) so Wireframe/Normals/Clay apply ONLY to the inspected model!
+      this._drawRigPass(this.rigs.lookdevStage, this.idMat, false, null, true);
+      this._drawRigPass(ttRig, this.ttModelMat, false, ttUnit, false);
     } else {
-      this._drawRigPass(envRig, id, false, null);
-      if (viewState.sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
-        this._drawRigPass(this.rigs.barracks, this.barracksMat, false, null);
-        this._drawRigPass(this.rigs.castle, this.castleMat, false, null);
+      gl.uniform1f(this.u.uCutaway, sliceId === 1 ? 1.0 : 0.0);
+      this._drawRigPass(envRig, this.idMat, false, null, true);
+      gl.uniform1f(this.u.uCutaway, 0.0);
+      if (sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+        this._drawRigPass(this.rigs.barracks, this.barracksMat, false, null, true);
+        this._drawRigPass(this.rigs.castle, this.castleMat, false, null, true);
       }
-      for (const u of viewState.units) {
+      for (let i = 0; i < viewState.units.length; i++) {
+        const u = viewState.units[i];
         this._buildUnitBase(this.tmpModel, u);
-        this._drawRigPass(this._unitRig(u.kind), this.tmpModel, false, u);
+        this._drawRigPass(this._unitRig(u.kind), this.tmpModel, false, u, false);
       }
-      this.pipeline.copySceneDepthForSoftVfx();
+      const pCount = viewState.particleSnap ? viewState.particleSnap.count : 0;
+      if (pCount > 0) {
+        this.pipeline.copySceneDepthForSoftVfx();
+      }
       this._renderBattleVfx(vdt, viewState, lightRig, flatB);
     }
 
@@ -1417,18 +1727,24 @@ export class ArteryRenderer {
     let dn = 0;
     const pushD = (x, y, z, r, cr, cg, cb, ca, kind) => {
       if (dn >= this.maxDisc) return;
-      this.discPR.set([x, y, z, r], dn*4);
-      this.discCol.set([cr, cg, cb, ca], dn*4);
+      const o = dn * 4;
+      this.discPR[o] = x; this.discPR[o+1] = y; this.discPR[o+2] = z; this.discPR[o+3] = r;
+      this.discCol[o] = cr; this.discCol[o+1] = cg; this.discCol[o+2] = cb; this.discCol[o+3] = ca;
       this.discKind[dn] = kind;
       dn++;
     };
     for (let i = this.decals.length - 1; i >= 0; i--) {
       const dc = this.decals[i];
       dc.life -= vdt;
-      if (dc.life <= 0) { this.decals.splice(i, 1); continue; }
+      if (dc.life <= 0) {
+        this.decals[i] = this.decals[this.decals.length - 1];
+        this.decals.pop();
+        continue;
+      }
       pushD(dc.x, dc.y, dc.z, dc.r, dc.col[0], dc.col[1], dc.col[2], Math.min(1, dc.life / 1.5) * 0.88, dc.kind);
     }
-    for (const u of viewState.units) {
+    for (let i = 0; i < viewState.units.length; i++) {
+      const u = viewState.units[i];
       if (!u.alive) continue;
       const ringR = u.kind === 1 ? 2.55 : (u.kind === 2 ? 1.55 : 1.18);
       if (u.selected) pushD(u.x, 0.06, u.z, ringR, 0.25, 1.0, 0.56, 0.94, 2);
@@ -1439,7 +1755,8 @@ export class ArteryRenderer {
       const m = viewState.airstrikeMarker;
       pushD(m.x, 0.08, m.z, m.r * (0.88 + 0.12 * Math.sin(this.time * 18)), 1.0, 0.32, 0.12, 0.92, 2);
     }
-    for (const p of viewState.orderPings) {
+    for (let i = 0; i < viewState.orderPings.length; i++) {
+      const p = viewState.orderPings[i];
       const t = 1 - p.life / p.maxLife;
       pushD(p.x, 0.07, p.z, 0.55 + t * 1.45, p.col[0], p.col[1], p.col[2], (1 - t) * 0.95, 1);
     }
@@ -1452,14 +1769,14 @@ export class ArteryRenderer {
       gl.useProgram(this.progDisc);
       gl.uniformMatrix4fv(this.uDiscVP, false, this.vp);
       gl.bindVertexArray(this.discVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscPR); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discPR.subarray(0, dn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discCol.subarray(0, dn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscKind); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discKind.subarray(0, dn));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscPR); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discPR, 0, dn * 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discCol, 0, dn * 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscKind); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discKind, 0, dn);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dn);
       this.pipeline.recordDraw(dn * 2);
     }
 
-    // 2. ZERO-GC BLOODLANG 8K SOFT-PARTICLE UBER-PASS (Unified Premultiplied Alpha: Lit Volumetric Smoke + Blackbody Fire + Motion Sparks)
+    // 2. ZERO-GC BLOODLANG 8K SOFT-PARTICLE UBER-PASS
     const pSnap = viewState.particleSnap;
     const pCount = pSnap ? pSnap.count : 0;
     this.pipeline.frameStats.particles = pCount;
@@ -1472,13 +1789,14 @@ export class ArteryRenderer {
       gl.uniform1i(this.uPart.uVfxNoise, 0);
       gl.uniform1i(this.uPart.uSceneDepth, 1);
       gl.uniform2f(this.uPart.uSceneRes, this.pipeline.sceneW, this.pipeline.sceneH);
+      gl.uniform2f(this.uPart.uNearFar, this.pipeline.nearPlane, this.pipeline.farPlane);
       gl.uniform1f(this.uPart.uTime, this.time);
       gl.uniform3fv(this.uPart.uCamPos, this.camPos);
       gl.uniform3fv(this.uPart.uSunDir, lightRig.sunDir);
       gl.uniform3fv(this.uPart.uSunCol, lightRig.sunCol);
       gl.uniform3fv(this.uPart.uFogCol, lightRig.fogCol);
       gl.uniform3fv(this.uPart.uBrazierPos, flatBraziers);
-      gl.uniform1f(this.uPart.uFireInt, viewState.sliceId === 0 ? lightRig.fireInt : 0.45);
+      gl.uniform1f(this.uPart.uFireInt, viewState.sliceId === 0 ? lightRig.fireInt : lightRig.fireInt * 0.72);
       if (this.dynLight.life > 0) {
         const k = this.dynLight.life / Math.max(0.01, this.dynLight.maxLife);
         gl.uniform4f(this.uPart.uDynLightPos, this.dynLight.x, this.dynLight.y, this.dynLight.z, this.dynLight.r);
@@ -1499,32 +1817,41 @@ export class ArteryRenderer {
       this.pipeline.recordDraw(pCount * 2);
     }
 
-    // 3. Additive Tracers, 90mm Shells & Marine AN/PEQ Red Laser Sights
+    // 3. Additive Tracers, 90mm Shells & Marine AN/PEQ Red Laser Sights (Zero-GC element writes + offset/len bufferSubData)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     let bn = 0;
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const tr = this.tracers[i];
       tr.life -= vdt;
-      if (tr.life <= 0) { this.tracers.splice(i, 1); continue; }
+      if (tr.life <= 0) {
+        this.tracers[i] = this.tracers[this.tracers.length - 1];
+        this.tracers.pop();
+        continue;
+      }
       if (bn < this.maxBeam) {
-        this.beamA.set([tr.x0, tr.y0, tr.z0, tr.w], bn*4);
-        this.beamB.set([tr.x1, tr.y1, tr.z1, Math.max(0, tr.life / tr.maxLife)], bn*4);
-        this.beamCol.set([tr.col[0], tr.col[1], tr.col[2], 1], bn*4);
+        const o = bn * 4;
+        this.beamA[o] = tr.x0; this.beamA[o+1] = tr.y0; this.beamA[o+2] = tr.z0; this.beamA[o+3] = tr.w;
+        this.beamB[o] = tr.x1; this.beamB[o+1] = tr.y1; this.beamB[o+2] = tr.z1; this.beamB[o+3] = Math.max(0, tr.life / tr.maxLife);
+        this.beamCol[o] = tr.col[0]; this.beamCol[o+1] = tr.col[1]; this.beamCol[o+2] = tr.col[2]; this.beamCol[o+3] = 1;
         bn++;
       }
     }
-    for (const pr of viewState.projectiles) {
+    for (let i = 0; i < viewState.projectiles.length; i++) {
       if (bn >= this.maxBeam) break;
-      this.beamA.set([pr.x - pr.vx * 0.045, pr.y - pr.vy * 0.045, pr.z - pr.vz * 0.045, pr.kind === 1 ? 0.26 : 0.19], bn*4);
-      this.beamB.set([pr.x, pr.y, pr.z, 1.0], bn*4);
-      this.beamCol.set([1.0, pr.kind === 1 ? 0.65 : 0.78, 0.24, 1], bn*4);
+      const pr = viewState.projectiles[i];
+      const o = bn * 4;
+      this.beamA[o] = pr.x - pr.vx * 0.045; this.beamA[o+1] = pr.y - pr.vy * 0.045; this.beamA[o+2] = pr.z - pr.vz * 0.045; this.beamA[o+3] = pr.kind === 1 ? 0.26 : 0.19;
+      this.beamB[o] = pr.x; this.beamB[o+1] = pr.y; this.beamB[o+2] = pr.z; this.beamB[o+3] = 1.0;
+      this.beamCol[o] = 1.0; this.beamCol[o+1] = pr.kind === 1 ? 0.65 : 0.78; this.beamCol[o+2] = 0.24; this.beamCol[o+3] = 1;
       bn++;
     }
-    for (const ls of viewState.lasers) {
+    for (let i = 0; i < viewState.lasers.length; i++) {
       if (bn >= this.maxBeam) break;
-      this.beamA.set([ls.x0, ls.y0, ls.z0, 0.022], bn*4);
-      this.beamB.set([ls.x1, ls.y1, ls.z1, 0.42], bn*4);
-      this.beamCol.set([1.0, 0.14, 0.10, 1], bn*4);
+      const ls = viewState.lasers[i];
+      const o = bn * 4;
+      this.beamA[o] = ls.x0; this.beamA[o+1] = ls.y0; this.beamA[o+2] = ls.z0; this.beamA[o+3] = 0.022;
+      this.beamB[o] = ls.x1; this.beamB[o+1] = ls.y1; this.beamB[o+2] = ls.z1; this.beamB[o+3] = 0.42;
+      this.beamCol[o] = 1.0; this.beamCol[o+1] = 0.14; this.beamCol[o+2] = 0.10; this.beamCol[o+3] = 1;
       bn++;
     }
     if (bn > 0) {
@@ -1532,9 +1859,9 @@ export class ArteryRenderer {
       gl.uniformMatrix4fv(this.uBeamVP, false, this.vp);
       gl.uniform3fv(this.uBeamCam, this.camPos);
       gl.bindVertexArray(this.beamVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamA.subarray(0, bn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamB.subarray(0, bn*4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamCol.subarray(0, bn*4));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamA);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamA, 0, bn * 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamB);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamB, 0, bn * 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamCol, 0, bn * 4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bn);
       this.pipeline.recordDraw(bn * 2);
     }
@@ -1550,13 +1877,14 @@ export class ArteryRenderer {
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     if (isTurntable) return;
 
-    for (const u of viewState.units) {
+    for (let i = 0; i < viewState.units.length; i++) {
+      const u = viewState.units[i];
       if (!u.alive) continue;
-      const topY = u.kind === 1 ? 2.45 : (u.kind === 2 ? 2.85 : 2.25);
-      const p = project(this.vp, u.x, topY, u.z, this.cssW, this.cssH);
+      const topY = u.kind === 1 ? 2.45 : (u.kind === 5 ? 3.55 : (u.kind === 2 ? 2.85 : 2.25));
+      const p = projectInto(this.projPtScratch, this.vp, u.x, topY, u.z, this.cssW, this.cssH);
       if (!p) continue;
-      const bw = u.kind === 1 ? 66 : (u.kind === 2 ? 52 : 42);
-      const bh = u.kind === 1 ? 7 : 5.5;
+      const bw = u.kind === 1 ? 66 : (u.kind === 5 ? 74 : (u.kind === 2 ? 52 : 42));
+      const bh = u.kind === 1 || u.kind === 5 ? 7 : 5.5;
       const pct = Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp)));
       ctx.fillStyle = 'rgba(10,12,18,0.88)';
       ctx.fillRect(p.x - bw/2 - 1, p.y - bh/2 - 1, bw + 2, bh + 2);
@@ -1579,9 +1907,13 @@ export class ArteryRenderer {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.life -= dt;
-      if (pop.life <= 0) { this.popups.splice(i, 1); continue; }
+      if (pop.life <= 0) {
+        this.popups[i] = this.popups[this.popups.length - 1];
+        this.popups.pop();
+        continue;
+      }
       const t = 1 - pop.life / pop.maxLife;
-      const p = project(this.vp, pop.x, pop.y + t * 1.45, pop.z, this.cssW, this.cssH);
+      const p = projectInto(this.projPtScratch, this.vp, pop.x, pop.y + t * 1.45, pop.z, this.cssW, this.cssH);
       if (!p) continue;
       ctx.globalAlpha = Math.max(0, 1 - t*t);
       ctx.font = `700 ${pop.text.length > 5 ? 16 : 14}px "Chakra Petch", system-ui`;

@@ -1,9 +1,11 @@
-// Artery Studio — Unified 5-Pipeline Look-Dev Framework
+// Artery Studio — Unified 7-Pipeline Interactive Engine Workbench (`pipelines.js`)
 //   Pipeline 1: Shaders & Blood 3D .cube LUTs (10 presets + A/B Split Wipe + Live Sliders)
-//   Pipeline 2: Lighting & Atmosphere Rigs (5 presets)
-//   Pipeline 3: 3D Models & PS2 Bake Inspector (5 assets + 360 Turntable + Wireframe/Normals/Clay)
-//   Pipeline 4: Blood WASM Procedural PCM Audio Soundboard (6 synthesized SFX + Oscilloscope)
-//   Pipeline 5: Multi-Slice Game Switcher (01 Sector 04 Overpass RTS · 02 Iron Canyon Tank Blitz)
+//   Pipeline 2: Lighting & Atmosphere Rigs (5 presets + Live Sun Azimuth/Elevation/Intensity/Fog/Fire Controls)
+//   Pipeline 3: 8K Zero-GC Fire & Volumetric Smoke FX (8 presets + Auto-Repeat + Live Solver Tunables)
+//   Pipeline 4: 3D Models & Hangar Turntable Stage (8 assets + Animation State Switcher + Spin + Wireframe/Normals/Clay)
+//   Pipeline 5: Blood WASM Procedural PCM Audio Soundboard (6 synthesized SFX + Pitch/Volume/Loop + Oscilloscope)
+//   Pipeline 6: Dual-Portrait Console Codec & Tactical Bark Director (6 branching scenes & voice synths)
+//   Pipeline 7: Deterministic 60 Hz Game Slices (01 Sector 04 Overpass RTS · 02 Iron Canyon Blitz + Pause/Step/Speed)
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -22,44 +24,44 @@ function link(gl, vs, fs) {
 }
 
 export const SHADER_PRESETS = [
-  { id: 'ps2_golden',      code: '01', name: 'PS2 Golden Era',          tag: 'MGS3 / SotC · 0.78x + Blood 3D LUT + GS Bloom', mode: 1, lutIdx: 0, resScale: 0.78, nearest: false, bloom: 0.92, grit: 0.65, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.15 } },
-  { id: 'clean_pbr',       code: '02', name: 'Clean WebGL2 Baseline',   tag: '1.00x Sharp + FXAA + Reference Filmic Grade',   mode: 0, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.28, grit: 0.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.00 } },
-  { id: 'killzone_grit',   code: '03', name: 'Killzone Bleach-Bypass',  tag: 'Blood Silver LUT · Crushed Blacks + 35mm Grain',mode: 2, lutIdx: 1, resScale: 0.90, nearest: false, bloom: 0.65, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.25 } },
-  { id: 'cel_tactical',    code: '04', name: 'Tactical Cel-Ink',        tag: 'Borderlands / XIII · 3-Band Toon + Ink Sobel',  mode: 3, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.35, grit: 1.05, mix: 1.0, surface: { toonBands: 3.0, vertexSnap: 0.0, rimBoost: 1.35 } },
-  { id: 'ps1_dither_240p', code: '05', name: 'Retro 240p Vertex-Dither',tag: '0.40x Nearest + Vertex Snap + Bayer RGB555',    mode: 4, lutIdx: -1, resScale: 0.40, nearest: true,  bloom: 0.25, grit: 1.15, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 120.0, rimBoost: 0.90 } },
-  { id: 'trinitron_crt',   code: '06', name: 'Sony PVM Trinitron CRT',  tag: '0.68x Scanlines + RGB Phosphor Aperture Grille',mode: 5, lutIdx: 0, resScale: 0.68, nearest: false, bloom: 0.85, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.10 } },
-  { id: 'grimdark_hell',   code: '07', name: 'Grimdark Hellfire',       tag: 'Blood Hellfire LUT · Cold Steel vs Molten Ember',mode: 6, lutIdx: 2, resScale: 0.95, nearest: false, bloom: 1.15, grit: 0.85, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.45 } },
-  { id: 'valkyria_sketch', code: '08', name: 'Valkyria Ink Cross-Hatch',tag: 'Warm Canvas Paper + Diagonal Shadow Hatching',  mode: 7, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.22, grit: 1.10, mix: 1.0, surface: { toonBands: 4.0, vertexSnap: 0.0, rimBoost: 0.85 } },
-  { id: 'sin_noir',        code: '09', name: 'Blood & Ember Noir',      tag: 'Blood Noir LUT · B&W + Vivid Gunfire & Magma',  mode: 8, lutIdx: 3, resScale: 0.96, nearest: false, bloom: 0.95, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.35 } },
-  { id: 'flir_nvg',        code: '10', name: 'Military NVG / Hot-FLIR', tag: 'Blood NVG LUT · Phosphor + White-Hot Demons',   mode: 9, lutIdx: 4, resScale: 0.82, nearest: false, bloom: 0.78, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.40 } },
+  { id: 'ps2_golden',      code: '01', name: 'PS2 Golden Era',           tag: '0.78x + Blood 3D LUT + GS Halation Bloom',       mode: 1, lutIdx: 0, resScale: 0.78, nearest: false, bloom: 0.92, grit: 0.65, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.15 } },
+  { id: 'clean_pbr',       code: '02', name: 'Clean WebGL2 Baseline',    tag: '1.00x Sharp + FXAA + Reference Filmic Grade',    mode: 0, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.28, grit: 0.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.00 } },
+  { id: 'killzone_grit',   code: '03', name: 'Killzone Bleach-Bypass',   tag: 'Blood Silver LUT · Crushed Blacks + 35mm Grain', mode: 2, lutIdx: 1, resScale: 0.90, nearest: false, bloom: 0.65, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.25 } },
+  { id: 'cel_tactical',    code: '04', name: 'Tactical Cel-Ink',         tag: '3-Band Quantized Toon + Depth/Luma Ink Sobel',   mode: 3, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.35, grit: 1.05, mix: 1.0, surface: { toonBands: 3.0, vertexSnap: 0.0, rimBoost: 1.35 } },
+  { id: 'ps1_dither_240p', code: '05', name: 'Retro 240p Vertex-Dither', tag: '0.40x Nearest + Vertex Snap + Bayer RGB555',     mode: 4, lutIdx: -1, resScale: 0.40, nearest: true,  bloom: 0.25, grit: 1.15, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 120.0, rimBoost: 0.90 } },
+  { id: 'trinitron_crt',   code: '06', name: 'Sony PVM Trinitron CRT',   tag: '0.68x Scanlines + RGB Phosphor Aperture Grille', mode: 5, lutIdx: 0, resScale: 0.68, nearest: false, bloom: 0.85, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.10 } },
+  { id: 'grimdark_hell',   code: '07', name: 'Grimdark Hellfire',        tag: 'Blood Hellfire LUT · Cold Steel vs Molten Ember',mode: 6, lutIdx: 2, resScale: 0.95, nearest: false, bloom: 1.15, grit: 0.85, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.45 } },
+  { id: 'valkyria_sketch', code: '08', name: 'Valkyria Ink Cross-Hatch', tag: 'Warm Canvas Paper + Diagonal Shadow Hatching',   mode: 7, lutIdx: -1, resScale: 1.00, nearest: false, bloom: 0.22, grit: 1.10, mix: 1.0, surface: { toonBands: 4.0, vertexSnap: 0.0, rimBoost: 0.85 } },
+  { id: 'sin_noir',        code: '09', name: 'Blood & Ember Noir',       tag: 'Blood Noir LUT · Monochrome + Vivid Magma',      mode: 8, lutIdx: 3, resScale: 0.96, nearest: false, bloom: 0.95, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.35 } },
+  { id: 'flir_nvg',        code: '10', name: 'Military NVG / Hot-FLIR',  tag: 'Blood NVG LUT · Phosphor + White-Hot Targets',   mode: 9, lutIdx: 4, resScale: 0.82, nearest: false, bloom: 0.78, grit: 1.00, mix: 1.0, surface: { toonBands: 0.0, vertexSnap: 0.0, rimBoost: 1.40 } },
 ];
 
 export const LIGHTING_RIGS = [
-  { id: 'apocalypse_dusk', code: 'L1', name: 'Apocalypse Golden Dusk',  tag: 'Warm low sun + burning barrels + smoky war haze', sunDir: [-0.58, 0.64, 0.50], sunCol: [1.38, 1.04, 0.72], skyTop: [0.08, 0.11, 0.16], skyHor: [0.76, 0.38, 0.20], fogCol: [0.28, 0.21, 0.22], fireInt: 1.08 },
-  { id: 'midnight_ops',    code: 'L2', name: 'Midnight Searchlight Ops',tag: 'Cold blue moon + bright tactical barrel & muzzle light', sunDir: [0.35, 0.78, -0.45], sunCol: [0.58, 0.74, 1.12], skyTop: [0.03, 0.05, 0.10], skyHor: [0.12, 0.18, 0.28], fogCol: [0.08, 0.11, 0.17], fireInt: 1.65 },
-  { id: 'blood_eclipse',   code: 'L3', name: 'Hell-Breach Blood Eclipse',tag: 'Crimson volcanic sky + scorching demon rim light', sunDir: [-0.44, 0.66, 0.60], sunCol: [1.44, 0.86, 0.66], skyTop: [0.12, 0.04, 0.06], skyHor: [0.86, 0.20, 0.11], fogCol: [0.28, 0.11, 0.12], fireInt: 1.35 },
-  { id: 'overcast_ash',    code: 'L4', name: 'Overcast Concrete Fog',   tag: 'Muted Eastern-front steel sky + soft diffused shadows', sunDir: [-0.25, 0.88, 0.35], sunCol: [1.05, 1.08, 1.10], skyTop: [0.22, 0.25, 0.28], skyHor: [0.46, 0.48, 0.50], fogCol: [0.38, 0.40, 0.42], fireInt: 0.90 },
-  { id: 'studio_daylight', code: 'L5', name: 'Clean Look-Dev Daylight', tag: 'Neutral 6500K key light for checking raw UVs & silhouettes', sunDir: [-0.48, 0.76, 0.44], sunCol: [1.32, 1.30, 1.26], skyTop: [0.18, 0.28, 0.44], skyHor: [0.56, 0.64, 0.74], fogCol: [0.34, 0.38, 0.44], fireInt: 0.55 },
+  { id: 'apocalypse_dusk', code: 'L1', name: 'Apocalypse Golden Dusk',   tag: 'Low warm sun + burning barrels + volcanic haze', sunDir: [-0.58, 0.64, 0.50], sunCol: [1.38, 1.04, 0.72], skyTop: [0.08, 0.11, 0.16], skyHor: [0.68, 0.35, 0.19], fogCol: [0.30, 0.21, 0.20], fireInt: 1.08 },
+  { id: 'midnight_ops',    code: 'L2', name: 'Midnight Searchlight Ops', tag: 'Cold moonlight + high-contrast barrel & muzzle glow', sunDir: [0.35, 0.78, -0.45], sunCol: [0.58, 0.74, 1.12], skyTop: [0.03, 0.05, 0.10], skyHor: [0.12, 0.18, 0.28], fogCol: [0.09, 0.13, 0.20], fireInt: 1.65 },
+  { id: 'blood_eclipse',   code: 'L3', name: 'Hell-Breach Blood Eclipse',tag: 'Crimson volcanic sky + scorching ember rim light', sunDir: [-0.44, 0.66, 0.60], sunCol: [1.44, 0.86, 0.66], skyTop: [0.12, 0.04, 0.06], skyHor: [0.76, 0.19, 0.11], fogCol: [0.30, 0.11, 0.11], fireInt: 1.35 },
+  { id: 'overcast_ash',    code: 'L4', name: 'Overcast Concrete Fog',    tag: 'Muted steel sky + diffused ash canyon atmosphere', sunDir: [-0.25, 0.88, 0.35], sunCol: [1.05, 1.08, 1.10], skyTop: [0.22, 0.25, 0.28], skyHor: [0.46, 0.48, 0.50], fogCol: [0.38, 0.40, 0.42], fireInt: 0.90 },
+  { id: 'studio_daylight', code: 'L5', name: 'Clean Look-Dev Daylight',  tag: 'Neutral 6500K key light for checking raw UVs & forms', sunDir: [-0.48, 0.76, 0.44], sunCol: [1.32, 1.30, 1.26], skyTop: [0.18, 0.28, 0.44], skyHor: [0.54, 0.62, 0.72], fogCol: [0.36, 0.41, 0.48], fireInt: 0.55 },
 ];
 
 export const MODEL_CATALOG = [
-  { id: 'tank',         code: 'M1', name: 'M41 Bulldog Light Tank',       tag: 'Hunyuan3D -> Baku PS2 · 360 Turret + Recoil + Elliptical Hull', tris: '3,800', size: '366 KB', source: 'Hunyuan3D-2.1 + Baku 5.3', rigKey: 'tank', dist: 6.4, yOff: 0.95 },
-  { id: 'marine',       code: 'M2', name: 'Armored Marine + SCAR-H',      tag: '2-Joint Hip+Knee Stride + Crouched Burst-Fire + Victory Cheer', tris: '5,595', size: '485 KB', source: 'Hunyuan3D-2.1 + Baku Hard-Surface', rigKey: 'marine', dist: 3.9, yOff: 1.02 },
-  { id: 'hellbrute',    code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Obsidian Minotaur Bruiser + Two-Stage Overhead Cleave',        tris: '5,171', size: '487 KB', source: 'Hunyuan3D-2.1 + Baku Profile Slab', rigKey: 'hellbrute', dist: 4.9, yOff: 1.28 },
-  { id: 'gore_stalker', code: 'M4', name: 'Gore-Stalker Hellhound',       tag: 'Horned Bone-Skull Predator · Bounding Gallop + Aerial Pounce', tris: '3,200', size: '118 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'goreStalker', dist: 3.6, yOff: 0.92 },
-  { id: 'demon_warlock',code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Levitating Occult Caster · Billowing Robes + Dual Spellcast',  tris: '3,500', size: '125 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'demonWarlock', dist: 4.4, yOff: 1.28 },
-  { id: 'arch_demon',   code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Colossal 4-Horned Boss · 3D Beating Dorsal Bat-Wings + Slam',  tris: '4,400', size: '160 KB', source: 'artery-sculpt-3d + Baku 5.3', rigKey: 'archDemon', dist: 6.2, yOff: 1.65 },
-  { id: 'rifle_only',   code: 'M7', name: 'SCAR-H / M203 Assault Rifle',  tag: 'EOTech Optic + AN/PEQ Red Laser + M203 Tube',                  tris: '1,952', size: '261 KB', source: 'Baku Blender 5.3 Procedural', rigKey: 'rifleOnly', dist: 2.2, yOff: 0.06 },
-  { id: 'axe_only',     code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Jagged Demon Great-Axe + Magma Edge',                    tris: '972',   size: '243 KB', source: 'Baku Blender 5.3 Profile Extrude', rigKey: 'axeOnly', dist: 3.1, yOff: 0.35 },
+  { id: 'tank',          code: 'M1', name: 'M41 Bulldog Light Tank',       tag: '360° Independent Turret + 90mm Breech Recoil + Hull Rock', tris: '3,800', size: '366 KB', source: 'Hunyuan3D-2.1 + Baku 5.3', rigKey: 'tank',         animModes: [[0,'Idle'],[1,'Drive'],[2,'Fire']] },
+  { id: 'marine',        code: 'M2', name: 'Armored Marine + SCAR-H',      tag: 'Topological DQS + 2-Bone Arm IK Rifle Grip + Stride/Cheer', tris: '7,023', size: '721 KB', source: 'Hunyuan3D-2.1 + Baku 360° UV', rigKey: 'marine',       animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
+  { id: 'hellbrute',     code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Topological DQS + 1:1 Fist-Welded Overhead Cleave',         tris: '5,607', size: '660 KB', source: 'Hunyuan3D-2.1 + Baku 360° UV', rigKey: 'hellbrute',    animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
+  { id: 'gore_stalker',  code: 'M4', name: 'Gore-Stalker Hellhound',       tag: '4 Articulated Predator Limbs + 2-Bone Whipping Tail',       tris: '3,300', size: '121 KB', source: 'artery-sculpt-3d + Baku 5.3',  rigKey: 'goreStalker',  animModes: [[0,'Idle'],[1,'Run'],[2,'Pounce'],[7,'Howl']] },
+  { id: 'demon_warlock', code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Levitating Occult Caster + 2-Tier Robe Chain + Spellcast',  tris: '3,500', size: '133 KB', source: 'artery-sculpt-3d + Baku 5.3',  rigKey: 'demonWarlock', animModes: [[0,'Idle'],[1,'Glide'],[2,'Cast'],[7,'Chant']] },
+  { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Colossal Boss + 2-Segment Beating Dorsal Bat-Wings + Slam', tris: '4,400', size: '159 KB', source: 'artery-sculpt-3d + Baku 5.3',  rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[2,'Slam'],[7,'Roar']] },
+  { id: 'rifle_only',    code: 'M7', name: 'SCAR-H / M203 Assault Carbine',tag: 'CNC Receiver + EOTech Sight + AN/PEQ Laser + M203 Tube',    tris: '2,824', size: '264 KB', source: 'Baku Blender 5.3 Hard-Surface',rigKey: 'rifleOnly',    animModes: [] },
+  { id: 'axe_only',      code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Forged Demon Great-Axe + Brass Collar + Magma Edge',  tris: '1,108', size: '122 KB', source: 'Baku Blender 5.3 Profile Slab',rigKey: 'axeOnly',      animModes: [] },
 ];
 
 export const AUDIO_CATALOG = [
-  { id: 'sfx_rifle',     sfxIdx: 0, code: 'A1', name: '5.56mm SCAR-H Crack',       tag: '118 ms · Supersonic snap + chamber punch (Blood PCM)' },
-  { id: 'sfx_cannon',    sfxIdx: 1, code: 'A2', name: '90mm Tank Cannon Boom',     tag: '500 ms · Sub-bass shockwave + propellant roar' },
-  { id: 'sfx_artillery', sfxIdx: 2, code: 'A3', name: 'HE Artillery Whistle+Blast',tag: '658 ms · Incoming shell whistle -> crater detonation' },
-  { id: 'sfx_cleave',    sfxIdx: 3, code: 'A4', name: 'Molten Great-Axe Cleave',   tag: '235 ms · Heavy metallic harmonic clang + whoosh' },
-  { id: 'sfx_radio',     sfxIdx: 4, code: 'A5', name: 'Tactical Radio Comms',      tag: '108 ms · Two-tone squad confirmation chirp' },
-  { id: 'sfx_nitro',     sfxIdx: 5, code: 'A6', name: 'Canyon Turbine Nitro',      tag: '400 ms · Rising turbine spool for Slice 02 vehicle boost' },
+  { id: 'sfx_rifle',     sfxIdx: 0, code: 'A1', name: '5.56mm SCAR-H Crack',        tag: '118 ms · Supersonic snap + chamber punch (Blood PCM)' },
+  { id: 'sfx_cannon',    sfxIdx: 1, code: 'A2', name: '90mm Tank Cannon Boom',      tag: '500 ms · Sub-bass shockwave + propellant roar' },
+  { id: 'sfx_artillery', sfxIdx: 2, code: 'A3', name: 'HE Artillery Whistle+Blast', tag: '658 ms · Incoming shell whistle -> crater detonation' },
+  { id: 'sfx_cleave',    sfxIdx: 3, code: 'A4', name: 'Molten Great-Axe Cleave',    tag: '235 ms · Heavy metallic harmonic clang + whoosh' },
+  { id: 'sfx_radio',     sfxIdx: 4, code: 'A5', name: 'Tactical Radio Comms',       tag: '108 ms · Two-tone squad confirmation chirp' },
+  { id: 'sfx_nitro',     sfxIdx: 5, code: 'A6', name: 'Canyon Turbine Nitro',       tag: '400 ms · Rising turbine spool for Slice 02 boost' },
 ];
 
 export const FX_CATALOG = [
@@ -80,8 +82,8 @@ export const SLICE_CATALOG = [
     code: 'S1',
     name: 'Sector 04 Overpass',
     genre: 'C&C Combined-Arms Lane RTS',
-    tag: '1 M41 Tank + 3 Marines vs 4 Hellbrutes · Box-Select, Kite & Airstrike',
-    controls: '1/2/3 Squad · Drag Box-Select · Right-Click Kite/Focus · Q Airstrike · V Close-Up',
+    tag: '72m Viaduct Gorge · 1 M41 Tank + 3 Marines vs Demon Vanguard',
+    controls: '1/2/3 Squad · Drag Box-Select · Right-Click Move/Focus · Q Airstrike · V Camera',
   },
   {
     id: 'canyon_blitz',
@@ -89,19 +91,28 @@ export const SLICE_CATALOG = [
     code: 'S2',
     name: 'Iron Canyon Blitz',
     genre: '3rd-Person PS2 Armored Tank Action',
-    tag: 'Blood-Extruded Basalt Canyon · WASD Drive + Shift Nitro + 360 Mouse Turret',
+    tag: '124m Stepped Basalt Canyon & Tunnels · WASD Drive + Nitro + 360° Turret',
     controls: 'WASD Drive Tank · Shift Turbine Nitro · Aim Mouse + Click Fire 90mm · Q Salvo',
   },
 ];
 
 export const DIALOGUE_CATALOG = [
-  { id: 'dlg_overpass', kind: 'scene', sceneId: 'studio_overpass_codec', sliceIdx: 0, voiceId: 0, code: 'D1', name: 'Overpass Tactical Parley', tag: 'Dual-Portrait Codec · [1]/[2] Ordnance Choice -> Live Strike/Napalm' },
-  { id: 'dlg_canyon',   kind: 'scene', sceneId: 'studio_canyon_brief',   sliceIdx: 1, voiceId: 3, code: 'D2', name: 'Iron Canyon Intercept',    tag: 'Occult vs Tanker Codec · Branching Artillery / Chase Cam Choice' },
-  { id: 'bark_vance',   kind: 'bark',  barkId: 'bark_vance_brass',       voiceId: 0,  code: 'V0', name: 'Gen. Vance · Command Brass', tag: '132 Hz FM Baritone Synth (Blood PCM) + PiP Radio Bark' },
-  { id: 'bark_kowalski',kind: 'bark',  barkId: 'bark_kowalski_tac',      voiceId: 1,  code: 'V1', name: 'Sgt. Kowalski · Intercom',   tag: '234 Hz CVC Tanker Formant Synth + PiP Radio Bark' },
-  { id: 'bark_malakor', kind: 'bark',  barkId: 'bark_malakor_rift',      voiceId: 2,  code: 'V2', name: 'Lord Malakor · Overlord',    tag: '86 Hz Sub-Bass Molten Growl Synth + PiP Radio Bark' },
-  { id: 'bark_vexia',   kind: 'bark',  barkId: 'bark_vexia_coven',       voiceId: 3,  code: 'V3', name: 'Warlock Vexia · Coven',      tag: '368 Hz Occult Fifth Harmonic Synth + PiP Radio Bark' },
+  { id: 'dlg_overpass',  kind: 'scene', sceneId: 'studio_overpass_codec', sliceIdx: 0, voiceId: 0, code: 'D1', name: 'Overpass Tactical Parley',  tag: 'Dual-Portrait Codec · [1]/[2] Ordnance Choice -> Live Strike/Napalm' },
+  { id: 'dlg_canyon',    kind: 'scene', sceneId: 'studio_canyon_brief',   sliceIdx: 1, voiceId: 3, code: 'D2', name: 'Iron Canyon Intercept',     tag: 'Occult vs Tanker Codec · Branching Artillery / Chase Cam Choice' },
+  { id: 'bark_vance',    kind: 'bark',  barkId: 'bark_vance_brass',       voiceId: 0,  code: 'V0', name: 'Gen. Vance · Command Brass', tag: '132 Hz FM Baritone Synth (Blood PCM) + PiP Radio Bark' },
+  { id: 'bark_kowalski', kind: 'bark',  barkId: 'bark_kowalski_tac',      voiceId: 1,  code: 'V1', name: 'Sgt. Kowalski · Intercom',   tag: '234 Hz CVC Tanker Formant Synth + PiP Radio Bark' },
+  { id: 'bark_malakor',  kind: 'bark',  barkId: 'bark_malakor_rift',      voiceId: 2,  code: 'V2', name: 'Lord Malakor · Overlord',    tag: '86 Hz Sub-Bass Molten Growl Synth + PiP Radio Bark' },
+  { id: 'bark_vexia',    kind: 'bark',  barkId: 'bark_vexia_coven',       voiceId: 3,  code: 'V3', name: 'Warlock Vexia · Coven',      tag: '368 Hz Occult Fifth Harmonic Synth + PiP Radio Bark' },
 ];
+
+function sunDirToAngles(dir) {
+  const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  const nx = dir[0] / l, ny = Math.max(-1, Math.min(1, dir[1] / l)), nz = dir[2] / l;
+  return {
+    azimuth: Math.round((Math.atan2(nx, nz) * 180) / Math.PI),
+    elevation: Math.max(12, Math.min(84, Math.round((Math.asin(ny) * 180) / Math.PI))),
+  };
+}
 
 const QUAD_VS = `#version 300 es
 precision highp float;
@@ -157,6 +168,7 @@ uniform int uMode;
 uniform float uUseLut;
 uniform vec2 uOutRes;
 uniform vec2 uSceneRes;
+uniform vec2 uNearFar;
 uniform float uTime;
 uniform float uMix;
 uniform float uBloomAmt;
@@ -188,14 +200,14 @@ float bayer4(vec2 px) {
 
 float linearDepth(vec2 uv) {
   float z = texture(uSceneDepth, uv).r * 2.0 - 1.0;
-  float n = 0.3, f = 180.0;
+  float n = uNearFar.x;
+  float f = uNearFar.y;
   float lin = (2.0 * n * f) / max(0.001, f + n - z * (f - n));
-  return clamp(lin / 90.0, 0.0, 1.0);
+  return clamp(lin / 110.0, 0.0, 1.0);
 }
 
 vec3 applyBloodLut(vec3 c) {
   if (uUseLut < 0.5) return c;
-  // Scale 0..1 to texel centers of 16x16x16 3D texture
   vec3 uvw = clamp(c, 0.0, 1.0) * (15.0 / 16.0) + (0.5 / 16.0);
   return texture(uLut3D, uvw).rgb;
 }
@@ -244,7 +256,7 @@ float sobelEdge(vec2 uv) {
 
   float gxD = -dNW - 2.0*dW - dSW + dNE + 2.0*dE + dSE;
   float gyD = -dNW - 2.0*dN - dNE + dSW + 2.0*dS + dSE;
-  float depthEdge = smoothstep(0.012, 0.038, length(vec2(gxD, gyD)));
+  float depthEdge = smoothstep(0.014, 0.042, length(vec2(gxD, gyD)));
 
   float lN = luma(texture(uSceneColor, uv + vec2(0.0, -t.y)).rgb);
   float lS = luma(texture(uSceneColor, uv + vec2(0.0,  t.y)).rgb);
@@ -252,14 +264,14 @@ float sobelEdge(vec2 uv) {
   float lE = luma(texture(uSceneColor, uv + vec2( t.x, 0.0)).rgb);
   float lumaEdge = smoothstep(0.16, 0.36, length(vec2(lE - lW, lS - lN)));
 
-  float skyMask = 1.0 - smoothstep(0.88, 0.99, dN);
+  float skyMask = 1.0 - smoothstep(0.84, 0.98, dN);
   return clamp(max(depthEdge, lumaEdge * 0.58) * skyMask, 0.0, 1.0);
 }
 
 void main() {
   vec2 uv = vUv;
   vec3 rawBase = sampleSceneFXAA(uv);
-  vec3 bloom = texture(uBloomTex, uv).rgb;
+  vec3 bloom = (uBloomAmt > 0.005 || uSplitX > 0.0) ? texture(uBloomTex, uv).rgb : vec3(0.0);
   vec3 baseline = clamp(rawBase + bloom * 0.25, 0.0, 1.0);
 
   if (uSplitX > 0.0) {
@@ -374,16 +386,63 @@ export class ArteryPipelineManager {
     this.shaderIdx = 0;
     this.lightingIdx = 0;
     this.activeFxIdx = 0;
-    this.inspectedModelId = null; // null = live game slice, else model turntable!
+    this.inspectedModelId = null; // null = live game slice, else Hangar Look-Dev Turntable!
     this.meshDebugMode = 0;       // 0=TexturedLit, 1=WireframeOverlay, 2=WorldNormals, 3=ClaySculpt
 
     this.splitEnabled = false;
     this.splitX = 0.50;
 
-    this.votes = this._loadJson('artery_votes_v1', {});
+    // Clean up retired voting storage key once at boot
+    try { localStorage.removeItem('artery_votes_v1'); } catch {}
+
     this.overrides = this._loadJson('artery_shader_overrides_v1', {});
+    this.lightOverrides = this._loadJson('artery_light_overrides_v1', {});
     this.vfxTunables = this._loadJson('artery_vfx_tune_v1', { fire: 1.0, smoke: 1.0, wind: 1.0, ash: 1.0 });
 
+    // Live interactive workbench states across tabs
+    this.fxAutoRepeat = false;
+    this.turntable = {
+      animState: 1,     // 0=Idle, 1=Run, 2=Attack, 7=Cheer
+      autoSpin: true,
+      spinSpeed: 0.55,
+      stageLight: 1.0,
+      userZoom: 1.0,
+      resetSeq: 0,
+    };
+    this.audioOpts = {
+      pitch: 1.0,
+      volume: 0.30,
+      loop: false,
+    };
+    this.simOpts = {
+      paused: false,
+      speed: 1.0,
+      stepOnce: 0,
+    };
+
+    // Cached zero-GC merged shader & lighting descriptors
+    this._shaderDirty = true;
+    this._cachedShader = null;
+    this._lightDirty = true;
+    this._cachedLight = {
+      id: '',
+      code: '',
+      name: '',
+      tag: '',
+      sunDir: new Float32Array(3),
+      sunCol: new Float32Array(3),
+      skyTop: new Float32Array(3),
+      skyHor: new Float32Array(3),
+      fogCol: new Float32Array(3),
+      fireInt: 1.0,
+      fogDensity: 1.0,
+      sunAzimuth: -49,
+      sunElevation: 40,
+      sunIntensity: 1.0,
+    };
+
+    this.nearPlane = 0.3;
+    this.farPlane = 480.0;
     this.sceneW = 0; this.sceneH = 0;
     this.bloomW = 0; this.bloomH = 0;
     this.lastFilterNearest = null;
@@ -418,7 +477,7 @@ export class ArteryPipelineManager {
     this.uComp = {};
     for (const k of [
       'uSceneColor','uSceneDepth','uBloomTex','uLut3D','uMode','uUseLut',
-      'uOutRes','uSceneRes','uTime','uMix','uBloomAmt','uGritAmt','uSplitX','uNearest',
+      'uOutRes','uSceneRes','uNearFar','uTime','uMix','uBloomAmt','uGritAmt','uSplitX','uNearest',
     ]) {
       this.uComp[k] = gl.getUniformLocation(this.progComp, k);
     }
@@ -433,10 +492,13 @@ export class ArteryPipelineManager {
     this.bloomTexB = gl.createTexture();
     this.bloomFboB = gl.createFramebuffer();
 
-    // Fallback 1x1x1 3D LUT texture until Blood WASM LUTs upload
     this.dummyLut3D = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, this.dummyLut3D);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
+
+    this.blackTex2D = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.blackTex2D);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
   }
 
   uploadBloodLuts(lutBytesList) {
@@ -455,42 +517,102 @@ export class ArteryPipelineManager {
   }
 
   getActiveShader() {
+    if (!this._shaderDirty && this._cachedShader) return this._cachedShader;
     const base = this.shaders[this.shaderIdx] || this.shaders[0];
     const ov = this.overrides[base.id] || {};
-    return {
+    this._cachedShader = {
       ...base,
       resScale: ov.resScale ?? base.resScale,
       bloom: ov.bloom ?? base.bloom,
       grit: ov.grit ?? base.grit,
       mix: ov.mix ?? base.mix,
     };
+    this._shaderDirty = false;
+    return this._cachedShader;
   }
 
   getActiveLighting() {
-    return this.lightings[this.lightingIdx] || this.lightings[0];
+    if (!this._lightDirty) return this._cachedLight;
+    const base = this.lightings[this.lightingIdx] || this.lightings[0];
+    const defAng = sunDirToAngles(base.sunDir);
+    const ov = this.lightOverrides[base.id] || {};
+    const az = ov.sunAzimuth ?? defAng.azimuth;
+    const el = ov.sunElevation ?? defAng.elevation;
+    const sunInt = ov.sunIntensity ?? 1.0;
+    const fogDens = ov.fogDensity ?? 1.0;
+    const fireInt = ov.fireInt ?? base.fireInt;
+
+    const azR = (az * Math.PI) / 180;
+    const elR = (el * Math.PI) / 180;
+    const ce = Math.cos(elR);
+    const out = this._cachedLight;
+    out.id = base.id;
+    out.code = base.code;
+    out.name = base.name;
+    out.tag = base.tag;
+    out.sunDir[0] = Math.sin(azR) * ce;
+    out.sunDir[1] = Math.sin(elR);
+    out.sunDir[2] = Math.cos(azR) * ce;
+    out.sunCol[0] = base.sunCol[0] * sunInt;
+    out.sunCol[1] = base.sunCol[1] * sunInt;
+    out.sunCol[2] = base.sunCol[2] * sunInt;
+    out.skyTop[0] = base.skyTop[0]; out.skyTop[1] = base.skyTop[1]; out.skyTop[2] = base.skyTop[2];
+    out.skyHor[0] = base.skyHor[0]; out.skyHor[1] = base.skyHor[1]; out.skyHor[2] = base.skyHor[2];
+    out.fogCol[0] = base.fogCol[0]; out.fogCol[1] = base.fogCol[1]; out.fogCol[2] = base.fogCol[2];
+    out.fireInt = fireInt;
+    out.fogDensity = fogDens;
+    out.sunAzimuth = az;
+    out.sunElevation = el;
+    out.sunIntensity = sunInt;
+    this._lightDirty = false;
+    return out;
   }
 
-  setShaderIndex(i) { this.shaderIdx = ((i % this.shaders.length) + this.shaders.length) % this.shaders.length; }
-  setShaderById(id) { const i = this.shaders.findIndex((s) => s.id === id); if (i >= 0) this.shaderIdx = i; }
-  setLightingById(id) { const i = this.lightings.findIndex((l) => l.id === id); if (i >= 0) this.lightingIdx = i; }
-
-  setVote(itemId, vote) {
-    if (this.votes[itemId] === vote) delete this.votes[itemId];
-    else this.votes[itemId] = vote;
-    this._saveJson('artery_votes_v1', this.votes);
+  setShaderIndex(i) {
+    this.shaderIdx = ((i % this.shaders.length) + this.shaders.length) % this.shaders.length;
+    this._shaderDirty = true;
+  }
+  setShaderById(id) {
+    const i = this.shaders.findIndex((s) => s.id === id);
+    if (i >= 0) { this.shaderIdx = i; this._shaderDirty = true; }
+  }
+  setLightingIndex(i) {
+    this.lightingIdx = ((i % this.lightings.length) + this.lightings.length) % this.lightings.length;
+    this._lightDirty = true;
+  }
+  setLightingById(id) {
+    const i = this.lightings.findIndex((l) => l.id === id);
+    if (i >= 0) { this.lightingIdx = i; this._lightDirty = true; }
   }
 
   setOverride(key, val) {
     const base = this.shaders[this.shaderIdx];
     if (!this.overrides[base.id]) this.overrides[base.id] = {};
     this.overrides[base.id][key] = val;
+    this._shaderDirty = true;
     this._saveJson('artery_shader_overrides_v1', this.overrides);
   }
 
   resetActiveOverrides() {
     const base = this.shaders[this.shaderIdx];
     delete this.overrides[base.id];
+    this._shaderDirty = true;
     this._saveJson('artery_shader_overrides_v1', this.overrides);
+  }
+
+  setLightOverride(key, val) {
+    const base = this.lightings[this.lightingIdx];
+    if (!this.lightOverrides[base.id]) this.lightOverrides[base.id] = {};
+    this.lightOverrides[base.id][key] = val;
+    this._lightDirty = true;
+    this._saveJson('artery_light_overrides_v1', this.lightOverrides);
+  }
+
+  resetActiveLightOverrides() {
+    const base = this.lightings[this.lightingIdx];
+    delete this.lightOverrides[base.id];
+    this._lightDirty = true;
+    this._saveJson('artery_light_overrides_v1', this.lightOverrides);
   }
 
   setVfxTunable(key, val) {
@@ -503,24 +625,76 @@ export class ArteryPipelineManager {
     this._saveJson('artery_vfx_tune_v1', this.vfxTunables);
   }
 
-  exportEngineStack() {
-    const bucket = (list) => ({
-      liked: list.filter((x) => this.votes[x.id] === 'like').map((x) => x.id),
-      skipped: list.filter((x) => this.votes[x.id] === 'dislike').map((x) => x.id),
-    });
+  requestTurntableReset() {
+    this.turntable.userZoom = 1.0;
+    this.turntable.resetSeq++;
+  }
+
+  exportTabPreset(tab) {
+    if (tab === 'lighting') {
+      const l = this.getActiveLighting();
+      return {
+        artery: 1,
+        pipeline: 'lighting',
+        preset: l.id,
+        values: {
+          sunAzimuth: l.sunAzimuth,
+          sunElevation: l.sunElevation,
+          sunIntensity: +l.sunIntensity.toFixed(2),
+          fogDensity: +l.fogDensity.toFixed(2),
+          fireInt: +l.fireInt.toFixed(2),
+        },
+      };
+    }
+    if (tab === 'fx') {
+      const fx = this.fxList[this.activeFxIdx] || this.fxList[0];
+      return {
+        artery: 1,
+        pipeline: 'fx',
+        preset: fx.id,
+        tunables: { ...this.vfxTunables },
+      };
+    }
+    if (tab === 'models') {
+      const m = this.models.find((x) => x.id === this.inspectedModelId) || this.models[0];
+      return {
+        artery: 1,
+        pipeline: 'models',
+        model: m.id,
+        rigKey: m.rigKey,
+        viewMode: this.meshDebugMode,
+        animState: this.turntable.animState,
+      };
+    }
+    const s = this.getActiveShader();
     return {
-      engine: 'Artery v0.2.0 (Bloodlang + WebGL2 + 8K Zero-GC VFX)',
-      activeShader: this.getActiveShader(),
-      activeLighting: this.getActiveLighting().id,
-      vfxTunables: this.vfxTunables,
-      ratings: {
-        shaders: bucket(this.shaders),
-        lighting: bucket(this.lightings),
-        fx: bucket(this.fxList),
-        models: bucket(this.models),
-        audio: bucket(this.audios),
-        slices: bucket(this.slices),
+      artery: 1,
+      pipeline: 'shaders',
+      preset: s.id,
+      values: {
+        mix: +s.mix.toFixed(2),
+        bloom: +s.bloom.toFixed(2),
+        grit: +s.grit.toFixed(2),
+        resScale: +s.resScale.toFixed(2),
       },
+    };
+  }
+
+  exportEngineStack() {
+    const l = this.getActiveLighting();
+    const s = this.getActiveShader();
+    return {
+      engine: 'Artery v0.3.0 (Bloodlang + WebGL2 + Topological DQS + 8K Zero-GC VFX)',
+      shader: { id: s.id, mix: s.mix, bloom: s.bloom, grit: s.grit, resScale: s.resScale },
+      lighting: {
+        id: l.id,
+        sunAzimuth: l.sunAzimuth,
+        sunElevation: l.sunElevation,
+        sunIntensity: +l.sunIntensity.toFixed(2),
+        fogDensity: +l.fogDensity.toFixed(2),
+        fireInt: +l.fireInt.toFixed(2),
+      },
+      vfxTunables: { ...this.vfxTunables },
     };
   }
 
@@ -617,31 +791,34 @@ export class ArteryPipelineManager {
   endScenePass(canvasW, canvasH, time, rawDtMs) {
     const gl = this.gl;
     const cfg = this.getActiveShader();
+    const runBloom = cfg.bloom > 0.005 || this.splitEnabled;
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.depthMask(false);
     gl.bindVertexArray(this.quadVao);
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboA);
-    gl.viewport(0, 0, this.bloomW, this.bloomH);
-    gl.useProgram(this.progBright);
-    gl.uniform1i(this.uBrightTex, 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.sceneColorTex);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (runBloom) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboA);
+      gl.viewport(0, 0, this.bloomW, this.bloomH);
+      gl.useProgram(this.progBright);
+      gl.uniform1i(this.uBrightTex, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneColorTex);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    gl.useProgram(this.progBlur);
-    gl.uniform1i(this.uBlurTex, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboB);
-    gl.uniform2f(this.uBlurStep, 1.0 / this.bloomW, 0.0);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomTexA);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.useProgram(this.progBlur);
+      gl.uniform1i(this.uBlurTex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboB);
+      gl.uniform2f(this.uBlurStep, 1.0 / this.bloomW, 0.0);
+      gl.bindTexture(gl.TEXTURE_2D, this.bloomTexA);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboA);
-    gl.uniform2f(this.uBlurStep, 0.0, 1.0 / this.bloomH);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomTexB);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboA);
+      gl.uniform2f(this.uBlurStep, 0.0, 1.0 / this.bloomH);
+      gl.bindTexture(gl.TEXTURE_2D, this.bloomTexB);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvasW, canvasH);
@@ -655,6 +832,7 @@ export class ArteryPipelineManager {
     gl.uniform1f(this.uComp.uUseLut, hasLut ? 1.0 : 0.0);
     gl.uniform2f(this.uComp.uOutRes, canvasW, canvasH);
     gl.uniform2f(this.uComp.uSceneRes, this.sceneW, this.sceneH);
+    gl.uniform2f(this.uComp.uNearFar, this.nearPlane, this.farPlane);
     gl.uniform1f(this.uComp.uTime, time);
     gl.uniform1f(this.uComp.uMix, cfg.mix);
     gl.uniform1f(this.uComp.uBloomAmt, cfg.bloom);
@@ -667,7 +845,7 @@ export class ArteryPipelineManager {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.sceneDepthTex);
     gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomTexA);
+    gl.bindTexture(gl.TEXTURE_2D, runBloom ? this.bloomTexA : this.blackTex2D);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_3D, hasLut ? this.lutTextures[cfg.lutIdx] : this.dummyLut3D);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

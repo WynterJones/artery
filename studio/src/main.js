@@ -35,11 +35,13 @@ async function boot() {
     pipeline: renderer.pipeline,
     getBlood: () => blood,
     getAudio: () => audio,
-    onSelectSlice: (sliceIdx) => switchSlice(sliceIdx),
+    onSelectSlice: (sliceIdx, seed) => switchSlice(sliceIdx, seed),
     onTriggerFx: (fx, atCursor) => triggerFxPreset(fx, atCursor),
     onTriggerDialogue: (item) => triggerDialogueItem(item),
     onSyncVfxTunables: () => syncVfxTunables(),
+    onLayoutChange: () => renderer.invalidateSafeViewport(),
   });
+  window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
   blood = await ArteryBloodEngine.load('./assets/artery.wasm');
@@ -432,7 +434,9 @@ async function boot() {
       camLastX = e.clientX;
       camLastY = e.clientY;
       if (renderer.pipeline.inspectedModelId) {
-        renderer.turntableYaw -= dx * 0.01;
+        if (e.altKey) renderer.ttOrbitYaw -= dx * 0.009;
+        else renderer.turntableModelYaw += dx * 0.011;
+        renderer.ttOrbitPitch = Math.max(-0.08, Math.min(0.82, renderer.ttOrbitPitch + dy * 0.006));
       } else {
         renderer.camYaw -= dx * 0.007;
         renderer.camPitch = Math.max(0.20, Math.min(1.15, renderer.camPitch + dy * 0.006));
@@ -485,7 +489,12 @@ async function boot() {
 
   glCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    renderer.camDist = Math.max(8.0, Math.min(34.0, renderer.camDist + e.deltaY * 0.014));
+    if (renderer.pipeline.inspectedModelId) {
+      const tt = renderer.pipeline.turntable;
+      tt.userZoom = Math.max(0.62, Math.min(1.85, tt.userZoom + e.deltaY * 0.0011));
+      return;
+    }
+    renderer.camDist = Math.max(8.0, Math.min(36.0, renderer.camDist + e.deltaY * 0.014));
   }, { passive: false });
 
   // Keyboard shortcuts & Slice 02 WASD Tank Driving
@@ -607,15 +616,16 @@ async function boot() {
     inspectModel: (id, meshDebug = 0) => {
       renderer.pipeline.inspectedModelId = id;
       renderer.pipeline.meshDebugMode = meshDebug;
+      renderer.invalidateSafeViewport();
       studioUI.setTab('models');
     },
+    setAnimState: (st) => { renderer.pipeline.turntable.animState = Number(st); studioUI.render(); },
     setMeshDebug: (m) => { renderer.pipeline.meshDebugMode = m; studioUI.render(); },
     setSplit: (enabled, x = 0.5) => {
       renderer.pipeline.splitEnabled = Boolean(enabled);
       renderer.pipeline.splitX = x;
       studioUI.render();
     },
-    vote: (id, v) => { renderer.pipeline.setVote(id, v); studioUI.render(); },
     spawnFx: (idOrIdx, x = 0.0, z = 0.0) => {
       const idx = typeof idOrIdx === 'number'
         ? idOrIdx
@@ -676,6 +686,7 @@ async function boot() {
   updateHudDom();
 
   let acc = 0;
+  let fxRepeatTimer = 0;
   let lastTs = performance.now();
 
   function frame(now) {
@@ -685,34 +696,56 @@ async function boot() {
 
     studioDialogue.update(dt);
 
-    if (!paused && !renderer.pipeline.inspectedModelId) {
-      acc += dt;
-      let steps = 0;
-      while (acc >= FIXED_DT && steps < 4) {
+    const simOpts = renderer.pipeline.simOpts;
+    const isSimPaused = paused || simOpts.paused;
+
+    if (!renderer.pipeline.inspectedModelId) {
+      if (renderer.pipeline.fxAutoRepeat) {
+        fxRepeatTimer += dt;
+        if (fxRepeatTimer >= 2.35) {
+          fxRepeatTimer = 0;
+          const fx = renderer.pipeline.fxList[renderer.pipeline.activeFxIdx] || renderer.pipeline.fxList[0];
+          triggerFxPreset(fx, false);
+        }
+      } else {
+        fxRepeatTimer = 0;
+      }
+
+      if (simOpts.stepOnce > 0) {
+        simOpts.stepOnce--;
         feedVehicleInputToBlood();
         blood.step();
         processSimEvents(now);
-        acc -= FIXED_DT;
-        steps++;
-      }
-      syncSnapshotFromWasm();
-
-      // Auto-advance skirmish wave in Slice 01 if one side clears the bridge so look-dev stays alive
-      let alliesAlive = 0, demonsAlive = 0;
-      for (const u of units) {
-        if (!u.alive) continue;
-        if (u.team === 0) alliesAlive++;
-        else demonsAlive++;
-      }
-      if (alliesAlive === 0 || demonsAlive === 0) {
-        waveResetTimer += dt;
-        if (waveResetTimer > 2.2) {
-          waveResetTimer = 0;
-          blood.reset(blood.sliceId, blood.seed + 1);
-          syncSnapshotFromWasm();
+        syncSnapshotFromWasm();
+      } else if (!isSimPaused) {
+        acc += dt * (simOpts.speed || 1.0);
+        let steps = 0;
+        while (acc >= FIXED_DT && steps < 4) {
+          feedVehicleInputToBlood();
+          blood.step();
+          processSimEvents(now);
+          acc -= FIXED_DT;
+          steps++;
         }
-      } else {
-        waveResetTimer = 0;
+        syncSnapshotFromWasm();
+
+        // Auto-advance skirmish wave in Slice 01 if one side clears the bridge so look-dev stays alive
+        let alliesAlive = 0, demonsAlive = 0;
+        for (const u of units) {
+          if (!u.alive) continue;
+          if (u.team === 0) alliesAlive++;
+          else demonsAlive++;
+        }
+        if (alliesAlive === 0 || demonsAlive === 0) {
+          waveResetTimer += dt;
+          if (waveResetTimer > 2.2) {
+            waveResetTimer = 0;
+            blood.reset(blood.sliceId, blood.seed + 1);
+            syncSnapshotFromWasm();
+          }
+        } else {
+          waveResetTimer = 0;
+        }
       }
     }
 
@@ -727,7 +760,7 @@ async function boot() {
 
     let particleSnap = null;
     if (!renderer.pipeline.inspectedModelId) {
-      particleSnap = blood.stepAndPackParticles(paused ? 0.001 : dt, renderer.camPos);
+      particleSnap = blood.stepAndPackParticles(isSimPaused ? 0.001 : dt, renderer.camPos);
     }
 
     renderer.render(dt, {

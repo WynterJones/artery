@@ -1,536 +1,968 @@
-// Artery Engine — First-Class GPU Procedural Skeletal Animation & 3D Textured Casino Drum Module (`artery-anim.js`)
-// Zero-bone-matrix-upload vertex skinning library supporting:
-//   - Rig 1: Tactical Infantry (2-joint hip + trailing knee bend, pelvis bounce, hip/shoulder counter-twist,
-//            crouched burst-fire stance + recoil, crumpled multi-joint death, victory rifle-raise cheer)
-//   - Rig 2: Armored Hellbrute Minotaur (heavy 2-joint stomp, windup -> overhead molten great-axe cleave)
-//   - Rig 3: Main Battle Tank (360° independent turret, 90mm cannon breech recoil, hull suspension pitch/heave)
-//   - Rig 4: Infantry Assault Rifle (kinematically locked to Rig 1 crouch, lean, recoil, death & victory cheer)
-//   - Rig 5: Hellbrute Great-Axe (kinematically locked to Rig 2 waist twist & overhead cleave)
-//   - Rig 6: Gore-Stalker Hellhound Beast (predatory bounding gallop, spine flex, aerial pounce-bite lunge)
-//   - Rig 7: Abyssal Demon Warlock (levitating occult hover, sinusoidal billowing robes, dual-arm spellcast)
-//   - Rig 8: Winged Arch-Demon Overlord Boss (true 3D beating dorsal bat-wings, cloven stomp, shockwave slam)
+// Artery Engine — Hierarchical Skeletal Pose, 2-Bone Arm IK & Dual-Quaternion GPU Skinning (`artery-anim.js`)
+// Replaces spatial AABB vertex heuristics with:
+//   1. Connected-mesh topological bone weights (`layout(location=5) in vec4 aJoints; layout(location=6) in vec4 aWeights;`)
+//   2. Per-instance CPU hierarchical skeleton + 2-Bone Analytical Arm IK (evaluated ONCE per unit, zero heap allocations)
+//   3. Branchless 16-bone Dual-Quaternion GPU vertex skinning (`uBoneQr[16]`, `uBoneQd[16]`) — volume-preserving elbows/knees,
+//      zero shin/boot polygon tearing, zero candy-wrapper forearm pinching, and 1:1 kinematically welded hand weapons!
 
+export const NUM_ARTERY_BONES = 16;
+
+// Canonical Bone IDs across all Artery Rigs:
+export const BONE_PELVIS  = 0;  // Root / Pelvis / Tank Hull
+export const BONE_SPINE   = 1;  // Upper Torso / Chest / Tank Turret
+export const BONE_HEAD    = 2;  // Head & Neck / Tank 90mm Cannon Barrel
+export const BONE_THIGH_L = 3;  // Left Thigh (-Z)
+export const BONE_SHIN_L  = 4;  // Left Shin & Boot (-Z)
+export const BONE_THIGH_R = 5;  // Right Thigh (+Z)
+export const BONE_SHIN_R  = 6;  // Right Shin & Boot (+Z)
+export const BONE_ARM_L   = 7;  // Left Upper Arm (-Z)
+export const BONE_FORE_L  = 8;  // Left Forearm & Hand (-Z)
+export const BONE_ARM_R   = 9;  // Right Upper Arm (+Z)
+export const BONE_FORE_R  = 10; // Right Forearm & Hand (+Z)
+export const BONE_EXTRA_L = 11; // Arch-Demon Left Wing Inner / Warlock Robe Mid
+export const BONE_EXTRA_R = 12; // Arch-Demon Right Wing Inner / Warlock Robe Hem
+export const BONE_TIP_L   = 13; // Arch-Demon Left Wing Outer / Gore-Stalker Tail Base
+export const BONE_TIP_R   = 14; // Arch-Demon Right Wing Outer / Gore-Stalker Tail Tip
+export const BONE_WEAPON  = 15; // Attached Rifle / Molten Great-Axe
+
+// Exact calibrated Marine SCAR-H rest grip transform (shared between `placeWeaponGroups` and 2-Bone Arm IK!)
+export const MARINE_RIFLE_REST = {
+  bone: 'rifle',
+  jointId: BONE_WEAPON,
+  scale: 0.92,
+  rotYRad: -0.15,
+  translate: [0.24, 1.15, 0.14],
+};
+
+// Exact calibrated Hellbrute Great-Axe rest grip transform (welded 1:1 to Right Clawed Fist `BONE_FORE_R`!)
+export const HELLBRUTE_AXE_REST = {
+  bone: 'axe',
+  jointId: BONE_WEAPON,
+  scale: 0.94,
+  rotZRad: -0.92,
+  translate: [0.14, 0.96, 0.98],
+};
+
+// Anatomical Bone Segments & Topological Seed Specs for `assignTopologicalSkinWeights`
+export const RIG_SPECS = {
+  marine: {
+    sigma: 0.135,
+    pivots: {
+      [BONE_PELVIS]:  [ 0.00, 0.88,  0.00],
+      [BONE_SPINE]:   [ 0.00, 1.04,  0.00],
+      [BONE_HEAD]:    [ 0.02, 1.60,  0.00],
+      [BONE_THIGH_L]: [ 0.02, 0.86, -0.16],
+      [BONE_SHIN_L]:  [ 0.05, 0.48, -0.17],
+      [BONE_THIGH_R]: [ 0.02, 0.86,  0.16],
+      [BONE_SHIN_R]:  [ 0.05, 0.48,  0.17],
+      [BONE_ARM_L]:   [-0.01, 1.40, -0.21],
+      [BONE_FORE_L]:  [ 0.06, 1.14, -0.44],
+      [BONE_ARM_R]:   [-0.01, 1.40,  0.21],
+      [BONE_FORE_R]:  [ 0.06, 1.14,  0.44],
+      [BONE_WEAPON]:  [ 0.24, 1.15,  0.14],
+      handL:          [ 0.17, 0.91, -0.60],
+      handR:          [ 0.17, 0.91,  0.60],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [0.00, 0.84, 0.00],  segB: [0.00, 0.98, 0.00],  seedRadius: 0.32, filter: (x,y,z) => y >= 0.80 && y <= 1.02 && Math.abs(z) < 0.19 },
+      { id: BONE_SPINE,   segA: [0.02, 1.06, 0.00],  segB: [0.02, 1.50, 0.00],  seedRadius: 0.34, filter: (x,y,z) => y >= 1.02 && y <= 1.55 && Math.abs(z) < 0.18 },
+      { id: BONE_HEAD,    segA: [0.04, 1.64, 0.00],  segB: [0.06, 1.92, 0.00],  seedRadius: 0.26, filter: (x,y,z) => y >= 1.60 && Math.abs(z) < 0.20 },
+      { id: BONE_THIGH_L, segA: [0.02, 0.82, -0.16], segB: [0.04, 0.52, -0.17], seedRadius: 0.11, filter: (x,y,z) => z < -0.02 && Math.abs(z) < 0.34 && y >= 0.50 && y <= 0.84 },
+      { id: BONE_SHIN_L,  segA: [0.05, 0.44, -0.17], segB: [0.06, 0.04, -0.20], seedRadius: 0.13, filter: (x,y,z) => z < -0.03 && Math.abs(z) < 0.36 && y < 0.45 },
+      { id: BONE_THIGH_R, segA: [0.02, 0.82,  0.16], segB: [0.04, 0.52,  0.17], seedRadius: 0.11, filter: (x,y,z) => z >  0.02 && Math.abs(z) < 0.34 && y >= 0.50 && y <= 0.84 },
+      { id: BONE_SHIN_R,  segA: [0.05, 0.44,  0.17], segB: [0.06, 0.04,  0.20], seedRadius: 0.13, filter: (x,y,z) => z >  0.03 && Math.abs(z) < 0.36 && y < 0.45 },
+      { id: BONE_ARM_L,   segA: [-0.01,1.38, -0.24], segB: [0.05, 1.17, -0.42], seedRadius: 0.09, filter: (x,y,z) => z < -0.22 && x > -0.12 && y > 1.12 && y < 1.50 },
+      { id: BONE_FORE_L,  segA: [0.07, 1.11, -0.46], segB: [0.18, 0.88, -0.62], seedRadius: 0.10, filter: (x,y,z) => z < -0.40 && x > -0.09 && y > 0.72 && y < 1.14 },
+      { id: BONE_ARM_R,   segA: [-0.01,1.38,  0.24], segB: [0.05, 1.17,  0.42], seedRadius: 0.09, filter: (x,y,z) => z >  0.22 && x > -0.12 && y > 1.12 && y < 1.50 },
+      { id: BONE_FORE_R,  segA: [0.07, 1.11,  0.46], segB: [0.18, 0.88,  0.62], seedRadius: 0.10, filter: (x,y,z) => z >  0.40 && x > -0.09 && y > 0.72 && y < 1.14 },
+    ],
+  },
+
+  hellbrute: {
+    sigma: 0.175,
+    pivots: {
+      [BONE_PELVIS]:  [ 0.00, 1.04,  0.00],
+      [BONE_SPINE]:   [-0.04, 1.24,  0.00],
+      [BONE_HEAD]:    [ 0.06, 2.02,  0.00],
+      [BONE_THIGH_L]: [ 0.00, 1.00, -0.30],
+      [BONE_SHIN_L]:  [-0.06, 0.50, -0.34],
+      [BONE_THIGH_R]: [ 0.00, 1.00,  0.30],
+      [BONE_SHIN_R]:  [-0.06, 0.50,  0.34],
+      [BONE_ARM_L]:   [-0.06, 1.72, -0.44],
+      [BONE_FORE_L]:  [ 0.04, 1.36, -0.78],
+      [BONE_ARM_R]:   [-0.06, 1.72,  0.44],
+      [BONE_FORE_R]:  [ 0.04, 1.36,  0.78],
+      [BONE_WEAPON]:  [ 0.04, 1.36,  0.78],
+      handL:          [ 0.14, 0.96, -0.98],
+      handR:          [ 0.14, 0.96,  0.98],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [0.00, 0.98, 0.00],   segB: [0.00, 1.18, 0.00],   seedRadius: 0.46, filter: (x,y,z) => y >= 0.94 && y <= 1.22 && Math.abs(z) < 0.32 },
+      { id: BONE_SPINE,   segA: [-0.02,1.26, 0.00],   segB: [-0.02,1.92, 0.00],   seedRadius: 0.50, filter: (x,y,z) => y >= 1.24 && y <= 1.98 && Math.abs(z) < 0.34 },
+      { id: BONE_HEAD,    segA: [0.08, 2.06, 0.00],   segB: [0.18, 2.48, 0.00],   seedRadius: 0.42, filter: (x,y,z) => y >= 2.04 },
+      { id: BONE_THIGH_L, segA: [0.00, 0.94, -0.30],  segB: [-0.04,0.56, -0.34],  seedRadius: 0.16, filter: (x,y,z) => z < -0.05 && Math.abs(z) < 0.58 && y >= 0.52 && y <= 0.96 },
+      { id: BONE_SHIN_L,  segA: [-0.06,0.46, -0.35],  segB: [-0.04,0.06, -0.41],  seedRadius: 0.18, filter: (x,y,z) => z < -0.08 && Math.abs(z) < 0.64 && y < 0.48 },
+      { id: BONE_THIGH_R, segA: [0.00, 0.94,  0.30],  segB: [-0.04,0.56,  0.34],  seedRadius: 0.16, filter: (x,y,z) => z >  0.05 && Math.abs(z) < 0.58 && y >= 0.52 && y <= 0.96 },
+      { id: BONE_SHIN_R,  segA: [-0.06,0.46,  0.35],  segB: [-0.04,0.06,  0.41],  seedRadius: 0.18, filter: (x,y,z) => z >  0.08 && Math.abs(z) < 0.64 && y < 0.48 },
+      { id: BONE_ARM_L,   segA: [-0.06,1.70, -0.48],  segB: [0.02, 1.40, -0.74],  seedRadius: 0.15, filter: (x,y,z) => z < -0.44 && y >= 1.36 && y <= 2.02 },
+      { id: BONE_FORE_L,  segA: [0.05, 1.32, -0.80],  segB: [0.14, 0.92, -1.02],  seedRadius: 0.16, filter: (x,y,z) => z < -0.68 && y >= 0.76 && y < 1.36 },
+      { id: BONE_ARM_R,   segA: [-0.06,1.70,  0.48],  segB: [0.02, 1.40,  0.74],  seedRadius: 0.15, filter: (x,y,z) => z >  0.44 && y >= 1.36 && y <= 2.02 },
+      { id: BONE_FORE_R,  segA: [0.05, 1.32,  0.80],  segB: [0.14, 0.92,  1.02],  seedRadius: 0.16, filter: (x,y,z) => z >  0.68 && y >= 0.76 && y < 1.36 },
+    ],
+  },
+
+  goreStalker: {
+    sigma: 0.135,
+    pivots: {
+      [BONE_PELVIS]:  [-0.02, 0.76,  0.00],
+      [BONE_SPINE]:   [ 0.14, 0.92,  0.00],
+      [BONE_HEAD]:    [ 0.36, 1.34,  0.00],
+      [BONE_THIGH_L]: [ 0.02, 0.72, -0.20],
+      [BONE_SHIN_L]:  [ 0.14, 0.36, -0.23],
+      [BONE_THIGH_R]: [ 0.02, 0.72,  0.20],
+      [BONE_SHIN_R]:  [ 0.14, 0.36,  0.23],
+      [BONE_ARM_L]:   [ 0.16, 1.04, -0.38],
+      [BONE_FORE_L]:  [ 0.18, 0.74, -0.64],
+      [BONE_ARM_R]:   [ 0.16, 1.04,  0.38],
+      [BONE_FORE_R]:  [ 0.18, 0.74,  0.64],
+      [BONE_TIP_L]:   [-0.24, 0.78,  0.00],
+      [BONE_TIP_R]:   [-0.54, 0.94,  0.00],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [-0.14,0.72, 0.00],  segB: [0.10, 0.84, 0.00],  seedRadius: 0.13, filter: (x,y,z) => x > -0.22 && x < 0.16 && y >= 0.64 && y <= 0.92 && Math.abs(z) < 0.24 },
+      { id: BONE_SPINE,   segA: [0.14, 0.90, 0.00],  segB: [0.34, 1.24, 0.00],  seedRadius: 0.16, filter: (x,y,z) => x >= 0.06 && y >= 0.86 && y <= 1.32 && Math.abs(z) < 0.32 },
+      { id: BONE_HEAD,    segA: [0.38, 1.34, 0.00],  segB: [0.68, 1.64, 0.00],  seedRadius: 0.18, filter: (x,y,z) => x >= 0.24 && y >= 1.30 },
+      { id: BONE_THIGH_L, segA: [0.02, 0.68, -0.20], segB: [0.12, 0.40, -0.23], seedRadius: 0.10, filter: (x,y,z) => z < -0.04 && z > -0.44 && y >= 0.38 && y <= 0.72 && x > -0.22 },
+      { id: BONE_SHIN_L,  segA: [0.14, 0.34, -0.23], segB: [0.19, 0.05, -0.27], seedRadius: 0.12, filter: (x,y,z) => z < -0.06 && z > -0.46 && y < 0.36 },
+      { id: BONE_THIGH_R, segA: [0.02, 0.68,  0.20], segB: [0.12, 0.40,  0.23], seedRadius: 0.10, filter: (x,y,z) => z >  0.04 && z <  0.44 && y >= 0.38 && y <= 0.72 && x > -0.22 },
+      { id: BONE_SHIN_R,  segA: [0.14, 0.34,  0.23], segB: [0.19, 0.05,  0.27], seedRadius: 0.12, filter: (x,y,z) => z >  0.06 && z <  0.46 && y < 0.36 },
+      { id: BONE_ARM_L,   segA: [0.16, 1.02, -0.40], segB: [0.18, 0.78, -0.62], seedRadius: 0.11, filter: (x,y,z) => z < -0.38 && y >= 0.74 && y <= 1.18 },
+      { id: BONE_FORE_L,  segA: [0.18, 0.72, -0.66], segB: [0.19, 0.46, -0.82], seedRadius: 0.12, filter: (x,y,z) => z < -0.58 && y < 0.76 },
+      { id: BONE_ARM_R,   segA: [0.16, 1.02,  0.40], segB: [0.18, 0.78,  0.62], seedRadius: 0.11, filter: (x,y,z) => z >  0.38 && y >= 0.74 && y <= 1.18 },
+      { id: BONE_FORE_R,  segA: [0.18, 0.72,  0.66], segB: [0.19, 0.46,  0.82], seedRadius: 0.12, filter: (x,y,z) => z >  0.58 && y < 0.76 },
+      { id: BONE_TIP_L,   segA: [-0.26,0.78,  0.00], segB: [-0.52,0.92,  0.00], seedRadius: 0.11, filter: (x,y,z) => x < -0.24 && x >= -0.56 },
+      { id: BONE_TIP_R,   segA: [-0.56,0.95,  0.00], segB: [-0.84,1.12,  0.00], seedRadius: 0.12, filter: (x,y,z) => x < -0.54 },
+    ],
+  },
+
+  demonWarlock: {
+    sigma: 0.165,
+    pivots: {
+      [BONE_PELVIS]:  [ 0.00, 1.14,  0.00],
+      [BONE_SPINE]:   [ 0.04, 1.36,  0.00],
+      [BONE_HEAD]:    [ 0.06, 1.96,  0.00],
+      [BONE_ARM_L]:   [ 0.04, 1.62, -0.30],
+      [BONE_FORE_L]:  [ 0.10, 1.36, -0.52],
+      [BONE_ARM_R]:   [ 0.04, 1.62,  0.30],
+      [BONE_FORE_R]:  [ 0.10, 1.36,  0.52],
+      [BONE_EXTRA_L]: [-0.06, 0.86,  0.00],
+      [BONE_EXTRA_R]: [-0.16, 0.44,  0.00],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [0.00, 0.96, 0.00],  segB: [0.02, 1.28, 0.00],  seedRadius: 0.42, filter: (x,y,z) => y >= 0.92 && y <= 1.32 && Math.abs(z) < 0.24 },
+      { id: BONE_SPINE,   segA: [0.06, 1.36, 0.00],  segB: [0.06, 1.88, 0.00],  seedRadius: 0.44, filter: (x,y,z) => y >= 1.32 && y <= 1.92 && Math.abs(z) < 0.23 },
+      { id: BONE_HEAD,    segA: [0.08, 1.98, 0.00],  segB: [0.16, 2.38, 0.00],  seedRadius: 0.32, filter: (x,y,z) => y >= 1.94 },
+      { id: BONE_ARM_L,   segA: [0.04, 1.60, -0.32], segB: [0.09, 1.38, -0.50], seedRadius: 0.11, filter: (x,y,z) => z < -0.28 && y >= 1.34 && y <= 1.84 },
+      { id: BONE_FORE_L,  segA: [0.11, 1.34, -0.54], segB: [0.16, 1.10, -0.72], seedRadius: 0.12, filter: (x,y,z) => z < -0.50 && y >= 0.96 && y < 1.38 },
+      { id: BONE_ARM_R,   segA: [0.04, 1.60,  0.32], segB: [0.09, 1.38,  0.50], seedRadius: 0.11, filter: (x,y,z) => z >  0.28 && y >= 1.34 && y <= 1.84 },
+      { id: BONE_FORE_R,  segA: [0.11, 1.34,  0.54], segB: [0.16, 1.10,  0.72], seedRadius: 0.12, filter: (x,y,z) => z >  0.50 && y >= 0.96 && y < 1.38 },
+      { id: BONE_EXTRA_L, segA: [-0.08,0.86,  0.00], segB: [-0.14,0.52,  0.00], seedRadius: 0.24, filter: (x,y,z) => y >= 0.46 && y < 0.90 && Math.abs(z) < 0.44 },
+      { id: BONE_EXTRA_R, segA: [-0.18,0.42,  0.00], segB: [-0.22,0.06,  0.00], seedRadius: 0.26, filter: (x,y,z) => y < 0.46 && Math.abs(z) < 0.46 },
+    ],
+  },
+
+  archDemon: {
+    sigma: 0.22,
+    pivots: {
+      [BONE_PELVIS]:  [ 0.12, 1.24,  0.00],
+      [BONE_SPINE]:   [ 0.12, 1.56,  0.00],
+      [BONE_HEAD]:    [ 0.24, 2.72,  0.00],
+      [BONE_THIGH_L]: [ 0.12, 1.20, -0.34],
+      [BONE_SHIN_L]:  [ 0.12, 0.60, -0.42],
+      [BONE_THIGH_R]: [ 0.12, 1.20,  0.34],
+      [BONE_SHIN_R]:  [ 0.12, 0.60,  0.42],
+      [BONE_ARM_L]:   [ 0.12, 2.14, -0.52],
+      [BONE_FORE_L]:  [ 0.11, 1.62, -0.92],
+      [BONE_ARM_R]:   [ 0.12, 2.14,  0.52],
+      [BONE_FORE_R]:  [ 0.11, 1.62,  0.92],
+      [BONE_EXTRA_L]: [-0.26, 2.12, -0.56],
+      [BONE_EXTRA_R]: [-0.26, 2.12,  0.56],
+      [BONE_TIP_L]:   [-0.64, 2.24, -1.24],
+      [BONE_TIP_R]:   [-0.64, 2.24,  1.24],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [0.22, 1.14, 0.00],   segB: [0.22, 1.48, 0.00],   seedRadius: 0.68, filter: (x,y,z) => y >= 1.08 && y <= 1.52 && Math.abs(z) < 0.42 && x > -0.24 },
+      { id: BONE_SPINE,   segA: [0.24, 1.56, 0.00],   segB: [0.24, 2.60, 0.00],   seedRadius: 0.72, filter: (x,y,z) => y >= 1.52 && y <= 2.66 && Math.abs(z) < 0.44 && x > -0.20 },
+      { id: BONE_HEAD,    segA: [0.26, 2.72, 0.00],   segB: [0.34, 3.24, 0.00],   seedRadius: 0.65, filter: (x,y,z) => y >= 2.70 && x > -0.15 },
+      { id: BONE_THIGH_L, segA: [0.12, 1.14, -0.34],  segB: [0.12, 0.66, -0.40],  seedRadius: 0.18, filter: (x,y,z) => z < -0.06 && Math.abs(z) < 0.68 && y >= 0.62 && y <= 1.18 },
+      { id: BONE_SHIN_L,  segA: [0.12, 0.56, -0.42],  segB: [0.13, 0.08, -0.48],  seedRadius: 0.22, filter: (x,y,z) => z < -0.10 && Math.abs(z) < 0.74 && y < 0.60 },
+      { id: BONE_THIGH_R, segA: [0.12, 1.14,  0.34],  segB: [0.12, 0.66,  0.40],  seedRadius: 0.18, filter: (x,y,z) => z >  0.06 && Math.abs(z) < 0.68 && y >= 0.62 && y <= 1.18 },
+      { id: BONE_SHIN_R,  segA: [0.12, 0.56,  0.42],  segB: [0.13, 0.08,  0.48],  seedRadius: 0.22, filter: (x,y,z) => z >  0.10 && Math.abs(z) < 0.74 && y < 0.60 },
+      { id: BONE_ARM_L,   segA: [0.12, 2.10, -0.56],  segB: [0.11, 1.68, -0.88],  seedRadius: 0.18, filter: (x,y,z) => z < -0.52 && x > -0.18 && y >= 1.64 && y <= 2.42 },
+      { id: BONE_FORE_L,  segA: [0.11, 1.58, -0.94],  segB: [0.13, 1.18, -1.06],  seedRadius: 0.18, filter: (x,y,z) => z < -0.74 && x > -0.16 && y >= 0.98 && y < 1.64 },
+      { id: BONE_ARM_R,   segA: [0.12, 2.10,  0.56],  segB: [0.11, 1.68,  0.88],  seedRadius: 0.18, filter: (x,y,z) => z >  0.52 && x > -0.18 && y >= 1.64 && y <= 2.42 },
+      { id: BONE_FORE_R,  segA: [0.11, 1.58,  0.94],  segB: [0.13, 1.18,  1.06],  seedRadius: 0.18, filter: (x,y,z) => z >  0.74 && x > -0.16 && y >= 0.98 && y < 1.64 },
+      { id: BONE_EXTRA_L, segA: [-0.28,2.14, -0.58],  segB: [-0.62,2.28, -1.20],  seedRadius: 0.24, filter: (x,y,z) => z < -0.50 && x < -0.20 && y >= 1.56, forbid: (x,y,z) => y < 1.28 || (x > 0.04 && Math.abs(z) < 1.15) },
+      { id: BONE_EXTRA_R, segA: [-0.28,2.14,  0.58],  segB: [-0.62,2.28,  1.20],  seedRadius: 0.24, filter: (x,y,z) => z >  0.50 && x < -0.20 && y >= 1.56, forbid: (x,y,z) => y < 1.28 || (x > 0.04 && Math.abs(z) < 1.15) },
+      { id: BONE_TIP_L,   segA: [-0.64,2.24, -1.24],  segB: [-0.74,2.12, -1.80],  seedRadius: 0.26, filter: (x,y,z) => z < -1.16 && x < -0.35 && y >= 1.56, forbid: (x,y,z) => y < 1.28 || (x > 0.04 && Math.abs(z) < 1.15) },
+      { id: BONE_TIP_R,   segA: [-0.64,2.24,  1.24],  segB: [-0.74,2.12,  1.80],  seedRadius: 0.26, filter: (x,y,z) => z >  1.16 && x < -0.35 && y >= 1.56, forbid: (x,y,z) => y < 1.28 || (x > 0.04 && Math.abs(z) < 1.15) },
+    ],
+  },
+};
+
+// Branchless 4-Bone Dual-Quaternion Vertex Skinning GLSL!
+// Note: Static props/environments (`uRigType == 0`) bypass skinning in 1 branch so static VAOs don't need joint buffers enabled.
 export const ARTERY_SKIN_GLSL = `
-uniform int uRigType;      // 0=static, 1=Marine, 2=Hellbrute, 3=Tank, 4=Rifle, 5=GreatAxe, 6=GoreStalker, 7=Warlock, 8=ArchDemon
-uniform int uAnimState;    // 0=idle, 1=run, 2=attack, 3=ability, 4=hit, 5=stun, 6=dead, 7=victory
-uniform float uAnimT;
-uniform float uPhase;
-uniform float uTurretDelta;
-uniform float uRecoil;
+layout(location=5) in vec4 aJoints;
+layout(location=6) in vec4 aWeights;
 
-vec3 rotXLocal(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
-vec3 rotZ(vec3 v, float a)      { float c = cos(a), s = sin(a); return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
-vec3 rotYLocal(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c); }
+uniform int uRigType; // 0 = static prop/world, >0 = 16-bone Dual-Quaternion skinned rig
+uniform vec4 uBoneQr[16];
+uniform vec4 uBoneQd[16];
 
-// Authentic 2-joint bipedal leg solver (hip swing + trailing/recovery knee flexion on BOTH legs!)
-// Strictly masked to the pelvis/leg lateral column (inLegColumn) so wide A-pose hands, claws & wings NEVER double-skin with legs!
-void applyBipedLegs(
-  vec3 inP, inout vec3 p, inout vec3 n,
-  float hipY, float kneeY, float hipZAbs,
-  float strideAmp, float kneeBendAmp, float crouchKnee
-) {
-  float inLegColumn = 1.0 - smoothstep(hipZAbs * 1.68, hipZAbs * 2.28, abs(inP.z));
-  float wLeg = smoothstep(hipY + 0.06, hipY - 0.12, inP.y) * inLegColumn;
-  if (wLeg < 0.001) return;
-  float sideL = smoothstep(-0.01, -0.07, inP.z);
-  float sideR = smoothstep(0.01, 0.07, inP.z);
-  float phaseL = uPhase;
-  float phaseR = uPhase + 3.14159265;
+vec3 dqRotVec(vec4 q, vec3 v) {
+  return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
 
-  float hipL = 0.0, hipR = 0.0, kneeL = 0.0, kneeR = 0.0;
-  if (uAnimState == 1) {
-    hipL = sin(phaseL) * strideAmp;
-    hipR = sin(phaseR) * strideAmp;
-    // Knee flexes sharply as leg passes backward and lifts forward through swing recovery!
-    kneeL = -max(0.0, -cos(phaseL + 0.35)) * kneeBendAmp - max(0.0, hipL) * 0.35;
-    kneeR = -max(0.0, -cos(phaseR + 0.35)) * kneeBendAmp - max(0.0, hipR) * 0.35;
-  } else if (uAnimState == 2 && crouchKnee > 0.01) {
-    // Braced staggered firing crouch!
+void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
+  if (uRigType == 0) {
+    p = inP;
+    n = inN;
+    return;
+  }
+
+  float wSum = aWeights.x + aWeights.y + aWeights.z + aWeights.w;
+  if (wSum < 0.0001) {
+    p = inP;
+    n = inN;
+    return;
+  }
+
+  int j0 = clamp(int(aJoints.x + 0.5), 0, 15);
+  int j1 = clamp(int(aJoints.y + 0.5), 0, 15);
+  int j2 = clamp(int(aJoints.z + 0.5), 0, 15);
+  int j3 = clamp(int(aJoints.w + 0.5), 0, 15);
+
+  vec4 qRef = uBoneQr[j0];
+  float s1 = (dot(uBoneQr[j1], qRef) < 0.0) ? -1.0 : 1.0;
+  float s2 = (dot(uBoneQr[j2], qRef) < 0.0) ? -1.0 : 1.0;
+  float s3 = (dot(uBoneQr[j3], qRef) < 0.0) ? -1.0 : 1.0;
+
+  vec4 br = qRef * aWeights.x
+          + uBoneQr[j1] * (aWeights.y * s1)
+          + uBoneQr[j2] * (aWeights.z * s2)
+          + uBoneQr[j3] * (aWeights.w * s3);
+  vec4 bd = uBoneQd[j0] * aWeights.x
+          + uBoneQd[j1] * (aWeights.y * s1)
+          + uBoneQd[j2] * (aWeights.z * s2)
+          + uBoneQd[j3] * (aWeights.w * s3);
+
+  float norm = length(br);
+  if (norm < 1e-5) {
+    p = inP;
+    n = inN;
+    return;
+  }
+  float invN = 1.0 / norm;
+  vec4 qr = br * invN;
+  vec4 qd = bd * invN;
+  // Project qd orthogonal to qr so blended dual quaternion stays strictly unit-rigid
+  qd -= qr * dot(qr, qd);
+
+  vec3 trans = 2.0 * (qr.w * qd.xyz - qd.w * qr.xyz + cross(qr.xyz, qd.xyz));
+  p = dqRotVec(qr, inP) + trans;
+  n = normalize(dqRotVec(qr, inN));
+}
+`;
+
+// ---- Zero-GC Quaternion & Dual-Quaternion Math Scratchpad ----
+const _gq = new Float32Array(NUM_ARTERY_BONES * 4);
+const _gt = new Float32Array(NUM_ARTERY_BONES * 3);
+const _qTmpA = new Float32Array(4);
+const _qTmpB = new Float32Array(4);
+const _qTmpC = new Float32Array(4);
+const _vTmpA = new Float32Array(3);
+const _vTmpB = new Float32Array(3);
+const _vTmpC = new Float32Array(3);
+const _ikShoulder = new Float32Array(3);
+const _ikElbow = new Float32Array(3);
+const _ikTarget = new Float32Array(3);
+const _ikPole = new Float32Array(3);
+
+function qIdent(out, o = 0) { out[o] = 0; out[o+1] = 0; out[o+2] = 0; out[o+3] = 1; }
+
+function qFromAxisAngle(out, o, ax, ay, az, rad) {
+  const half = rad * 0.5;
+  const s = Math.sin(half);
+  out[o]     = ax * s;
+  out[o + 1] = ay * s;
+  out[o + 2] = az * s;
+  out[o + 3] = Math.cos(half);
+}
+
+// Match our character coordinate conventions:
+//   rotZ(a): +X pitches UP toward +Y when a > 0 -> right-hand axis (0, 0, +1)
+//   rotYLocal(a): (x*c - z*s, y, x*s + z*c) -> right-hand axis (0, -1, 0) (i.e. angle -a around +Y)
+//   rotXLocal(a): (x, y*c - z*s, y*s + z*c) -> right-hand axis (+1, 0, 0)
+function qFromZPitchYTwistXRoll(out, o, pitchZ, twistYLocal, rollX = 0) {
+  qFromAxisAngle(_qTmpA, 0, 0, 0, 1, pitchZ);
+  if (Math.abs(twistYLocal) > 1e-6) {
+    qFromAxisAngle(_qTmpB, 0, 0, -1, 0, twistYLocal);
+    qMul(_qTmpC, 0, _qTmpB, 0, _qTmpA, 0);
+  } else {
+    _qTmpC[0] = _qTmpA[0]; _qTmpC[1] = _qTmpA[1]; _qTmpC[2] = _qTmpA[2]; _qTmpC[3] = _qTmpA[3];
+  }
+  if (Math.abs(rollX) > 1e-6) {
+    qFromAxisAngle(_qTmpA, 0, 1, 0, 0, rollX);
+    qMul(out, o, _qTmpA, 0, _qTmpC, 0);
+  } else {
+    out[o] = _qTmpC[0]; out[o+1] = _qTmpC[1]; out[o+2] = _qTmpC[2]; out[o+3] = _qTmpC[3];
+  }
+}
+
+function qMul(out, oo, a, ao, b, bo) {
+  const ax = a[ao], ay = a[ao+1], az = a[ao+2], aw = a[ao+3];
+  const bx = b[bo], by = b[bo+1], bz = b[bo+2], bw = b[bo+3];
+  out[oo]     = aw*bx + ax*bw + ay*bz - az*by;
+  out[oo + 1] = aw*by - ax*bz + ay*bw + az*bx;
+  out[oo + 2] = aw*bz + ax*by - ay*bx + az*bw;
+  out[oo + 3] = aw*bw - ax*bx - ay*by - az*bz;
+}
+
+function qRotVec(out, oo, q, qo, vx, vy, vz) {
+  const qx = q[qo], qy = q[qo+1], qz = q[qo+2], qw = q[qo+3];
+  const cx = qy * vz - qz * vy + qw * vx;
+  const cy = qz * vx - qx * vz + qw * vy;
+  const cz = qx * vy - qy * vx + qw * vz;
+  out[oo]     = vx + 2.0 * (qy * cz - qz * cy);
+  out[oo + 1] = vy + 2.0 * (qz * cx - qx * cz);
+  out[oo + 2] = vz + 2.0 * (qx * cy - qy * cx);
+}
+
+// Shortest-arc unit quaternion rotating unit vector `u` -> unit vector `v`
+function qFromUnitVecs(out, oo, ux, uy, uz, vx, vy, vz) {
+  const d = ux * vx + uy * vy + uz * vz;
+  if (d > 0.999995) {
+    qIdent(out, oo);
+    return;
+  }
+  if (d < -0.999995) {
+    let ax = -uy, ay = ux, az = 0;
+    if (Math.abs(ux) < 0.1 && Math.abs(uy) < 0.1) { ax = 0; ay = -uz; az = uy; }
+    const l = Math.hypot(ax, ay, az) || 1;
+    out[oo] = ax / l; out[oo+1] = ay / l; out[oo+2] = az / l; out[oo+3] = 0;
+    return;
+  }
+  const cx = uy * vz - uz * vy;
+  const cy = uz * vx - ux * vz;
+  const cz = ux * vy - uy * vx;
+  const w = 1.0 + d;
+  const inv = 1.0 / (Math.hypot(cx, cy, cz, w) || 1);
+  out[oo] = cx * inv; out[oo+1] = cy * inv; out[oo+2] = cz * inv; out[oo+3] = w * inv;
+}
+
+function resetAllBonesIdentity() {
+  for (let b = 0; b < NUM_ARTERY_BONES; b++) {
+    qIdent(_gq, b * 4);
+    _gt[b * 3] = 0; _gt[b * 3 + 1] = 0; _gt[b * 3 + 2] = 0;
+  }
+}
+
+function setRootBone(boneId, piv, qLocal, dx = 0, dy = 0, dz = 0) {
+  const q4 = boneId * 4, t3 = boneId * 3;
+  _gq[q4] = qLocal[0]; _gq[q4+1] = qLocal[1]; _gq[q4+2] = qLocal[2]; _gq[q4+3] = qLocal[3];
+  _gt[t3]     = piv[0] + dx;
+  _gt[t3 + 1] = piv[1] + dy;
+  _gt[t3 + 2] = piv[2] + dz;
+}
+
+function setChildBone(boneId, parentId, piv, parentPiv, qLocal, dx = 0, dy = 0, dz = 0) {
+  const pq4 = parentId * 4, pt3 = parentId * 3;
+  const q4 = boneId * 4, t3 = boneId * 3;
+  qMul(_gq, q4, _gq, pq4, qLocal, 0);
+  const lx = (piv[0] - parentPiv[0]) + dx;
+  const ly = (piv[1] - parentPiv[1]) + dy;
+  const lz = (piv[2] - parentPiv[2]) + dz;
+  qRotVec(_vTmpA, 0, _gq, pq4, lx, ly, lz);
+  _gt[t3]     = _gt[pt3]     + _vTmpA[0];
+  _gt[t3 + 1] = _gt[pt3 + 1] + _vTmpA[1];
+  _gt[t3 + 2] = _gt[pt3 + 2] + _vTmpA[2];
+}
+
+/**
+ * Analytical 2-Bone Arm IK (`Shoulder -> Elbow -> Hand`) writing rigid world transforms
+ * directly into `armBoneId` and `foreBoneId` with ZERO forearm stretch/crush!
+ */
+function solveTwoBoneArmIK(armBoneId, foreBoneId, parentId, pivShoulder, pivElbow, pivHand, parentPiv, target, pole) {
+  const pq4 = parentId * 4, pt3 = parentId * 3;
+  // 1. Live world position of shoulder socket attached to Spine
+  qRotVec(_vTmpA, 0, _gq, pq4, pivShoulder[0] - parentPiv[0], pivShoulder[1] - parentPiv[1], pivShoulder[2] - parentPiv[2]);
+  const sx = _gt[pt3] + _vTmpA[0], sy = _gt[pt3+1] + _vTmpA[1], sz = _gt[pt3+2] + _vTmpA[2];
+  _ikShoulder[0] = sx; _ikShoulder[1] = sy; _ikShoulder[2] = sz;
+
+  // Rest upper & forearm vectors + exact Euclidean bone lengths
+  const ruX = pivElbow[0] - pivShoulder[0], ruY = pivElbow[1] - pivShoulder[1], ruZ = pivElbow[2] - pivShoulder[2];
+  const rfX = pivHand[0]  - pivElbow[0],    rfY = pivHand[1]  - pivElbow[1],    rfZ = pivHand[2]  - pivElbow[2];
+  const lenA = Math.hypot(ruX, ruY, ruZ) || 0.25;
+  const lenB = Math.hypot(rfX, rfY, rfZ) || 0.25;
+
+  let dx = target[0] - sx, dy = target[1] - sy, dz = target[2] - sz;
+  const rawD = Math.hypot(dx, dy, dz) || 1e-4;
+  const minD = Math.abs(lenA - lenB) + 0.015;
+  const maxD = (lenA + lenB) - 0.008;
+  const d = Math.max(minD, Math.min(maxD, rawD));
+  const ux = dx / rawD, uy = dy / rawD, uz = dz / rawD;
+
+  // Orthogonal pole direction `v` in elbow bend plane
+  let px = pole[0] - sx, py = pole[1] - sy, pz = pole[2] - sz;
+  const pDotU = px * ux + py * uy + pz * uz;
+  px -= ux * pDotU; py -= uy * pDotU; pz -= uz * pDotU;
+  let pLen = Math.hypot(px, py, pz);
+  if (pLen < 1e-4) { px = 0; py = -1; pz = 0; pLen = 1; }
+  const vx = px / pLen, vy = py / pLen, vz = pz / pLen;
+
+  // Law of cosines for exact elbow position E
+  const xDist = (lenA * lenA - lenB * lenB + d * d) / (2.0 * d);
+  const hDist = Math.sqrt(Math.max(0.0, lenA * lenA - xDist * xDist));
+  const ex = sx + ux * xDist + vx * hDist;
+  const ey = sy + uy * xDist + vy * hDist;
+  const ez = sz + uz * xDist + vz * hDist;
+  _ikElbow[0] = ex; _ikElbow[1] = ey; _ikElbow[2] = ez;
+
+  // Clamped target position H at exact forearm length from E
+  const hx = sx + ux * d, hy = sy + uy * d, hz = sz + uz * d;
+  let fx = hx - ex, fy = hy - ey, fz = hz - ez;
+  const fLen = Math.hypot(fx, fy, fz) || 1;
+  fx /= fLen; fy /= fLen; fz /= fLen;
+
+  const uDirX = (ex - sx) / lenA, uDirY = (ey - sy) / lenA, uDirZ = (ez - sz) / lenA;
+
+  // Upper arm world rotation: parent spine rotation composed with rest-upper -> solved-upper arc
+  qRotVec(_vTmpB, 0, _gq, pq4, ruX / lenA, ruY / lenA, ruZ / lenA);
+  qFromUnitVecs(_qTmpA, 0, _vTmpB[0], _vTmpB[1], _vTmpB[2], uDirX, uDirY, uDirZ);
+  const aq4 = armBoneId * 4, at3 = armBoneId * 3;
+  qMul(_gq, aq4, _qTmpA, 0, _gq, pq4);
+  _gt[at3] = sx; _gt[at3 + 1] = sy; _gt[at3 + 2] = sz;
+
+  // Forearm world rotation: upper-arm rotation composed with rotated-rest-forearm -> solved-forearm arc
+  qRotVec(_vTmpC, 0, _gq, aq4, rfX / lenB, rfY / lenB, rfZ / lenB);
+  qFromUnitVecs(_qTmpB, 0, _vTmpC[0], _vTmpC[1], _vTmpC[2], fx, fy, fz);
+  const fq4 = foreBoneId * 4, ft3 = foreBoneId * 3;
+  qMul(_gq, fq4, _qTmpB, 0, _gq, aq4);
+  _gt[ft3] = ex; _gt[ft3 + 1] = ey; _gt[ft3 + 2] = ez;
+}
+
+function packDualQuaternions(pivotsMap, outQr, outQd) {
+  for (let b = 0; b < NUM_ARTERY_BONES; b++) {
+    const q4 = b * 4, t3 = b * 3;
+    let qx = _gq[q4], qy = _gq[q4+1], qz = _gq[q4+2], qw = _gq[q4+3];
+    const qLen = Math.hypot(qx, qy, qz, qw) || 1;
+    qx /= qLen; qy /= qLen; qz /= qLen; qw /= qLen;
+
+    const piv = pivotsMap ? pivotsMap[b] : null;
+    let tx = 0, ty = 0, tz = 0;
+    if (piv) {
+      _qTmpA[0] = qx; _qTmpA[1] = qy; _qTmpA[2] = qz; _qTmpA[3] = qw;
+      qRotVec(_vTmpA, 0, _qTmpA, 0, piv[0], piv[1], piv[2]);
+      tx = _gt[t3]     - _vTmpA[0];
+      ty = _gt[t3 + 1] - _vTmpA[1];
+      tz = _gt[t3 + 2] - _vTmpA[2];
+    }
+
+    outQr[q4]     = qx;
+    outQr[q4 + 1] = qy;
+    outQr[q4 + 2] = qz;
+    outQr[q4 + 3] = qw;
+
+    outQd[q4]     =  0.5 * ( tx * qw + ty * qz - tz * qy);
+    outQd[q4 + 1] =  0.5 * (-tx * qz + ty * qw + tz * qx);
+    outQd[q4 + 2] =  0.5 * ( tx * qy - ty * qx + tz * qw);
+    outQd[q4 + 3] = -0.5 * ( tx * qx + ty * qy + tz * qz);
+  }
+}
+
+function evalBipedLegsHierarchy(pivs, state, animT, phase, strideAmp, kneeBendAmp, crouchKnee) {
+  let hipL = 0, hipR = 0, kneeL = 0, kneeR = 0;
+  const phaseR = phase + Math.PI;
+  if (state === 1) {
+    hipL = Math.sin(phase) * strideAmp;
+    hipR = Math.sin(phaseR) * strideAmp;
+    kneeL = -Math.max(0, -Math.cos(phase + 0.35)) * kneeBendAmp - Math.max(0, hipL) * 0.32;
+    kneeR = -Math.max(0, -Math.cos(phaseR + 0.35)) * kneeBendAmp - Math.max(0, hipR) * 0.32;
+  } else if (state === 2 && crouchKnee > 0.01) {
     hipL = crouchKnee * 0.85;
     hipR = -crouchKnee * 0.45;
-    kneeL = -crouchKnee * 1.35;
-    kneeR = -crouchKnee * 0.85;
-  } else if (uAnimState == 6) {
-    // Natural bent-knee collapse (volume-preserving, zero pancake clamping!)
-    float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-    hipL = 0.42 * d; hipR = 0.26 * d;
-    kneeL = -0.78 * d; kneeR = -0.58 * d;
-  } else if (uAnimState == 7) {
-    float cheer = abs(sin(uPhase * 0.65));
+    kneeL = -crouchKnee * 1.32;
+    kneeR = -crouchKnee * 0.82;
+  } else if (state === 6) {
+    const d = Math.min(1, Math.max(0, animT * 1.6));
+    hipL = 0.45 * d; hipR = 0.28 * d;
+    kneeL = -0.82 * d; kneeR = -0.60 * d;
+  } else if (state === 7) {
+    const cheer = Math.abs(Math.sin(phase * 0.65));
     hipL = 0.16 * cheer; hipR = 0.16 * cheer;
     kneeL = -0.32 * cheer; kneeR = -0.32 * cheer;
   }
 
-  float legAng = (sideL * hipL + sideR * hipR) * wLeg;
-  float kneeAng = (sideL * kneeL + sideR * kneeR) * smoothstep(kneeY + 0.09, kneeY - 0.08, inP.y);
-  vec3 hip = vec3(0.0, hipY, (inP.z < 0.0) ? -hipZAbs : hipZAbs);
-  if (abs(legAng) > 0.001) {
-    p = hip + rotZ(p - hip, legAng);
-    n = rotZ(n, legAng);
-  }
-  if (abs(kneeAng) > 0.001) {
-    vec3 knee = hip + rotZ(vec3(0.04, kneeY - hipY, 0.0), legAng);
-    p = knee + rotZ(p - knee, kneeAng);
-    n = rotZ(n, kneeAng);
-  }
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, hipL);
+  setChildBone(BONE_THIGH_L, BONE_PELVIS, pivs[BONE_THIGH_L], pivs[BONE_PELVIS], _qTmpC);
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, kneeL);
+  setChildBone(BONE_SHIN_L, BONE_THIGH_L, pivs[BONE_SHIN_L], pivs[BONE_THIGH_L], _qTmpC);
+
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, hipR);
+  setChildBone(BONE_THIGH_R, BONE_PELVIS, pivs[BONE_THIGH_R], pivs[BONE_PELVIS], _qTmpC);
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, kneeR);
+  setChildBone(BONE_SHIN_R, BONE_THIGH_R, pivs[BONE_SHIN_R], pivs[BONE_THIGH_R], _qTmpC);
 }
 
-void evalHellbrutePose(out float swingR, out float swingL, out float yawIn, out float torsoPitch, out float torsoTwist) {
-  swingR = 0.60 + sin(uPhase * 0.45) * 0.08;
-  swingL = 0.28 - sin(uPhase * 0.45) * 0.08;
-  yawIn = 0.42;
-  torsoPitch = -0.08;
-  torsoTwist = sin(uPhase * 0.45) * 0.05;
-  if (uAnimState == 1) {
-    torsoPitch = -0.22;
-    swingR = 0.72 - sin(uPhase) * 0.34;
-    swingL = 0.40 + sin(uPhase) * 0.52;
-    torsoTwist = sin(uPhase) * 0.20;
-  } else if (uAnimState == 2) {
-    if (uAnimT < 0.34) {
-      float e = uAnimT / 0.34;
-      swingR = mix(0.60, 1.88, e); swingL = mix(0.32, 1.12, e); yawIn = mix(0.42, 0.22, e);
-      torsoPitch = mix(-0.08, 0.22, e); torsoTwist = -0.48 * e;
-    } else if (uAnimT < 0.54) {
-      float e = (uAnimT - 0.34) / 0.20;
-      swingR = mix(1.88, 0.32, e); swingL = mix(1.12, 0.28, e); yawIn = mix(0.22, 0.88, e);
-      torsoPitch = mix(0.22, -0.42, e); torsoTwist = mix(-0.48, 0.58, e);
+const TANK_PIVOTS = {
+  [BONE_PELVIS]: [ 0.00, 0.45, 0.00],
+  [BONE_SPINE]:  [-0.35, 1.10, 0.00],
+  [BONE_HEAD]:   [ 0.65, 1.16, 0.00],
+};
+
+/**
+ * Evaluates all 16 bone Dual Quaternions (`outQr` Float32Array(64), `outQd` Float32Array(64))
+ * for `unit` in < 3 microseconds with ZERO heap allocations!
+ */
+export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
+  resetAllBonesIdentity();
+  if (!unit) {
+    packDualQuaternions( null, outQr, outQd );
+    return 0;
+  }
+
+  const kind = unit.kind ?? 0;
+  const state = unit.animState ?? 0;
+  const animT = unit.animT || 0;
+  const recoil = unit.recoil || 0;
+  const phase = timeSec * arteryAnimFreqForKind(kind) + (unit.id || 0) * 1.9;
+
+  // ==========================================================================
+  // KIND 1 -> RIG 3: M41 BULLDOG MAIN BATTLE TANK (Hull -> 360 Turret -> 90mm Recoil)
+  // ==========================================================================
+  if (kind === 1) {
+    const suspPitch = (state === 1) ? Math.sin(phase * 1.35) * 0.018 : 0.0;
+    const rock = recoil * 0.082 + suspPitch;
+    qFromAxisAngle(_qTmpC, 0, 0, 0, 1, rock);
+    setRootBone(BONE_PELVIS, TANK_PIVOTS[BONE_PELVIS], _qTmpC);
+
+    const tDelta = (unit.turretYaw || 0) - (unit.yaw || 0);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, 0, tDelta, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, TANK_PIVOTS[BONE_SPINE], TANK_PIVOTS[BONE_PELVIS], _qTmpC);
+
+    qIdent(_qTmpC, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, TANK_PIVOTS[BONE_HEAD], TANK_PIVOTS[BONE_SPINE], _qTmpC, -recoil * 0.38, 0, 0);
+    packDualQuaternions(TANK_PIVOTS, outQr, outQd);
+    return 3;
+  }
+
+  // ==========================================================================
+  // KIND 0 -> RIG 1: TACTICAL MARINE INFANTRY + 2-BONE ARM IK LOCKED SCAR-H RIFLE!
+  // ==========================================================================
+  if (kind === 0) {
+    const pivs = RIG_SPECS.marine.pivots;
+    let pelvisDy = 0, pelvisPitch = 0, pelvisRoll = 0;
+    if (state === 1) {
+      pelvisDy = Math.abs(Math.sin(phase)) * 0.055 - 0.025;
+    } else if (state === 2) {
+      pelvisDy = -0.095;
+    } else if (state === 6) {
+      let d = Math.min(1, Math.max(0, animT * 1.6));
+      d = d * d * (3 - 2 * d);
+      pelvisPitch = -1.18 * d;
+      pelvisRoll = 0.22 * d;
+      pelvisDy = -0.58 * d;
+    } else if (state === 7) {
+      pelvisDy = 0.055 * Math.abs(Math.sin(phase * 0.65));
+    }
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, pelvisDy, 0);
+    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.62, 0.86, 0.30);
+
+    let torsoLean = (state === 1 ? -0.14 : (state === 2 ? -0.12 : (state === 4 ? 0.24 * (1 - animT) : -0.04))) + recoil * 0.08;
+    let torsoTwist = state === 1 ? Math.sin(phase) * 0.11 : (state === 2 ? -0.08 : -0.05);
+    if (state === 6) { torsoLean = -0.18; torsoTwist = 0.14; }
+    else if (state === 7) { torsoLean = 0.08 * Math.abs(Math.sin(phase * 0.65)); torsoTwist = 0; }
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, torsoLean, torsoTwist, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+
+    const headPitch = -torsoLean * 0.55 + Math.sin(phase * 0.5) * 0.025;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, headPitch, -torsoTwist * 0.45, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+    // Evaluate SCAR-H weapon bone (BONE_WEAPON = 15) as child of Spine, then lock BOTH hands via exact 2-Bone IK!
+    const wRest = MARINE_RIFLE_REST.translate;
+    if (state === 7) {
+      // Victory Cheer: right arm pumps SCAR-H high overhead, left fist pumps!
+      const cheer = Math.abs(Math.sin(phase * 0.65));
+      qFromZPitchYTwistXRoll(_qTmpC, 0, 1.12 + 0.16 * cheer, 0.08, 0);
+      setChildBone(BONE_WEAPON, BONE_SPINE, wRest, pivs[BONE_SPINE], _qTmpC, -0.06, 0.44 + 0.09 * cheer, 0.10);
+
+      _ikTarget[0] = _gt[BONE_WEAPON * 3];
+      _ikTarget[1] = _gt[BONE_WEAPON * 3 + 1];
+      _ikTarget[2] = _gt[BONE_WEAPON * 3 + 2];
+      _ikPole[0] = _gt[BONE_SPINE * 3] - 0.12;
+      _ikPole[1] = _gt[BONE_SPINE * 3 + 1] + 0.15;
+      _ikPole[2] = _gt[BONE_SPINE * 3 + 2] + 0.45;
+      solveTwoBoneArmIK(BONE_ARM_R, BONE_FORE_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_FORE_R], pivs.handR, pivs[BONE_SPINE], _ikTarget, _ikPole);
+
+      _ikTarget[0] = _gt[BONE_SPINE * 3] + 0.18;
+      _ikTarget[1] = _gt[BONE_SPINE * 3 + 1] + 0.52 + 0.12 * cheer;
+      _ikTarget[2] = _gt[BONE_SPINE * 3 + 2] - 0.28;
+      _ikPole[0] = _gt[BONE_SPINE * 3] - 0.12;
+      _ikPole[1] = _gt[BONE_SPINE * 3 + 1] + 0.10;
+      _ikPole[2] = _gt[BONE_SPINE * 3 + 2] - 0.48;
+      solveTwoBoneArmIK(BONE_ARM_L, BONE_FORE_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_FORE_L], pivs.handL, pivs[BONE_SPINE], _ikTarget, _ikPole);
     } else {
-      float e = (uAnimT - 0.54) / 0.46;
-      swingR = mix(0.32, 0.60, e); swingL = mix(0.28, 0.28, e); yawIn = mix(0.88, 0.42, e);
-      torsoPitch = mix(-0.42, -0.08, e); torsoTwist = mix(0.58, 0.0, e);
-    }
-  } else if (uAnimState == 4 || uAnimState == 5) {
-    float f = (uAnimState == 4) ? (1.0 - uAnimT) : (0.6 + 0.4 * sin(uPhase * 3.0));
-    torsoPitch = 0.26 * f; swingR = 0.36; swingL = 0.16;
-  } else if (uAnimState == 7) {
-    float roar = 0.5 + 0.5 * sin(uPhase * 0.85);
-    torsoPitch = 0.16 * roar;
-    swingR = 1.45 + 0.22 * roar;
-    swingL = 1.25 + 0.20 * roar;
-    yawIn = 0.12;
-  }
-}
+      const breath = Math.sin(phase * 0.35) * 0.022;
+      const runPitch = state === 1 ? (-0.08 + Math.sin(phase * 2.0) * 0.045) : 0.0;
+      const throwPitch = state === 3 ? 0.32 * Math.sin(animT * Math.PI) : 0.0;
+      const riflePitch = breath + runPitch + recoil * 0.12 + throwPitch;
+      qFromZPitchYTwistXRoll(_qTmpC, 0, riflePitch, 0, 0);
+      setChildBone(BONE_WEAPON, BONE_SPINE, wRest, pivs[BONE_SPINE], _qTmpC, -recoil * 0.11, 0, 0);
 
-void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
-  p = inP; n = inN;
-  if (uRigType == 0) return;
+      // Right Hand IK -> Rifle Pistol Grip (`wRest` transformed by `BONE_WEAPON`)
+      const wq4 = BONE_WEAPON * 4, wt3 = BONE_WEAPON * 3;
+      qRotVec(_vTmpA, 0, _gq, wq4, -0.02, -0.06, 0.01);
+      _ikTarget[0] = _gt[wt3]     + _vTmpA[0];
+      _ikTarget[1] = _gt[wt3 + 1] + _vTmpA[1];
+      _ikTarget[2] = _gt[wt3 + 2] + _vTmpA[2];
 
-  // ==========================================================================
-  // RIG 3: M41 BULLDOG MAIN BATTLE TANK (360 Turret + Breech Recoil + Suspension)
-  // ==========================================================================
-  if (uRigType == 3) {
-    float wTurret = max(smoothstep(1.03, 1.14, inP.y), smoothstep(1.66, 1.82, inP.x));
-    float suspPitch = (uAnimState == 1) ? sin(uPhase * 1.35) * 0.018 : 0.0;
-    float rock = uRecoil * 0.082 + suspPitch;
-    if (abs(rock) > 0.001) {
-      vec3 hp = vec3(0.0, 0.45, 0.0);
-      p = hp + rotZ(p - hp, rock); n = rotZ(n, rock);
-    }
-    if (wTurret > 0.001) {
-      float wBarrel = smoothstep(0.55, 0.85, inP.x) * smoothstep(1.06, 1.16, inP.y) * (1.0 - smoothstep(0.22, 0.36, abs(inP.z)));
-      p.x -= uRecoil * 0.38 * wBarrel;
-      vec3 piv = vec3(-0.35, 1.10, 0.0);
-      float ang = uTurretDelta * wTurret;
-      p = piv + rotYLocal(p - piv, ang); n = rotYLocal(n, ang);
-    }
-    return;
-  }
+      qRotVec(_vTmpB, 0, _gq, BONE_SPINE * 4, -0.18, -0.12, 0.44);
+      _ikPole[0] = _gt[BONE_SPINE * 3]     + _vTmpB[0];
+      _ikPole[1] = _gt[BONE_SPINE * 3 + 1] + _vTmpB[1];
+      _ikPole[2] = _gt[BONE_SPINE * 3 + 2] + _vTmpB[2];
+      solveTwoBoneArmIK(BONE_ARM_R, BONE_FORE_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_FORE_R], pivs.handR, pivs[BONE_SPINE], _ikTarget, _ikPole);
 
-  // ==========================================================================
-  // RIG 4: MARINE SCAR-H ASSAULT RIFLE (Kinematically Synced with Rig 1!)
-  // ==========================================================================
-  if (uRigType == 4) {
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 waist = vec3(0.0, 0.90, 0.0);
-      p = waist + rotZ(p - waist, -0.24 * d);
-      n = rotZ(n, -0.24 * d);
-      vec3 ankle = vec3(0.0, 0.14, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.30 * d), 0.22 * d);
-      n = rotXLocal(rotZ(n, -1.30 * d), 0.22 * d);
-      return;
+      // Left Hand IK -> Rifle M203 Vertical Foregrip (`+0.31m` forward along rotated SCAR-H!)
+      const cy = Math.cos(MARINE_RIFLE_REST.rotYRad), sy = Math.sin(MARINE_RIFLE_REST.rotYRad);
+      const fgLocalX = 0.34 * MARINE_RIFLE_REST.scale * cy;
+      const fgLocalZ = 0.34 * MARINE_RIFLE_REST.scale * sy;
+      qRotVec(_vTmpA, 0, _gq, wq4, fgLocalX, -0.06, fgLocalZ);
+      _ikTarget[0] = _gt[wt3]     + _vTmpA[0];
+      _ikTarget[1] = _gt[wt3 + 1] + _vTmpA[1];
+      _ikTarget[2] = _gt[wt3 + 2] + _vTmpA[2];
+
+      qRotVec(_vTmpB, 0, _gq, BONE_SPINE * 4, -0.12, -0.14, -0.44);
+      _ikPole[0] = _gt[BONE_SPINE * 3]     + _vTmpB[0];
+      _ikPole[1] = _gt[BONE_SPINE * 3 + 1] + _vTmpB[1];
+      _ikPole[2] = _gt[BONE_SPINE * 3 + 2] + _vTmpB[2];
+      solveTwoBoneArmIK(BONE_ARM_L, BONE_FORE_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_FORE_L], pivs.handL, pivs[BONE_SPINE], _ikTarget, _ikPole);
     }
-    float crouchDrop = (uAnimState == 2) ? -0.10 : ((uAnimState == 1) ? abs(sin(uPhase)) * 0.055 - 0.03 : 0.0);
-    if (uAnimState == 7) {
-      float cheer = abs(sin(uPhase * 0.65));
-      vec3 sh = vec3(0.14, 1.24, 0.16);
-      float raiseAng = 1.08 + 0.18 * cheer;
-      p = sh + rotZ(p - sh, raiseAng);
-      n = rotZ(n, raiseAng);
-      p.y += 0.06 * cheer;
-      return;
-    }
-    float breath = sin(uPhase * 0.35) * 0.022;
-    float runBob = (uAnimState == 1) ? (-0.09 + sin(uPhase * 2.0) * 0.05) : 0.0;
-    p.x -= uRecoil * 0.125;
-    vec3 sh = vec3(0.18, 1.18, 0.16);
-    float pitch = breath + runBob + uRecoil * 0.12 + ((uAnimState == 3) ? 0.32 * sin(uAnimT * 3.14159) : 0.0);
-    p = sh + rotZ(p - sh, pitch); n = rotZ(n, pitch);
-    float torsoLean = ((uAnimState == 1) ? -0.16 : ((uAnimState == 2) ? -0.13 : ((uAnimState == 4) ? 0.24 * (1.0 - uAnimT) : -0.04))) + uRecoil * 0.09;
-    float torsoTwist = (uAnimState == 1) ? sin(uPhase) * 0.12 : ((uAnimState == 2) ? -0.10 : 0.0);
-    vec3 waist = vec3(0.0, 0.90, 0.0);
-    p = waist + rotYLocal(rotZ(p - waist, torsoLean), torsoTwist);
-    n = rotYLocal(rotZ(n, torsoLean), torsoTwist);
-    p.y += crouchDrop;
-    return;
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 1;
   }
 
   // ==========================================================================
-  // RIG 5: HELLBRUTE MOLTEN GREAT-AXE (Kinematically Synced with Rig 2!)
+  // KIND 2 -> RIG 2: ARMORED HELLBRUTE MINOTAUR + 1:1 HAND-WELDED GREAT-AXE!
   // ==========================================================================
-  if (uRigType == 5) {
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 waist = vec3(0.0, 1.04, 0.0);
-      p = waist + rotZ(p - waist, -0.22 * d);
-      n = rotZ(n, -0.22 * d);
-      vec3 ankle = vec3(0.0, 0.16, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.32 * d), -0.20 * d);
-      n = rotXLocal(rotZ(n, -1.32 * d), -0.20 * d);
-      return;
-    }
-    float swingR, swingL, yawIn, torsoPitch, torsoTwist;
-    evalHellbrutePose(swingR, swingL, yawIn, torsoPitch, torsoTwist);
-    vec3 waist = vec3(0.0, 1.04, 0.0);
-    vec3 q = rotYLocal(rotZ(p - waist, torsoPitch), torsoTwist);
-    p = waist + q; n = rotYLocal(rotZ(n, torsoPitch), torsoTwist);
-    vec3 shR = vec3(0.0, 1.66, 0.42);
-    vec3 qr = rotYLocal(rotZ(p - shR, swingR), -yawIn);
-    p = shR + qr; n = rotYLocal(rotZ(n, swingR), -yawIn);
-    if (uAnimState == 1) p.y += abs(sin(uPhase)) * 0.075;
-    return;
-  }
+  if (kind === 2) {
+    const pivs = RIG_SPECS.hellbrute.pivots;
+    let swingR = 0.56 + Math.sin(phase * 0.45) * 0.08;
+    let swingL = 0.28 - Math.sin(phase * 0.45) * 0.08;
+    let yawIn = 0.36;
+    let torsoPitch = -0.08;
+    let torsoTwist = Math.sin(phase * 0.45) * 0.05;
+    let elbowBendR = 0.28, elbowBendL = 0.24;
 
-  // ==========================================================================
-  // RIG 1: TACTICAL MARINE INFANTRY (2-Joint Stride + Crouched Fire + Victory Cheer)
-  // ==========================================================================
-  if (uRigType == 1) {
-    applyBipedLegs(inP, p, n, 0.88, 0.46, 0.13, 0.64, 0.86, 0.30);
-
-    float wUpper = smoothstep(0.82, 1.04, inP.y);
-    float torsoLean = ((uAnimState == 1) ? -0.16 : ((uAnimState == 2) ? -0.13 : ((uAnimState == 4) ? 0.26 * (1.0 - uAnimT) : -0.04))) + uRecoil * 0.09;
-    float torsoTwist = (uAnimState == 1) ? sin(uPhase) * 0.12 : ((uAnimState == 2) ? -0.10 : 0.0);
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      torsoLean = -0.24 * d;
-      torsoTwist = 0.18 * d;
-    } else if (uAnimState == 7) {
-      torsoLean = 0.08 * abs(sin(uPhase * 0.65));
-    }
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 0.90, 0.0);
-      p = waist + rotYLocal(rotZ(p - waist, torsoLean * wUpper), torsoTwist * wUpper);
-      n = rotYLocal(rotZ(n, torsoLean * wUpper), torsoTwist * wUpper);
-    }
-
-    float wArmBand = smoothstep(0.52, 0.68, inP.y) * (1.0 - smoothstep(1.44, 1.62, inP.y));
-    float wArmL = wArmBand * smoothstep(-0.16, -0.33, inP.z);
-    float wArmR = wArmBand * smoothstep(0.16, 0.33, inP.z);
-    float wForeL = wArmBand * smoothstep(-0.34, -0.56, inP.z);
-    float wForeR = wArmBand * smoothstep(0.34, 0.56, inP.z);
-
-    if (uAnimState == 7) {
-      float cheer = abs(sin(uPhase * 0.65));
-      if (wArmR > 0.001) {
-        vec3 shR = vec3(0.0, 1.36, 0.22);
-        float pitchR = (1.58 + 0.22 * cheer) * wArmR;
-        p = shR + rotZ(p - shR, pitchR);
-        n = rotZ(n, pitchR);
+    if (state === 1) {
+      torsoPitch = -0.20;
+      swingR = 0.68 - Math.sin(phase) * 0.32;
+      swingL = 0.38 + Math.sin(phase) * 0.48;
+      torsoTwist = Math.sin(phase) * 0.18;
+    } else if (state === 2) {
+      if (animT < 0.34) {
+        const e = animT / 0.34;
+        swingR = 0.56 + (1.76 - 0.56) * e;
+        swingL = 0.30 + (1.08 - 0.30) * e;
+        yawIn = 0.36 + (0.18 - 0.36) * e;
+        torsoPitch = -0.08 + (0.20 - (-0.08)) * e;
+        torsoTwist = -0.44 * e;
+        elbowBendR = 0.28 + 0.22 * e;
+      } else if (animT < 0.54) {
+        const e = (animT - 0.34) / 0.20;
+        swingR = 1.76 + (0.24 - 1.76) * e;
+        swingL = 1.08 + (0.24 - 1.08) * e;
+        yawIn = 0.18 + (0.78 - 0.18) * e;
+        torsoPitch = 0.20 + (-0.38 - 0.20) * e;
+        torsoTwist = -0.44 + (0.54 - (-0.44)) * e;
+        elbowBendR = 0.50 - 0.35 * e;
+      } else {
+        const e = (animT - 0.54) / 0.46;
+        swingR = 0.24 + (0.56 - 0.24) * e;
+        swingL = 0.24 + (0.28 - 0.24) * e;
+        yawIn = 0.78 + (0.36 - 0.78) * e;
+        torsoPitch = -0.38 + (-0.08 - (-0.38)) * e;
+        torsoTwist = 0.54 * (1 - e);
       }
-      if (wArmL > 0.001) {
-        vec3 shL = vec3(0.0, 1.36, -0.22);
-        float pitchL = (0.45 + 0.18 * cheer) * wArmL;
-        p = shL + rotZ(p - shL, pitchL);
-        n = rotZ(n, pitchL);
-      }
-      p.y += 0.06 * cheer;
-      return;
+    } else if (state === 4 || state === 5) {
+      const f = state === 4 ? (1 - animT) : (0.6 + 0.4 * Math.sin(phase * 3.0));
+      torsoPitch = 0.24 * f; swingR = 0.34; swingL = 0.16;
+    } else if (state === 7) {
+      const roar = 0.5 + 0.5 * Math.sin(phase * 0.85);
+      torsoPitch = 0.16 * roar;
+      swingR = 1.38 + 0.22 * roar;
+      swingL = 1.18 + 0.20 * roar;
+      yawIn = 0.10;
     }
 
-    float aimBob = sin(uPhase * 0.35) * 0.022 + ((uAnimState == 1) ? sin(uPhase * 2.0) * 0.05 - 0.09 : 0.0);
-    float throwAdd = (uAnimState == 3) ? sin(uAnimT * 3.14159) * 0.75 : 0.0;
-    if (wArmL > 0.001) {
-      vec3 shL = vec3(0.0, 1.36, -0.22);
-      float pitchL = (0.96 + aimBob + uRecoil * 0.15) * wArmL;
-      float yawL = 0.72 * wArmL;
-      p = shL + rotYLocal(rotZ(p - shL, pitchL), yawL) + vec3(0.22 - uRecoil * 0.09, -0.10, 0.30) * wForeL;
-      n = rotYLocal(rotZ(n, pitchL), yawL);
-    }
-    if (wArmR > 0.001) {
-      vec3 shR = vec3(0.0, 1.36, 0.22);
-      float pitchR = (0.72 + aimBob + uRecoil * 0.15 + throwAdd) * wArmR;
-      float yawR = -0.58 * wArmR;
-      p = shR + rotYLocal(rotZ(p - shR, pitchR), yawR) + vec3(-0.07 - uRecoil * 0.09, -0.05, -0.21) * wForeR;
-      n = rotYLocal(rotZ(n, pitchR), yawR);
+    let pelvisDy = state === 1 ? Math.abs(Math.sin(phase)) * 0.07 : 0;
+    let pelvisPitch = 0, pelvisRoll = 0;
+    if (state === 6) {
+      let d = Math.min(1, Math.max(0, animT * 1.6));
+      d = d * d * (3 - 2 * d);
+      pelvisPitch = -1.20 * d; pelvisRoll = -0.20 * d; pelvisDy = -0.72 * d;
+      torsoPitch = -0.18 * d; torsoTwist = -0.14 * d;
     }
 
-    if (uAnimState == 1) {
-      p.y += abs(sin(uPhase)) * 0.055 - 0.025;
-    } else if (uAnimState == 2) {
-      p.y -= 0.095 * smoothstep(0.18, 0.85, inP.y);
-    } else if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 ankle = vec3(0.0, 0.14, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.30 * d), 0.22 * d);
-      n = rotXLocal(rotZ(n, -1.30 * d), 0.22 * d);
-    }
-    return;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, pelvisDy, 0);
+    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.62, 0.80, 0.16);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, torsoPitch, torsoTwist, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, -torsoPitch * 0.45, -torsoTwist * 0.35, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, swingL, yawIn, 0);
+    setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, elbowBendL, yawIn * 0.25, 0);
+    setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, swingR, -yawIn, 0);
+    setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, elbowBendR, -yawIn * 0.25, 0);
+    setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
+
+    // Weld Great-Axe (`BONE_WEAPON = 15`) 1:1 to `BONE_FORE_R`!
+    const fq4 = BONE_FORE_R * 4, ft3 = BONE_FORE_R * 3;
+    const wq4 = BONE_WEAPON * 4, wt3 = BONE_WEAPON * 3;
+    _gq[wq4] = _gq[fq4]; _gq[wq4+1] = _gq[fq4+1]; _gq[wq4+2] = _gq[fq4+2]; _gq[wq4+3] = _gq[fq4+3];
+    _gt[wt3] = _gt[ft3]; _gt[wt3+1] = _gt[ft3+1]; _gt[wt3+2] = _gt[ft3+2];
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 2;
   }
 
   // ==========================================================================
-  // RIG 2: HELLBRUTE ARMORED MINOTAUR (2-Joint Stomp + Overhead Great-Axe Cleave)
+  // KIND 3 -> RIG 6: GORE-STALKER HELLHOUND (4 Articulated Limbs + Spine + 2-Bone Tail)
   // ==========================================================================
-  if (uRigType == 2) {
-    applyBipedLegs(inP, p, n, 1.02, 0.50, 0.24, 0.66, 0.82, 0.16);
-    float swingR, swingL, yawIn, torsoPitch, torsoTwist;
-    evalHellbrutePose(swingR, swingL, yawIn, torsoPitch, torsoTwist);
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      torsoPitch = -0.22 * d;
-      torsoTwist = -0.18 * d;
-    }
-    float wUpper = smoothstep(0.86, 1.06, inP.y);
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 1.04, 0.0);
-      p = waist + rotYLocal(rotZ(p - waist, torsoPitch * wUpper), torsoTwist * wUpper);
-      n = rotYLocal(rotZ(n, torsoPitch * wUpper), torsoTwist * wUpper);
-    }
-    float wArmBand = smoothstep(0.68, 0.96, inP.y) * (1.0 - smoothstep(1.88, 2.08, inP.y));
-    float wArmL = wArmBand * smoothstep(-0.34, -0.48, inP.z);
-    float wArmR = wArmBand * smoothstep(0.34, 0.48, inP.z);
-    if (wArmL > 0.001) {
-      vec3 shL = vec3(0.0, 1.66, -0.42);
-      p = shL + rotYLocal(rotZ(p - shL, swingL * wArmL), yawIn * wArmL);
-      n = rotYLocal(rotZ(n, swingL * wArmL), yawIn * wArmL);
-    }
-    if (wArmR > 0.001) {
-      vec3 shR = vec3(0.0, 1.66, 0.42);
-      p = shR + rotYLocal(rotZ(p - shR, swingR * wArmR), -yawIn * wArmR);
-      n = rotYLocal(rotZ(n, swingR * wArmR), -yawIn * wArmR);
-    }
-    if (uAnimState == 1) p.y += abs(sin(uPhase)) * 0.075;
-    else if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 ankle = vec3(0.0, 0.16, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.32 * d), -0.20 * d);
-      n = rotXLocal(rotZ(n, -1.32 * d), -0.20 * d);
-    }
-    return;
-  }
+  if (kind === 3) {
+    const pivs = RIG_SPECS.goreStalker.pivots;
+    let spinePitch = -0.18 + Math.sin(phase * 0.5) * 0.04;
+    let spineTwist = 0, bobY = 0, lungeX = 0;
+    let clawL = 0.36, clawR = 0.36, clawYawIn = 0.24;
 
-  // ==========================================================================
-  // RIG 6: GORE-STALKER HELLHOUND BEAST (Alternating Predator Prowl + Claw Lunge + Tail Whip)
-  // ==========================================================================
-  if (uRigType == 6) {
-    // 1. Alternating 2-joint digitigrade hind legs (strictly inside pelvis column — NEVER touches wide claws, zero y-clamp!)
-    applyBipedLegs(inP, p, n, 0.72, 0.35, 0.20, 0.64, 0.86, 0.20);
-
-    // 2. Whipping 3D barbed dorsal demon tail (extends behind sacrum at inP.x < -0.22, y in 0.50..1.35)
-    float wTail = smoothstep(-0.20, -0.46, inP.x) * smoothstep(0.38, 0.62, inP.y);
-    if (wTail > 0.001) {
-      vec3 tailRoot = vec3(-0.22, 0.74, 0.0);
-      float tailWhip = sin(uPhase * 1.15 + inP.x * 2.4) * ((uAnimState == 1) ? 0.36 : 0.20) * wTail;
-      float tailLift = ((uAnimState == 2) ? 0.28 : 0.08 * cos(uPhase)) * wTail;
-      p = tailRoot + rotZ(rotYLocal(p - tailRoot, tailWhip), tailLift);
-      n = rotZ(rotYLocal(n, tailWhip), tailLift);
-    }
-
-    // 3. Low hunched predator spine + alternating left/right claw slashes & bite lunge!
-    float wUpper = (1.0 - wTail * 0.85) * smoothstep(0.68, 0.94, inP.y);
-    float spinePitch = -0.22 + sin(uPhase * 0.5) * 0.04;
-    float spineTwist = 0.0;
-    float bobY = 0.0, lungeX = 0.0;
-    float clawL = 0.42, clawR = 0.42, clawYawIn = 0.28;
-
-    if (uAnimState == 1) {
-      spinePitch = -0.32 + cos(uPhase * 2.0) * 0.07;
-      spineTwist = sin(uPhase) * 0.16;
-      clawL = 0.56 + sin(uPhase) * 0.48;
-      clawR = 0.56 - sin(uPhase) * 0.48;
-      bobY = abs(sin(uPhase)) * 0.055;
-    } else if (uAnimState == 2) {
-      float arc = sin(clamp(uAnimT, 0.0, 1.0) * 3.14159265);
-      bobY = arc * 0.24;
-      lungeX = arc * 0.34;
-      spinePitch = (uAnimT < 0.32) ? mix(-0.22, 0.14, uAnimT / 0.32) : mix(0.14, -0.44, clamp((uAnimT - 0.32) / 0.45, 0.0, 1.0));
-      float slash = (uAnimT < 0.36) ? mix(0.42, 1.38, uAnimT / 0.36) : mix(1.38, -0.18, clamp((uAnimT - 0.36) / 0.42, 0.0, 1.0));
-      clawL = slash;
-      clawR = slash;
-      clawYawIn = (uAnimT > 0.36) ? 0.62 : 0.18;
-    } else if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      spinePitch = -0.26 * d;
-    } else if (uAnimState == 7) {
-      float howl = 0.5 + 0.5 * sin(uPhase * 0.85);
+    if (state === 1) {
+      spinePitch = -0.26 + Math.cos(phase * 2.0) * 0.07;
+      spineTwist = Math.sin(phase) * 0.14;
+      clawL = 0.48 + Math.sin(phase) * 0.46;
+      clawR = 0.48 - Math.sin(phase) * 0.46;
+      bobY = Math.abs(Math.sin(phase)) * 0.055;
+    } else if (state === 2) {
+      const arc = Math.sin(Math.max(0, Math.min(1, animT)) * Math.PI);
+      bobY = arc * 0.22;
+      lungeX = arc * 0.32;
+      spinePitch = animT < 0.32 ? (-0.18 + (0.14 - (-0.18)) * (animT / 0.32)) : (0.14 + (-0.38 - 0.14) * Math.min(1, (animT - 0.32) / 0.45));
+      const slash = animT < 0.36 ? (0.36 + (1.28 - 0.36) * (animT / 0.36)) : (1.28 + (-0.16 - 1.28) * Math.min(1, (animT - 0.36) / 0.42));
+      clawL = slash; clawR = slash;
+      clawYawIn = animT > 0.36 ? 0.54 : 0.16;
+    } else if (state === 7) {
+      const howl = 0.5 + 0.5 * Math.sin(phase * 0.85);
       spinePitch = 0.18 * howl;
-      clawL = 1.15 + 0.20 * howl;
-      clawR = 1.15 + 0.20 * howl;
+      clawL = 1.05 + 0.18 * howl;
+      clawR = 1.05 + 0.18 * howl;
     }
 
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 0.76, 0.0);
-      p = waist + rotYLocal(rotZ(p - waist, spinePitch * wUpper), spineTwist * wUpper);
-      n = rotYLocal(rotZ(n, spinePitch * wUpper), spineTwist * wUpper);
+    let pelvisPitch = 0, pelvisRoll = 0;
+    if (state === 6) {
+      let d = Math.min(1, Math.max(0, animT * 1.6));
+      d = d * d * (3 - 2 * d);
+      pelvisPitch = -1.10 * d; pelvisRoll = 0.28 * d; bobY = -0.46 * d;
     }
 
-    float wArmBand = smoothstep(0.32, 0.62, inP.y) * (1.0 - smoothstep(1.36, 1.54, inP.y));
-    float wArmL = wArmBand * smoothstep(-0.34, -0.50, inP.z);
-    float wArmR = wArmBand * smoothstep(0.34, 0.50, inP.z);
-    if (wArmL > 0.001) {
-      vec3 shL = vec3(0.08, 1.14, -0.36);
-      p = shL + rotYLocal(rotZ(p - shL, clawL * wArmL), clawYawIn * wArmL);
-      n = rotYLocal(rotZ(n, clawL * wArmL), clawYawIn * wArmL);
-    }
-    if (wArmR > 0.001) {
-      vec3 shR = vec3(0.08, 1.14, 0.36);
-      p = shR + rotYLocal(rotZ(p - shR, clawR * wArmR), -clawYawIn * wArmR);
-      n = rotYLocal(rotZ(n, clawR * wArmR), -clawYawIn * wArmR);
-    }
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, lungeX, bobY, 0);
+    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.60, 0.84, 0.20);
 
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 ankle = vec3(0.0, 0.14, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.26 * d), 0.28 * d);
-      n = rotXLocal(rotZ(n, -1.26 * d), 0.28 * d);
-      return;
-    }
-    p.x += lungeX;
-    p.y += bobY;
-    return;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, spinePitch, spineTwist, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, -spinePitch * 0.35 + Math.sin(phase) * 0.05, -spineTwist * 0.3, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, clawL, clawYawIn, 0);
+    setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.22 + Math.max(0, clawL) * 0.20, clawYawIn * 0.3, 0);
+    setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, clawR, -clawYawIn, 0);
+    setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.22 + Math.max(0, clawR) * 0.20, -clawYawIn * 0.3, 0);
+    setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
+
+    const whip1 = Math.sin(phase * 1.15) * (state === 1 ? 0.28 : 0.16);
+    const whip2 = Math.sin(phase * 1.15 - 0.85) * (state === 1 ? 0.34 : 0.22);
+    const tailLift = state === 2 ? 0.24 : 0.08 * Math.cos(phase);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, tailLift, whip1, 0);
+    setChildBone(BONE_TIP_L, BONE_PELVIS, pivs[BONE_TIP_L], pivs[BONE_PELVIS], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, tailLift * 0.6, whip2, 0);
+    setChildBone(BONE_TIP_R, BONE_TIP_L, pivs[BONE_TIP_R], pivs[BONE_TIP_L], _qTmpC);
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 6;
   }
 
   // ==========================================================================
-  // RIG 7: ABYSSAL DEMON WARLOCK (Levitating Occult Hover + Robe Billow + Dual Spellcast)
+  // KIND 4 -> RIG 7: ABYSSAL DEMON WARLOCK (Levitating Hover + 2-Tier Robe Chain + Spellcast)
   // ==========================================================================
-  if (uRigType == 7) {
-    float hoverY = 0.22 + sin(uPhase * 0.45) * 0.09;
-    // Flowing tattered dark robes ripple backward in occult wind!
-    float wRobe = smoothstep(1.08, 0.14, inP.y);
-    if (wRobe > 0.001) {
-      float billow = sin(uPhase * 0.85 - inP.y * 3.8 + inP.z * 2.4) * 0.075 * wRobe;
-      float trail = (uAnimState == 1) ? -0.14 * wRobe : -0.04 * wRobe;
-      p.x += billow + trail;
-      p.z += cos(uPhase * 0.70 + inP.y * 3.1) * 0.045 * wRobe;
-    }
+  if (kind === 4) {
+    const pivs = RIG_SPECS.demonWarlock.pivots;
+    let hoverY = 0.20 + Math.sin(phase * 0.45) * 0.09;
+    let torsoPitch = state === 1 ? -0.18 : (Math.sin(phase * 0.45) * 0.05 - 0.04);
+    let castPitch = 0.26 + Math.sin(phase * 0.55) * 0.12;
+    let castYawIn = 0.22;
 
-    float torsoPitch = (uAnimState == 1) ? -0.18 : (sin(uPhase * 0.45) * 0.05 - 0.04);
-    float castPitch = 0.26 + sin(uPhase * 0.55) * 0.12;
-    float castYawIn = 0.22;
-    if (uAnimState == 2) {
-      if (uAnimT < 0.38) {
-        float e = uAnimT / 0.38;
-        torsoPitch = mix(-0.04, 0.20, e);
-        castPitch = mix(0.26, 1.32, e);
-        castYawIn = mix(0.22, -0.24, e);
+    if (state === 2) {
+      if (animT < 0.38) {
+        const e = animT / 0.38;
+        torsoPitch = -0.04 + 0.24 * e;
+        castPitch = 0.26 + (1.26 - 0.26) * e;
+        castYawIn = 0.22 + (-0.22 - 0.22) * e;
       } else {
-        float e = clamp((uAnimT - 0.38) / 0.42, 0.0, 1.0);
-        torsoPitch = mix(0.20, -0.26, e);
-        castPitch = mix(1.32, 0.88, e);
-        castYawIn = mix(-0.24, 0.62, e);
+        const e = Math.min(1, (animT - 0.38) / 0.42);
+        torsoPitch = 0.20 + (-0.24 - 0.20) * e;
+        castPitch = 1.26 + (0.84 - 1.26) * e;
+        castYawIn = -0.22 + (0.56 - (-0.22)) * e;
       }
-    } else if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      torsoPitch = -0.24 * d;
-      hoverY = mix(0.22, 0.0, d);
+    } else if (state === 7) {
+      const ch = 0.5 + 0.5 * Math.sin(phase * 0.8);
+      hoverY += 0.12 * ch;
+      castPitch = 1.18 + 0.18 * ch;
+      castYawIn = -0.15;
     }
 
-    float wUpper = smoothstep(1.02, 1.32, inP.y);
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 1.12, 0.0);
-      p = waist + rotZ(p - waist, torsoPitch * wUpper);
-      n = rotZ(n, torsoPitch * wUpper);
+    let pelvisPitch = 0, pelvisRoll = 0;
+    if (state === 6) {
+      let d = Math.min(1, Math.max(0, animT * 1.6));
+      d = d * d * (3 - 2 * d);
+      hoverY = 0.20 * (1 - d) - 0.65 * d;
+      pelvisPitch = -1.18 * d; pelvisRoll = 0.20 * d;
     }
 
-    float wArm = smoothstep(0.96, 1.24, inP.y) * (1.0 - smoothstep(1.74, 1.92, inP.y)) * smoothstep(0.24, 0.42, abs(inP.z));
-    if (wArm > 0.001) {
-      float sgn = (inP.z < 0.0) ? 1.0 : -1.0;
-      vec3 sh = vec3(0.0, 1.56, (inP.z < 0.0) ? -0.32 : 0.32);
-      p = sh + rotYLocal(rotZ(p - sh, castPitch * wArm), sgn * castYawIn * wArm);
-      n = rotYLocal(rotZ(n, castPitch * wArm), sgn * castYawIn * wArm);
-    }
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, hoverY, 0);
 
-    p.y += hoverY;
-    if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.6, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 ankle = vec3(0.0, 0.14, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.32 * d), 0.22 * d);
-      n = rotXLocal(rotZ(n, -1.32 * d), 0.22 * d);
-    }
-    return;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, torsoPitch, Math.sin(phase * 0.4) * 0.05, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, -torsoPitch * 0.45, 0, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, castPitch, castYawIn, 0);
+    setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.28, castYawIn * 0.35, 0);
+    setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, castPitch, -castYawIn, 0);
+    setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.28, -castYawIn * 0.35, 0);
+    setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
+
+    const robeTrail = state === 1 ? -0.18 : -0.05;
+    const robeWave1 = Math.sin(phase * 0.85) * 0.12 + robeTrail;
+    const robeWave2 = Math.sin(phase * 0.85 - 0.95) * 0.16 + robeTrail * 0.6;
+    const robeSway = Math.cos(phase * 0.70) * 0.08;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, robeWave1, 0, robeSway);
+    setChildBone(BONE_EXTRA_L, BONE_PELVIS, pivs[BONE_EXTRA_L], pivs[BONE_PELVIS], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, robeWave2, 0, robeSway * 1.2);
+    setChildBone(BONE_EXTRA_R, BONE_EXTRA_L, pivs[BONE_EXTRA_R], pivs[BONE_EXTRA_L], _qTmpC);
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 7;
   }
 
   // ==========================================================================
-  // RIG 8: WINGED ARCH-DEMON OVERLORD BOSS (3D Beating Dorsal Bat-Wings + Slam)
+  // KIND 5 -> RIG 8: WINGED ARCH-DEMON OVERLORD (2-Segment Beating Dorsal Bat-Wings + Slam)
   // ==========================================================================
-  if (uRigType == 8) {
-    // 1. Isolate dorsal 3D bat-wings (wingspan |z| in 0.58..1.81, height y > 1.38, arched behind shoulders at x < 0.08)
-    float wWing = smoothstep(0.54, 0.84, abs(inP.z)) * smoothstep(1.36, 1.72, inP.y) * smoothstep(0.14, -0.10, inP.x);
-    if (wWing > 0.001) {
-      float flapRate = (uAnimState == 1 || uAnimState == 2) ? 0.95 : 0.58;
-      float flap = sin(uPhase * flapRate) * ((uAnimState == 2) ? 0.52 : 0.38);
-      if (uAnimState == 6) flap = -0.55 * clamp(uAnimT * 1.5, 0.0, 1.0);
-      float sgn = (inP.z < 0.0) ? -1.0 : 1.0;
-      vec3 wingSocket = vec3(-0.22, 2.02, sgn * 0.48);
-      float yawFlap = sgn * flap * wWing;
-      float rollFlap = -sgn * flap * 0.42 * wWing;
-      p = wingSocket + rotXLocal(rotYLocal(p - wingSocket, yawFlap), rollFlap);
-      n = rotXLocal(rotYLocal(n, yawFlap), rollFlap);
+  const pivs = RIG_SPECS.archDemon.pivots;
+  let torsoPitch = state === 1 ? -0.15 : -0.05;
+  let armSlam = 0.36 + Math.sin(phase * 0.45) * 0.08;
+  if (state === 2) {
+    if (animT < 0.38) {
+      const e = animT / 0.38;
+      torsoPitch = -0.05 + 0.26 * e;
+      armSlam = 0.36 + (1.62 - 0.36) * e;
+    } else if (animT < 0.62) {
+      const e = (animT - 0.38) / 0.24;
+      torsoPitch = 0.21 + (-0.42 - 0.21) * e;
+      armSlam = 1.62 + (0.12 - 1.62) * e;
+    } else {
+      const e = (animT - 0.62) / 0.38;
+      torsoPitch = -0.42 + (-0.05 - (-0.42)) * e;
+      armSlam = 0.12 + (0.36 - 0.12) * e;
     }
-
-    // 2. Heavy cloven-hoof 2-joint boss stride
-    applyBipedLegs(inP, p, n, 1.24, 0.62, 0.32, 0.54, 0.72, 0.14);
-
-    // 3. Armored Furnace Torso & Dual Clawed Gauntlet Shockwave Smash (masked by 1 - wWing so wings keep clean socket pivot)
-    float wBodyArm = (1.0 - wWing) * smoothstep(1.05, 1.38, inP.y) * (1.0 - smoothstep(2.22, 2.46, inP.y)) * smoothstep(0.42, 0.64, abs(inP.z));
-    float torsoPitch = (uAnimState == 1) ? -0.16 : -0.05;
-    float armSlam = 0.38 + sin(uPhase * 0.45) * 0.08;
-    if (uAnimState == 2) {
-      if (uAnimT < 0.38) {
-        float e = uAnimT / 0.38;
-        torsoPitch = mix(-0.05, 0.22, e);
-        armSlam = mix(0.38, 1.72, e);
-      } else if (uAnimT < 0.62) {
-        float e = (uAnimT - 0.38) / 0.24;
-        torsoPitch = mix(0.22, -0.44, e);
-        armSlam = mix(1.72, 0.12, e);
-      } else {
-        float e = (uAnimT - 0.62) / 0.38;
-        torsoPitch = mix(-0.44, -0.05, e);
-        armSlam = mix(0.12, 0.38, e);
-      }
-    } else if (uAnimState == 6) {
-      torsoPitch = -0.22 * clamp(uAnimT * 1.5, 0.0, 1.0);
-    }
-
-    float wUpper = smoothstep(1.18, 1.56, inP.y);
-    if (wUpper > 0.001) {
-      vec3 waist = vec3(0.0, 1.28, 0.0);
-      p = waist + rotZ(p - waist, torsoPitch * wUpper);
-      n = rotZ(n, torsoPitch * wUpper);
-    }
-    if (wBodyArm > 0.001) {
-      vec3 sh = vec3(0.0, 2.10, (inP.z < 0.0) ? -0.54 : 0.54);
-      p = sh + rotZ(p - sh, armSlam * wBodyArm);
-      n = rotZ(n, armSlam * wBodyArm);
-    }
-    if (uAnimState == 1) p.y += abs(sin(uPhase * 0.95)) * 0.085;
-    else if (uAnimState == 6) {
-      float d = clamp(uAnimT * 1.5, 0.0, 1.0);
-      d = d * d * (3.0 - 2.0 * d);
-      vec3 ankle = vec3(0.0, 0.18, 0.0);
-      p = ankle + rotXLocal(rotZ(p - ankle, -1.30 * d), -0.18 * d);
-      n = rotXLocal(rotZ(n, -1.30 * d), -0.18 * d);
-    }
+  } else if (state === 7) {
+    const roar = 0.5 + 0.5 * Math.sin(phase * 0.8);
+    torsoPitch = 0.16 * roar;
+    armSlam = 1.32 + 0.24 * roar;
   }
+
+  let pelvisDy = state === 1 ? Math.abs(Math.sin(phase * 0.95)) * 0.085 : 0;
+  let pelvisPitch = 0, pelvisRoll = 0;
+  if (state === 6) {
+    let d = Math.min(1, Math.max(0, animT * 1.5));
+    d = d * d * (3 - 2 * d);
+    pelvisPitch = -1.16 * d; pelvisRoll = -0.18 * d; pelvisDy = -0.88 * d;
+  }
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+  setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, pelvisDy, 0);
+  evalBipedLegsHierarchy(pivs, state, animT, phase, 0.52, 0.72, 0.14);
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, torsoPitch, Math.sin(phase * 0.45) * 0.06, 0);
+  setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, -torsoPitch * 0.45, 0, 0);
+  setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlam, 0.16, 0);
+  setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0.26, 0.10, 0);
+  setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlam, -0.16, 0);
+  setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0.26, -0.10, 0);
+  setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
+
+  // 2-Segment Articulated Dorsal Bat-Wings (inner flap + trailing outer membrane whip!)
+  const flapRate = (state === 1 || state === 2 || state === 7) ? 0.95 : 0.58;
+  const flapAmp = (state === 2 || state === 7) ? 0.46 : 0.34;
+  let flapInner = Math.sin(phase * flapRate) * flapAmp;
+  let flapOuter = Math.sin(phase * flapRate - 0.65) * (flapAmp * 0.72);
+  if (state === 6) {
+    const d = Math.min(1, animT * 1.5);
+    flapInner = -0.52 * d;
+    flapOuter = -0.28 * d;
+  }
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0, -flapInner, flapInner * 0.38);
+  setChildBone(BONE_EXTRA_L, BONE_SPINE, pivs[BONE_EXTRA_L], pivs[BONE_SPINE], _qTmpC);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0, -flapOuter, flapOuter * 0.32);
+  setChildBone(BONE_TIP_L, BONE_EXTRA_L, pivs[BONE_TIP_L], pivs[BONE_EXTRA_L], _qTmpC);
+
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0, flapInner, -flapInner * 0.38);
+  setChildBone(BONE_EXTRA_R, BONE_SPINE, pivs[BONE_EXTRA_R], pivs[BONE_SPINE], _qTmpC);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, 0, flapOuter, -flapOuter * 0.32);
+  setChildBone(BONE_TIP_R, BONE_EXTRA_R, pivs[BONE_EXTRA_R], pivs[BONE_EXTRA_R], _qTmpC);
+
+  packDualQuaternions(pivs, outQr, outQd);
+  return 8;
 }
-`;
 
 export function arteryRigTypeForUnit(unit, partBone) {
   if (!unit) return 0;
@@ -598,7 +1030,6 @@ export function buildTexturedSlotDrumGroups(opts = {}) {
       const ny0 = Math.sin(a0), nz0 = Math.cos(a0);
       const ny1 = Math.sin(a1), nz1 = Math.cos(a1);
 
-      // Larger theta corresponds to higher +Y in the front (+Z) slot window -> smaller glTF/WebGL2 V (top of image = 0.04)!
       const v0 = 0.96 - f0 * 0.92;
       const v1 = 0.96 - f1 * 0.92;
 
@@ -625,7 +1056,6 @@ export function buildTexturedSlotDrumGroups(opts = {}) {
     }
   }
 
-  // Hammered war-brass end-cap discs + rim flanges on left (-X) and right (+X) sides of each reel drum
   const capSegs = 18;
   const flangeR = R * 1.045;
   const capPos = new Float32Array(capSegs * 2 * 3 * 3);
