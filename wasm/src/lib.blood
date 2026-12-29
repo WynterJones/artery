@@ -231,6 +231,16 @@ pub fn artery_synth_sfx(sfx_id: u32, mut out: [f32]) -> u32 {
     artery_core.synth_sfx_f32(sfx_id, mut out)
 }
 
+@export("artery_codec_blip_len")
+pub fn artery_codec_blip_len(voice_id: u32) -> u32 {
+    artery_core.codec_blip_sample_count(voice_id)
+}
+
+@export("artery_synth_codec_blip")
+pub fn artery_synth_codec_blip(voice_id: u32, mut out: [f32]) -> u32 {
+    artery_core.synth_codec_blip_f32(voice_id, mut out)
+}
+
 @export("artery_extrude_poly")
 pub fn artery_extrude_poly(pts_xz: [f32], y_bot: f32, y_top: f32, uv_scale: f32, mut out_verts: [f32]) -> u32 {
     artery_core.extrude_poly_3d(pts_xz, y_bot, y_top, uv_scale, mut out_verts)

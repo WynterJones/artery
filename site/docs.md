@@ -11,12 +11,13 @@ Complete architecture, zero-import `wasm32` ABI, 8,192-particle fire and volumet
 | `core/src/spatial.blood` | `artery_core` | Median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, `earcut_2d` polygon triangulation, `extrude_poly_3d` runtime mesh builder |
 | `core/src/particles.blood` | `artery_core` | Preallocated 8,192-particle & 32-emitter zero-GC solver, 3D curl turbulence, spark bounce, O(N) 16-bin camera-depth radix sort |
 | `core/src/lut_sfx.blood` | `artery_core` | Five `16x16x16` `.cube` 3D LUT generators (WebGL2 `RGBA8` + Adobe `.cube` text) and six 22,050 Hz procedural PCM/RIFF WAV game sound synthesizers |
+| `core/src/dialogue.blood` | `artery_core` | Deterministic zero-allocation branching `DialogueMachine` (flag conditions, once-only latches, bark cooldowns, state checksum) + 5-archetype 22,050 Hz character codec voice-blip PCM synthesizer |
 | `core/src/slices.blood` | `artery_core` | Deterministic 60 Hz multi-slice host running Slice 01 (`Sector 04 Overpass RTS`) and Slice 02 (`Iron Canyon Tank Blitz`) with FNV-1a world state checksums |
-| `wasm/src/lib.blood` | `artery_wasm` | `wasm32-unknown-unknown` C-ABI cdylib (`93.0 KB`, `IMPORTS: []`) exporting 35 symbols for zero-copy WebGL2 and WebAudio integration |
+| `wasm/src/lib.blood` | `artery_wasm` | `wasm32-unknown-unknown` C-ABI cdylib (`IMPORTS: []`) exporting 37 symbols for zero-copy WebGL2 and WebAudio integration |
 | `cli/src/main.blood` | `artery_cli` | Native CLI binary (`artery status`, `verify`, `lut`, `sfx`, `new`) |
-| `pipelines/` | 8-Pipeline Baker | `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-sfx-pack` & `artery-vo-pack` (spatial WebAudio foley + ElevenLabs voice timeline packers) |
-| `site/src/` | Reusable Runtime | `artery-anim.js` (9-rig GPU procedural skeletal skinning + 24-facet textured 3D casino drums), `artery-ui.js` (diegetic console chrome, 4-lane radar, `ArteryCutsceneDirector`, `resolveActorHullCollisions`), `artery-audio.js` (`ArteryAudioDirector`) |
-| `studio/` | WebGL2 Workbench | 6-pipeline look-dev UI + multi-pass WebGL2 renderer (live at `/studio/`) |
+| `pipelines/` | 9-Pipeline Baker | `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-dialogue-pack` (WebP portrait strip & static DAG dialogue compiler), `artery-sfx-pack` & `artery-vo-pack` |
+| `site/src/` | Reusable Runtime | `artery-anim.js` (9-rig GPU procedural skeletal skinning + 24-facet textured 3D casino drums), `artery-ui.js` (diegetic console chrome, 4-lane radar, `ArteryCutsceneDirector`, `resolveActorHullCollisions`), `artery-dialogue.js` (`ArteryDialogueDirector` dual-portrait codec & live combat barks), `artery-audio.js` (`ArteryAudioDirector`) |
+| `studio/` | WebGL2 Workbench | 7-tab pipeline look-dev UI + multi-pass WebGL2 renderer (live at `/studio/`) |
 
 ### Build Commands
 
@@ -43,6 +44,7 @@ just studio   # serves Artery Studio locally on port 4888
 | `artery_vfx_spawn_preset(h, id, x, y, z)` | `(i64, i32, f32, f32, f32) -> void` | Spawns any of the 8 built-in FX presets (`0` Ordnance Blast .. `7` 6,000-Particle Benchmark) at world `(x, y, z)` |
 | `artery_fill_lut3d(preset, ptr, len)` | `(i32, i32, i32) -> i32` | Fills `16 x 16 x 16 x 4 = 16,384` RGBA floats for WebGL2 `texImage3D(TEXTURE_3D)` |
 | `artery_synth_sfx(id, ptr, len)` | `(i32, i32, i32) -> i32` | Synthesizes mono `22,050 Hz` `Float32` PCM audio directly into linear memory for WebAudio `AudioBuffer` |
+| `artery_synth_codec_blip(voice, ptr, len)` | `(i32, i32, i32) -> i32` | Synthesizes 5 distinct `22,050 Hz` character voice-blip & radio-squelch formants (`Command Brass`, `Tank Intercom`, `Hell Overlord`, `Arcane Coven`, `PTT Squelch`) |
 | `artery_extrude_poly(...)` | `(i32, i32, f32, f32, f32, i32, i32) -> i32` | Triangulates any 2D polygon via Earcut and extrudes a 3D mesh (`[px,py,pz, nx,ny,nz, u,v]` per vertex) |
 
 ## 3. 8,192-Particle Fire, Volumetric Smoke & Soft-Depth Pipeline
@@ -79,7 +81,15 @@ just studio   # serves Artery Studio locally on port 4888
 - `09` **Blood & Ember Noir** (`0.96x` Linear, LUT 3 Noir): Crushed monochrome B&W isolating only gunfire, lasers, and magma
 - `10` **Military NVG / Hot-FLIR** (`0.82x` Linear, LUT 4 NVG/FLIR): Phosphor green tube vignette + white-hot thermal demon targets
 
-## 6. Hosting & CSP Requirements
+## 6. Diegetic Console Dialogue & Tactical Codec Pipeline
+
+Artery ships a full zero-web-UI dialogue stack across Bloodlang, Go, and WebGL2/WebAudio:
+
+1. **Bloodlang Core (`core/src/dialogue.blood`):** Zero-allocation `DialogueMachine` evaluating conditional `req_flag` / `set_flag` branches, once-only scene latches, non-blocking bark cooldowns, and FNV-1a checksums, plus `synth_codec_blip_f32` generating 5 character voice formants at `22,050 Hz` (`132 Hz` Command Brass, `234 Hz` CVC Tank Intercom, `86 Hz` Sub-Bass Overlord, `368 Hz` Arcane Fifth, and PTT Radio Squelch).
+2. **Go Portrait Atlas & DAG Verifier (`artery-dialogue-pack`):** Packs painted 1:1 character portraits into a single crisp WebP strip (`portraits-atlas.webp`), statically verifies every dialogue graph (speaker IDs, zero orphan nodes, acyclic termination within 32 hops, 168-char console box budgets, zero semicolons, zero AI buzzwords), and emits `dialogue-data.js`.
+3. **Zero-Web-UI Console Runtime (`artery-dialogue.js`):** Chamfered war-brass & cast-iron Dual-Portrait CRT Codec (`playScene`) with live voice VU bars, vowel-inflected formant blips, 3D battlefield camera focus (`camFocus`), `[1]`/`[2]` tactical choice blades triggering deterministic Bloodlang gameplay rewards, and non-blocking mid-battle Picture-in-Picture radio barks (`triggerBark`).
+
+## 7. Hosting & CSP Requirements
 
 Static hosts serving `artery.wasm` must allow WebAssembly compilation via `'wasm-unsafe-eval'` in `Content-Security-Policy`:
 

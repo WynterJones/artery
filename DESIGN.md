@@ -55,7 +55,7 @@ expect docs_heading.count == 1
 expect docs_heading.clipped == 0
 
 target docs_sections .docs-stack article.card
-expect docs_sections.count == 7
+expect docs_sections.count == 8
 
 target ecosystem_band wynter-ecosystem
 expect ecosystem_band.count == 1

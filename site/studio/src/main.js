@@ -2,9 +2,11 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=481be6397d';
-import { ArteryRenderer } from './renderer.js?v=481be6397d';
-import { mountArteryStudioUI } from './studio-ui.js?v=481be6397d';
+import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=ebfb62b7d0';
+import { ArteryRenderer } from './renderer.js?v=ebfb62b7d0';
+import { mountArteryStudioUI } from './studio-ui.js?v=ebfb62b7d0';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=ebfb62b7d0';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=ebfb62b7d0';
 
 const FIXED_DT = 1 / 60;
 
@@ -27,6 +29,7 @@ async function boot() {
   // Mount Studio UI synchronously before async WASM/GLB fetches so HUD targets exist immediately at load
   let switchSlice = () => {};
   let triggerFxPreset = () => {};
+  let triggerDialogueItem = () => {};
   let syncVfxTunables = () => {};
   const studioUI = mountArteryStudioUI({
     pipeline: renderer.pipeline,
@@ -34,11 +37,12 @@ async function boot() {
     getAudio: () => audio,
     onSelectSlice: (sliceIdx) => switchSlice(sliceIdx),
     onTriggerFx: (fx, atCursor) => triggerFxPreset(fx, atCursor),
+    onTriggerDialogue: (item) => triggerDialogueItem(item),
     onSyncVfxTunables: () => syncVfxTunables(),
   });
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=481be6397d');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=ebfb62b7d0');
   audio = new ArteryAudioBank(blood);
 
   syncVfxTunables = () => {
@@ -50,6 +54,53 @@ async function boot() {
 
   await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
   if (loaderEl) loaderEl.hidden = true;
+
+  const viewportShell = document.getElementById('viewport-shell');
+  const reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const studioDialogue = new ArteryDialogueDirector({
+    mountEl: viewportShell,
+    pack: DIALOGUE_PACK,
+    codecPcmBuffers: blood.codecPcm,
+    reducedMotion: () => reducedMotionMq.matches,
+    onCameraFocus: (cf) => {
+      if (cf.panX !== undefined) renderer.camTarget[0] = cf.panX;
+      if (cf.targetY !== undefined) renderer.camTarget[1] = cf.targetY;
+      if (cf.yaw !== undefined) renderer.camYaw = cf.yaw;
+      if (cf.pitch !== undefined) renderer.camPitch = cf.pitch;
+      if (cf.dist !== undefined) renderer.camDist = cf.dist;
+    },
+    onEffect: (effCode) => {
+      if (effCode === 1) {
+        blood.cmdAirstrike(3.5, 0.0);
+      } else if (effCode === 2) {
+        triggerFxPreset(renderer.pipeline.fxList[2], false);
+      } else if (effCode === 3) {
+        blood.cmdAirstrike(renderer.camTarget[0] + 4.5, 0.0);
+      } else if (effCode === 4) {
+        applyCameraPresetForSlice(1, true);
+      }
+    },
+    onPauseSim: (isOpen) => {
+      paused = isOpen;
+      if (isOpen) viewportShell.dataset.dialogue = 'open';
+      else delete viewportShell.dataset.dialogue;
+    },
+  });
+
+  triggerDialogueItem = (item) => {
+    if (!item) return;
+    audio.unlock();
+    renderer.pipeline.inspectedModelId = null;
+    if (item.kind === 'scene') {
+      if (item.sliceIdx !== undefined && blood.sliceId !== item.sliceIdx) {
+        switchSlice(item.sliceIdx);
+      }
+      studioDialogue.playScene(item.sceneId, { force: true });
+    } else if (item.kind === 'bark') {
+      studioDialogue.closeImmediate();
+      studioDialogue.triggerBark(item.barkId, { force: true });
+    }
+  };
 
   // Reusable view-state containers (minimal per-frame churn)
   const units = [];
@@ -130,7 +181,11 @@ async function boot() {
       lblStrike.textContent = 'HE Airstrike';
     }
     btnModeA.classList.remove('active');
-    studioUI.render();
+    if (qp.get('dialogue')) {
+    studioUI.setTab('dialogue');
+    studioDialogue.playScene(qp.get('dialogue'), { force: true });
+  }
+  studioUI.render();
   };
 
   sliceBtns.forEach((btn) => {
@@ -414,6 +469,7 @@ async function boot() {
 
   // Keyboard shortcuts & Slice 02 WASD Tank Driving
   window.addEventListener('keydown', (e) => {
+    if (studioDialogue.isSceneOpen()) return;
     if (e.target && e.target.tagName === 'INPUT') return;
     keys.add(e.code);
 
@@ -521,6 +577,9 @@ async function boot() {
     renderer,
     pipeline: renderer.pipeline,
     studioUI,
+    dialogue: studioDialogue,
+    playDialogue: (sceneId) => studioDialogue.playScene(sceneId, { force: true }),
+    triggerBark: (barkId) => studioDialogue.triggerBark(barkId, { force: true }),
     setSlice: (idx) => switchSlice(idx),
     setShader: (id) => { renderer.pipeline.setShaderById(id); studioUI.render(); },
     setLighting: (id) => { renderer.pipeline.setLightingById(id); studioUI.render(); },
@@ -533,7 +592,11 @@ async function boot() {
     setSplit: (enabled, x = 0.5) => {
       renderer.pipeline.splitEnabled = Boolean(enabled);
       renderer.pipeline.splitX = x;
-      studioUI.render();
+      if (qp.get('dialogue')) {
+    studioUI.setTab('dialogue');
+    studioDialogue.playScene(qp.get('dialogue'), { force: true });
+  }
+  studioUI.render();
     },
     vote: (id, v) => { renderer.pipeline.setVote(id, v); studioUI.render(); },
     spawnFx: (idOrIdx, x = 0.0, z = 0.0) => {
@@ -587,6 +650,10 @@ async function boot() {
     studioUI.setTab('fx');
     studioUI.setDrawerOpen(true);
   }
+  if (qp.get('dialogue')) {
+    studioUI.setTab('dialogue');
+    studioDialogue.playScene(qp.get('dialogue'), { force: true });
+  }
   studioUI.render();
   syncSnapshotFromWasm();
   updateHudDom();
@@ -598,6 +665,8 @@ async function boot() {
     const rawDtMs = Math.max(0.5, now - lastTs);
     const dt = Math.min(0.1, rawDtMs / 1000);
     lastTs = now;
+
+    studioDialogue.update(dt);
 
     if (!paused && !renderer.pipeline.inspectedModelId) {
       acc += dt;

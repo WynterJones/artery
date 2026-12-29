@@ -44,6 +44,20 @@ export class ArteryBloodEngine {
       this.sfxPcm.push(copy);
     }
 
+    // Synthesize all 5 character Codec Voice Blip & Radio Squelch PCM buffers once at boot!
+    this.codecPcm = [];
+    if (this.e.artery_codec_blip_len && this.e.artery_synth_codec_blip) {
+      for (let vid = 0; vid < 5; vid++) {
+        const len = this.e.artery_codec_blip_len(vid);
+        const ptr = this.e.blood_alloc(len * 4, 4);
+        this.e.artery_synth_codec_blip(vid, ptr, len);
+        const copy = new Float32Array(len);
+        copy.set(new Float32Array(this.e.memory.buffer, ptr, len));
+        this.e.blood_free(ptr, len * 4, 4);
+        this.codecPcm.push(copy);
+      }
+    }
+
     // Generate all 5 Blood 16x16x16 3D Color-Grading LUTs once at boot!
     this.luts3d = [];
     for (let p = 0; p < 5; p++) {

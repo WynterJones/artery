@@ -94,6 +94,15 @@ export const SLICE_CATALOG = [
   },
 ];
 
+export const DIALOGUE_CATALOG = [
+  { id: 'dlg_overpass', kind: 'scene', sceneId: 'studio_overpass_codec', sliceIdx: 0, voiceId: 0, code: 'D1', name: 'Overpass Tactical Parley', tag: 'Dual-Portrait Codec · [1]/[2] Ordnance Choice -> Live Strike/Napalm' },
+  { id: 'dlg_canyon',   kind: 'scene', sceneId: 'studio_canyon_brief',   sliceIdx: 1, voiceId: 3, code: 'D2', name: 'Iron Canyon Intercept',    tag: 'Occult vs Tanker Codec · Branching Artillery / Chase Cam Choice' },
+  { id: 'bark_vance',   kind: 'bark',  barkId: 'bark_vance_brass',       voiceId: 0,  code: 'V0', name: 'Gen. Vance · Command Brass', tag: '132 Hz FM Baritone Synth (Blood PCM) + PiP Radio Bark' },
+  { id: 'bark_kowalski',kind: 'bark',  barkId: 'bark_kowalski_tac',      voiceId: 1,  code: 'V1', name: 'Sgt. Kowalski · Intercom',   tag: '234 Hz CVC Tanker Formant Synth + PiP Radio Bark' },
+  { id: 'bark_malakor', kind: 'bark',  barkId: 'bark_malakor_rift',      voiceId: 2,  code: 'V2', name: 'Lord Malakor · Overlord',    tag: '86 Hz Sub-Bass Molten Growl Synth + PiP Radio Bark' },
+  { id: 'bark_vexia',   kind: 'bark',  barkId: 'bark_vexia_coven',       voiceId: 3,  code: 'V3', name: 'Warlock Vexia · Coven',      tag: '368 Hz Occult Fifth Harmonic Synth + PiP Radio Bark' },
+];
+
 const QUAD_VS = `#version 300 es
 precision highp float;
 out vec2 vUv;
@@ -359,6 +368,7 @@ export class ArteryPipelineManager {
     this.fxList = FX_CATALOG;
     this.models = MODEL_CATALOG;
     this.audios = AUDIO_CATALOG;
+    this.dialogues = DIALOGUE_CATALOG;
     this.slices = SLICE_CATALOG;
 
     this.shaderIdx = 0;

@@ -30,6 +30,8 @@ Package {
             "artery_fill_lut3d",
             "artery_sfx_len",
             "artery_synth_sfx",
+            "artery_codec_blip_len",
+            "artery_synth_codec_blip",
             "artery_extrude_poly",
             "artery_part_stride",
             "artery_part_max",

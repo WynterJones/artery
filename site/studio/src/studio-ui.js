@@ -17,6 +17,7 @@ export function mountArteryStudioUI({
   getAudio,
   onSelectSlice,
   onTriggerFx,
+  onTriggerDialogue,
   onSyncVfxTunables,
 }) {
   const root = document.createElement('div');
@@ -62,6 +63,7 @@ export function mountArteryStudioUI({
         <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-selected="false">FX</button>
         <button type="button" role="tab" id="tab-models" data-tab="models" aria-selected="false">Model</button>
         <button type="button" role="tab" id="tab-audio" data-tab="audio" aria-selected="false">Audio</button>
+        <button type="button" role="tab" id="tab-dialogue" data-tab="dialogue" aria-selected="false">Dialog</button>
         <button type="button" role="tab" id="tab-slices" data-tab="slices" aria-selected="false">Slice</button>
       </div>
 
@@ -84,6 +86,7 @@ export function mountArteryStudioUI({
   let filterMode = 'all';
   let drawerOpen = window.innerWidth >= 900;
   let activeAudioId = 'sfx_cannon';
+  let activeDialogueId = 'dlg_overpass';
 
   const $ = (s) => root.querySelector(s);
   const subbarEl = $('#sd-subbar');
@@ -154,6 +157,19 @@ export function mountArteryStudioUI({
         pipeline.inspectedModelId = null;
         pipeline.meshDebugMode = 0;
         render();
+      });
+    } else if (activeTab === 'dialogue') {
+      subbarEl.innerHTML = `
+        <span class="sd-subnote">Dual-Portrait Console Codec &amp; Barks</span>
+        <button type="button" id="sd-play-dlg" class="active">Launch Codec</button>
+      `;
+      $('#sd-play-dlg').addEventListener('click', () => {
+        const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
+        if (window.innerWidth < 900 && d.kind === 'scene') {
+          drawerOpen = false;
+          render();
+        }
+        if (onTriggerDialogue) onTriggerDialogue(d);
       });
     } else {
       const desc = activeTab === 'lighting'
@@ -263,6 +279,29 @@ export function mountArteryStudioUI({
             aud.unlock();
             aud.play(a.sfxIdx, 0.30, 0.0);
           }
+          render();
+        });
+        listEl.appendChild(row);
+      });
+    } else if (activeTab === 'dialogue') {
+      pipeline.dialogues.forEach((d) => {
+        const vote = pipeline.votes[d.id] || null;
+        const row = document.createElement('div');
+        row.className = `sd-item${activeDialogueId === d.id ? ' active' : ''}${vote ? ` vote-${vote}` : ''}`;
+        row.innerHTML = `
+          <button type="button" class="sd-item-pick">
+            <span class="sd-item-title"><span class="sd-code">${d.code}</span><b>${d.name}</b></span>
+            <small>${d.tag}</small>
+          </button>
+          ${makeVoteButtons(d.id)}
+        `;
+        row.querySelector('.sd-item-pick').addEventListener('click', () => {
+          activeDialogueId = d.id;
+          pipeline.inspectedModelId = null;
+          if (window.innerWidth < 900 && d.kind === 'scene') {
+            drawerOpen = false;
+          }
+          if (onTriggerDialogue) onTriggerDialogue(d);
           render();
         });
         listEl.appendChild(row);
@@ -381,6 +420,29 @@ export function mountArteryStudioUI({
       for (let x = 0; x < 280; x++) {
         const idx = Math.floor((x / 280) * pcm.length);
         const y = 23 - pcm[idx] * 20;
+        if (x === 0) wctx.moveTo(x, y);
+        else wctx.lineTo(x, y);
+      }
+      wctx.stroke();
+    } else if (activeTab === 'dialogue') {
+      const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
+      detailEl.innerHTML = `
+        <div class="sd-wave-box">
+          <div class="sd-slider-head"><span>CODEC VOICE PCM: <b>${d.name}</b></span><span>22.05 kHz</span></div>
+          <canvas id="sd-dlg-wave" width="280" height="42"></canvas>
+        </div>
+      `;
+      const bl = getBlood();
+      const pcm = bl?.codecPcm?.[d.voiceId ?? 0] || new Float32Array(280);
+      const wctx = $('#sd-dlg-wave').getContext('2d');
+      wctx.fillStyle = '#090c0e';
+      wctx.fillRect(0, 0, 280, 42);
+      wctx.strokeStyle = d.voiceId === 2 ? '#f87171' : (d.voiceId === 3 ? '#e879f9' : '#a3e635');
+      wctx.lineWidth = 1.3;
+      wctx.beginPath();
+      for (let x = 0; x < 280; x++) {
+        const idx = Math.floor((x / 280) * pcm.length);
+        const y = 21 - pcm[idx] * 18;
         if (x === 0) wctx.moveTo(x, y);
         else wctx.lineTo(x, y);
       }

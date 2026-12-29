@@ -20,11 +20,13 @@
 4. **6 Lighting Rigs & Real PCF Shadows:** `2048x2048` depth shadow map with 9-tap Percentage-Closer Filtering, hemisphere sky/ground bounce, specular rim, and 4 flickering point lights.
 5. **AI-to-Baku PS2 Model Pipeline:** Concept art -> image-to-3D mesh -> Blender quadric decimation (2,800-4,200 triangles), zero-degenerate-face stripping, hard-surface vertex normals, weapon socket welding, and 16-color indexed PS2 palette quantization. Includes 360-degree wireframe turntable inspector.
 6. **22.05 kHz Procedural PCM Audio & Vertical Slices:** 6 zero-asset 16-bit PCM waveforms synthesized in Blood (`rifle_burst`, `cannon_boom`, `cleaver_hit`, `airstrike_siren`, `demon_roar`, `ui_click`) driving two playable vertical slices (`01 Overpass RTS` and `02 Canyon Tank Blitz`).
+7. **Diegetic Console Dialogue & Tactical Codec (`dialogue.blood` + `artery-dialogue-pack`):** Deterministic branching dialogue state machine, 5-archetype 22.05 kHz character voice-blip PCM synthesizers, 1-request WebP portrait strip packer & static DAG verifier, dual-portrait CRT codec choices, and non-blocking combat radio barks.
 
 ## Studio Deep-Link Query Parameters
 
 - `https://artery.wynter.ai/studio/?slice=0` — Overpass RTS (C&C lane micro)
 - `https://artery.wynter.ai/studio/?slice=1` — Canyon Tank Blitz (WASD + turret aim)
+- `https://artery.wynter.ai/studio/?tab=dialogue&dialogue=studio_overpass_codec` — Live Dual-Portrait Branching Tactical Codec
 - `https://artery.wynter.ai/studio/?tab=fx&fx=fx_napalm` — 8K Fire & Volumetric Smoke Lab
 - `https://artery.wynter.ai/studio/?tab=fx&fx=fx_stress6k` — 6,000-particle 60 FPS stress benchmark
 - `https://artery.wynter.ai/studio/?tab=shaders&shader=ps2_lut_amber` — PS2 Amber 3D LUT + Split A/B

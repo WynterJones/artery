@@ -92,6 +92,7 @@ input:focus-visible {
 .sd-filters button,
 #sd-wipe-btn,
 #sd-spawn-fx,
+#sd-play-dlg,
 #sd-exit-tt,
 #sd-reset-ov,
 #sd-reset-vfx,
@@ -118,6 +119,7 @@ input:focus-visible {
 .sd-filters button:hover,
 #sd-wipe-btn:hover,
 #sd-spawn-fx:hover,
+#sd-play-dlg:hover,
 #sd-exit-tt:hover,
 #sd-reset-ov:hover,
 #sd-reset-vfx:hover,
@@ -135,6 +137,7 @@ input:focus-visible {
 .sd-filters button:active,
 #sd-wipe-btn:active,
 #sd-spawn-fx:active,
+#sd-play-dlg:active,
 #sd-exit-tt:active,
 #sd-reset-ov:active,
 #sd-reset-vfx:active,
@@ -150,6 +153,7 @@ input:focus-visible {
 .sd-filters button.active,
 #sd-wipe-btn.active,
 #sd-spawn-fx.active,
+#sd-play-dlg.active,
 #sd-exit-tt.active,
 .cmd-btn.active {
   background: linear-gradient(180deg, var(--lime-bright) 0%, var(--lime-deep) 100%);
@@ -359,7 +363,7 @@ input:focus-visible {
   top: max(10px, env(safe-area-inset-top, 0px));
   right: calc(max(12px, env(safe-area-inset-right, 0px)) + 160px);
   z-index: 26;
-  width: 172px;
+  width: 184px;
   height: 64px;
   padding: 6px 9px;
   border-radius: var(--radius-md);
@@ -514,7 +518,7 @@ input:focus-visible {
   top: calc(max(10px, env(safe-area-inset-top, 0px)) + 72px);
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 64px);
-  width: 332px;
+  width: 344px;
   z-index: 26;
   display: flex;
   flex-direction: column;
@@ -569,7 +573,7 @@ input:focus-visible {
 
 .sd-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
   padding: 6px 8px;
   background: rgba(0, 0, 0, 0.22);
@@ -579,7 +583,7 @@ input:focus-visible {
 .sd-tabs button {
   min-height: 32px;
   padding: 0 2px;
-  font-size: 0.71rem;
+  font-size: 0.67rem;
   text-align: center;
   justify-content: center;
 }
@@ -611,6 +615,7 @@ input:focus-visible {
 .sd-filters button,
 #sd-wipe-btn,
 #sd-spawn-fx,
+#sd-play-dlg,
 #sd-exit-tt {
   min-height: 28px;
   padding: 0 8px;
@@ -1055,6 +1060,21 @@ input:focus-visible {
   .v-btn {
     width: 36px;
     height: 36px;
+  }
+}
+
+#viewport-shell[data-dialogue="open"] #cmd-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#viewport-shell .artery-bark-pod {
+  top: 84px;
+}
+
+@media (min-width: 900px) {
+  body:has(#studio-drawer:not(.collapsed)) #viewport-shell .artery-codec-layer {
+    padding-right: 368px !important;
   }
 }
 

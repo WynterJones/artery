@@ -8,7 +8,7 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build all 5 Artery Go asset/UI/audio/3D-sculpt pipeline binaries into dist/
+# Build all 6 Artery Go asset/UI/audio/dialogue/3D-sculpt pipeline binaries into dist/
 pipelines:
     mkdir -p dist
     go build -o dist/artery-tex-prep ./pipelines/tex-prep/main.go
@@ -16,6 +16,7 @@ pipelines:
     (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
     (cd pipelines/sfx-pack && go build -o ../../dist/artery-sfx-pack .)
     (cd pipelines/vo-pack && go build -o ../../dist/artery-vo-pack .)
+    (cd pipelines/dialogue-pack && go build -o ../../dist/artery-dialogue-pack .)
 
 # Build native Artery CLI (~/.local/bin/artery), Go pipelines, zero-import artery.wasm, and artery.wynter.ai static site
 build: pipelines

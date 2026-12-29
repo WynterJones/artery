@@ -80,6 +80,20 @@ pub fn bvh_raycast(tree: BvhTree, orig: Vec3, dir: Vec3, max_t: f32) -> RayHit`
     code: `artery sfx 1 dist/cannon-90mm.wav   # Export 16-bit 22.05 kHz RIFF WAV
 // In browser: zero .mp3/.wav network requests, zero decoding latency
 e.artery_synth_sfx(sfxId, ptr, sampleLen);`
+  },
+  dialogue: {
+    tag: "core/src/dialogue.blood + artery-dialogue-pack",
+    title: "Diegetic Dual-Portrait Codec & Branching Dialogue",
+    body: "Packs painted PS2 bust portraits into 1 WebP strip, verifies acyclic dialogue graphs & console line budgets in Go, and drives chamfered dual-CRT codec choices + 22.05 kHz Blood voice blips.",
+    img: "/img/proof/shot-overpass-rts.webp",
+    srcset: "/img/proof/shot-overpass-rts-720.webp 720w, /img/proof/shot-overpass-rts.webp 1280w",
+    alt: "Artery Studio Dual-Portrait Tactical Radio Codec and branching gameplay choice blades",
+    studioHref: "/studio/?tab=dialogue&dialogue=studio_overpass_codec",
+    studioLabel: "Try Branching Codec →",
+    code: `artery-dialogue-pack --manifest pipelines/dialogue-manifest.json \\
+  --ui-out site/assets/ui --js-out site/src/dialogue-data.js
+// Bloodlang deterministic branching machine + 5 character voice-blip synths
+pub fn synth_codec_blip_f32(voice_id: u32, mut out: [f32]) -> u32`
   }
 };
 

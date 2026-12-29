@@ -1,0 +1,260 @@
+namespace artery_core;
+
+// Artery Dialogue & Tactical Codec Pipeline (Bloodlang Core)
+// 1. Deterministic Zero-Allocation Branching Dialogue State Machine, Flag Conditions, & Bark Cooldown Latch
+// 2. Pure-Blood Procedural Character Codec Voice-Blip & Radio Squelch PCM Synthesizer (22,050 Hz Mono, 0 network bytes)
+
+pub const VOICE_COMMAND_BRASS: u32 = 0u32 // General Vance: 132 Hz gravelly FM baritone + brass harmonics
+pub const VOICE_TANK_INTERCOM: u32 = 1u32 // Sgt. Kowalski: 228 Hz CVC tanker intercom nasal formant
+pub const VOICE_HELL_OVERLORD: u32 = 2u32 // Overlord Malakor: 82 Hz sub-bass molten growl + ring-mod snarl
+pub const VOICE_ARCANE_COVEN: u32  = 3u32 // High Warlock Vexia: 360 Hz + 540 Hz crystalline occult fifth chime
+pub const VOICE_CODEC_SQUELCH: u32 = 4u32 // Tactical PTT transceiver open/close squelch click
+
+pub const DLG_NODE_END: i32 = -1
+
+@derive(Copy)
+pub struct DialogueNodeSpec {
+    pub id: i32
+    pub speaker_id: u8
+    pub next_a: i32
+    pub next_b: i32
+    pub effect_a: u8
+    pub effect_b: u8
+    pub req_flag: u32
+    pub set_flag: u32
+}
+
+pub struct DialogueMachine {
+    pub nodes: Vec<DialogueNodeSpec>
+    pub active_scene_bit: u32
+    pub active_node: i32
+    pub seen_scenes_mask: u64
+    pub seen_barks_mask: u64
+    pub story_flags: u64
+    pub choice_count: u32
+    pub bark_cd_ticks: i32
+    pub last_effect: u8
+}
+
+pub fn dlg_new() -> DialogueMachine {
+    DialogueMachine {
+        nodes: Vec.new<DialogueNodeSpec>(),
+        active_scene_bit: 0u32,
+        active_node: DLG_NODE_END,
+        seen_scenes_mask: 0u64,
+        seen_barks_mask: 0u64,
+        story_flags: 0u64,
+        choice_count: 0u32,
+        bark_cd_ticks: 0,
+        last_effect: 0u8,
+    }
+}
+
+pub fn dlg_reset(mut m: DialogueMachine) {
+    m.active_scene_bit = 0u32
+    m.active_node = DLG_NODE_END
+    m.seen_scenes_mask = 0u64
+    m.seen_barks_mask = 0u64
+    m.story_flags = 0u64
+    m.choice_count = 0u32
+    m.bark_cd_ticks = 0
+    m.last_effect = 0u8
+}
+
+pub fn dlg_push_node(
+    mut m: DialogueMachine,
+    id: i32,
+    speaker_id: u8,
+    next_a: i32,
+    next_b: i32,
+    effect_a: u8,
+    effect_b: u8,
+    req_flag: u32,
+    set_flag: u32
+) {
+    m.nodes.push(DialogueNodeSpec {
+        id: id,
+        speaker_id: speaker_id,
+        next_a: next_a,
+        next_b: next_b,
+        effect_a: effect_a,
+        effect_b: effect_b,
+        req_flag: req_flag,
+        set_flag: set_flag,
+    })
+}
+
+fn dlg_find_index(m: DialogueMachine, node_id: i32) -> i32 {
+    if node_id < 0 { return -1 }
+    let i: u64 = 0u64
+    while i < m.nodes.len() {
+        if m.nodes[i].id == node_id {
+            return i.to_i32()
+        }
+        i = i + 1u64
+    }
+    -1
+}
+
+fn dlg_resolve_eligible(mut m: DialogueMachine, start_id: i32) -> i32 {
+    let cur = start_id
+    let hops: i32 = 0
+    while cur >= 0 && hops < 64 {
+        let idx = dlg_find_index(m, cur)
+        if idx < 0 { return DLG_NODE_END }
+        let spec = m.nodes[idx.to_u64()]
+        if spec.req_flag == 0u32 || ((m.story_flags >> spec.req_flag.to_u64()) & 1u64) != 0u64 {
+            if spec.set_flag > 0u32 && spec.set_flag < 63u32 {
+                m.story_flags = m.story_flags | (1u64 << spec.set_flag.to_u64())
+            }
+            return cur
+        }
+        cur = spec.next_a
+        hops = hops + 1
+    }
+    DLG_NODE_END
+}
+
+pub fn dlg_try_start_scene(mut m: DialogueMachine, scene_bit: u32, entry_node: i32, once_only: bool) -> bool {
+    if scene_bit >= 63u32 || m.active_node != DLG_NODE_END { return false }
+    let bit = 1u64 << scene_bit.to_u64()
+    if once_only && (m.seen_scenes_mask & bit) != 0u64 {
+        return false
+    }
+    let resolved = dlg_resolve_eligible(mut m, entry_node)
+    if resolved == DLG_NODE_END { return false }
+    m.seen_scenes_mask = m.seen_scenes_mask | bit
+    m.active_scene_bit = scene_bit
+    m.active_node = resolved
+    true
+}
+
+/// Advances the active dialogue node along branch `0` (default/choice A) or `1` (choice B),
+/// returning any triggered gameplay tactical effect code (`0` = none).
+pub fn dlg_step_choice(mut m: DialogueMachine, choice_slot: u32) -> u8 {
+    if m.active_node == DLG_NODE_END { return 0u8 }
+    let idx = dlg_find_index(m, m.active_node)
+    if idx < 0 {
+        m.active_node = DLG_NODE_END
+        return 0u8
+    }
+    let spec = m.nodes[idx.to_u64()]
+    let pick_b = choice_slot == 1u32 && (spec.next_b != DLG_NODE_END || spec.effect_b != 0u8)
+    let eff = if pick_b { spec.effect_b } else { spec.effect_a }
+    let target = if pick_b { spec.next_b } else { spec.next_a }
+    if spec.next_b != DLG_NODE_END || spec.effect_b != 0u8 {
+        m.choice_count = m.choice_count + 1u32
+    }
+    if eff != 0u8 {
+        m.last_effect = eff
+    }
+    m.active_node = dlg_resolve_eligible(mut m, target)
+    eff
+}
+
+/// Evaluates whether a non-blocking mid-combat tactical radio bark can fire right now.
+pub fn dlg_try_fire_bark(mut m: DialogueMachine, bark_bit: u32, cooldown_ticks: i32, repeatable: bool) -> bool {
+    if bark_bit >= 63u32 || m.active_node != DLG_NODE_END || m.bark_cd_ticks > 0 {
+        return false
+    }
+    let bit = 1u64 << bark_bit.to_u64()
+    if !repeatable && (m.seen_barks_mask & bit) != 0u64 {
+        return false
+    }
+    m.seen_barks_mask = m.seen_barks_mask | bit
+    m.bark_cd_ticks = if cooldown_ticks > 0 { cooldown_ticks } else { 240 }
+    true
+}
+
+pub fn dlg_tick_cooldown(mut m: DialogueMachine) {
+    if m.bark_cd_ticks > 0 {
+        m.bark_cd_ticks = m.bark_cd_ticks - 1
+    }
+}
+
+pub fn dlg_checksum(m: DialogueMachine) -> u32 {
+    let h: u32 = 2166136261u32
+    h = hash_i32(h, m.active_node)
+    h = hash_mix(h, (m.seen_scenes_mask & 0xffffffffu64).to_u32())
+    h = hash_mix(h, (m.seen_barks_mask & 0xffffffffu64).to_u32())
+    h = hash_mix(h, (m.story_flags & 0xffffffffu64).to_u32())
+    h = hash_mix(h, m.choice_count)
+    h = hash_mix(h, m.last_effect.to_u32())
+    h
+}
+
+/// Sample lengths at 22,050 Hz for each Artery Codec Voice Archetype (0..4).
+pub fn codec_blip_sample_count(voice_id: u32) -> u32 {
+    if voice_id == VOICE_COMMAND_BRASS { 1280u32 }      // 58 ms gravelly command baritone radio tick
+    else if voice_id == VOICE_TANK_INTERCOM { 1120u32 } // 51 ms crisp CVC tanker intercom pulse
+    else if voice_id == VOICE_HELL_OVERLORD { 1540u32 } // 70 ms sub-bass demonic growl pulse
+    else if voice_id == VOICE_ARCANE_COVEN { 1360u32 }  // 62 ms crystalline occult fifth chime
+    else { 1650u32 }                                    // 75 ms two-tone PTT codec squelch click
+}
+
+/// Synthesizes one zero-asset character Codec Voice Blip into `out` (22,050 Hz mono PCM).
+pub fn synth_codec_blip_f32(voice_id: u32, mut out: [f32]) -> u32 {
+    let total = codec_blip_sample_count(voice_id)
+    let limit = if out.len() < total.to_u64() { out.len().to_u32() } else { total }
+    let rng: u32 = 49157u32 + voice_id * 6151u32
+    let p0: i32 = 0
+    let p1: i32 = 0
+    let lp = 0.0f32
+
+    let i: u32 = 0u32
+    while i < limit {
+        let norm = i.to_f32() / limit.to_f32()
+        rng = rng_next(rng)
+        let white = ((rng & 65535u32).to_f32() / 32768.0f32) - 1.0f32
+        let atk = if norm < 0.12f32 { norm / 0.12f32 } else { 1.0f32 }
+        let dec = (1.0f32 - norm) * (1.0f32 - norm)
+        let env = atk * dec
+
+        let sample = 0.0f32
+        if voice_id == VOICE_COMMAND_BRASS {
+            // Gravelly 134 Hz baritone fundamental + 268 Hz / 402 Hz warm radio chest resonance
+            let f0 = 136.0f32 - 14.0f32 * norm
+            p0 = wrap_ang_4096(p0 + ((f0 * 4096.0f32) / 22050.0f32).to_i32())
+            let s1 = q_to_f32(qsin_4096(p0))
+            let s2 = q_to_f32(qsin_4096(wrap_ang_4096(p0 * 2)))
+            let s3 = q_to_f32(qsin_4096(wrap_ang_4096(p0 * 3)))
+            lp = lp * 0.62f32 + white * 0.38f32
+            sample = (s1 * 0.56f32 + s2 * 0.30f32 + s3 * 0.16f32 + lp * 0.14f32) * env
+        } else if voice_id == VOICE_TANK_INTERCOM {
+            // Crisp 236 Hz + 708 Hz mid-band tanker intercom vowel formant
+            let f0 = 234.0f32 + 18.0f32 * (1.0f32 - norm)
+            p0 = wrap_ang_4096(p0 + ((f0 * 4096.0f32) / 22050.0f32).to_i32())
+            p1 = wrap_ang_4096(p1 + (((f0 * 3.0f32) * 4096.0f32) / 22050.0f32).to_i32())
+            let body = q_to_f32(qsin_4096(p0)) * 0.52f32 + q_to_f32(qsin_4096(p1)) * 0.34f32
+            lp = lp * 0.45f32 + white * 0.55f32
+            sample = (body + lp * 0.10f32) * env
+        } else if voice_id == VOICE_HELL_OVERLORD {
+            // Deep 82 Hz sub-bass demon growl + 123 Hz fifth subharmonic snarl
+            let f0 = 86.0f32 - 18.0f32 * norm
+            p0 = wrap_ang_4096(p0 + ((f0 * 4096.0f32) / 22050.0f32).to_i32())
+            p1 = wrap_ang_4096(p1 + (((f0 * 1.5f32) * 4096.0f32) / 22050.0f32).to_i32())
+            let growl = q_to_f32(qsin_4096(p0)) * 0.62f32 + q_to_f32(qsin_4096(p1)) * 0.38f32
+            let grit = q_to_f32(qsin_4096(wrap_ang_4096(p0 * 4))) * 0.22f32
+            lp = lp * 0.76f32 + white * 0.24f32
+            sample = (growl + grit + lp * 0.22f32) * env
+        } else if voice_id == VOICE_ARCANE_COVEN {
+            // Eerie 370 Hz + 555 Hz arcane fifth crystalline whisper chime
+            let f0 = 368.0f32 + 22.0f32 * norm
+            p0 = wrap_ang_4096(p0 + ((f0 * 4096.0f32) / 22050.0f32).to_i32())
+            p1 = wrap_ang_4096(p1 + (((f0 * 1.502f32) * 4096.0f32) / 22050.0f32).to_i32())
+            let chime = q_to_f32(qsin_4096(p0)) * 0.50f32 + q_to_f32(qsin_4096(p1)) * 0.36f32
+            sample = (chime + white * 0.05f32) * env
+        } else {
+            // Authentic MGS / C&C two-tone PTT transceiver squelch chirp
+            let f0 = if norm < 0.42f32 { 780.0f32 } else { 1140.0f32 }
+            p0 = wrap_ang_4096(p0 + ((f0 * 4096.0f32) / 22050.0f32).to_i32())
+            lp = lp * 0.35f32 + white * 0.65f32
+            let burst = if norm < 0.16f32 { 0.35f32 } else { 0.06f32 }
+            sample = (q_to_f32(qsin_4096(p0)) * 0.48f32 + lp * burst) * env
+        }
+
+        out[i.to_u64()] = f32_clamp(sample, -0.96f32, 0.96f32)
+        i = i + 1u32
+    }
+    limit
+}

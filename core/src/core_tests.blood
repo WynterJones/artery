@@ -164,3 +164,47 @@ test "artery_elliptical_tank_hull_collision_and_four_monster_species" {
     let nz_q = qdiv(w.units[1u64].z - w.units[0u64].z, rz)
     assert(qdist(nx_q, nz_q, 0, 0) >= milli_to_q(980))
 }
+
+test "artery_dialogue_branching_flags_barks_and_codec_blips" {
+    let m = dlg_new()
+    // Node 10 -> choice A (node 20, eff 1) or choice B (node 30, eff 2)
+    dlg_push_node(mut m, 10, 0u8, 20, 30, 1u8, 2u8, 0u32, 0u32)
+    dlg_push_node(mut m, 20, 1u8, DLG_NODE_END, DLG_NODE_END, 0u8, 0u8, 0u32, 3u32)
+    // Node 30 sets flag 5 and points to conditional node 40 (requires flag 5)
+    dlg_push_node(mut m, 30, 2u8, 40, DLG_NODE_END, 0u8, 0u8, 0u32, 5u32)
+    dlg_push_node(mut m, 40, 3u8, DLG_NODE_END, DLG_NODE_END, 0u8, 0u8, 5u32, 0u32)
+
+    assert(dlg_try_start_scene(mut m, 1u32, 10, true))
+    assert(m.active_node == 10)
+    // Choosing option B (1) triggers effect 2, sets flag 5 on node 30, then visits conditional node 40 -> end
+    assert(dlg_step_choice(mut m, 1u32) == 2u8)
+    assert(m.active_node == 30)
+    assert(dlg_step_choice(mut m, 0u32) == 0u8)
+    assert(m.active_node == 40)
+    assert(dlg_step_choice(mut m, 0u32) == 0u8)
+    assert(m.active_node == DLG_NODE_END)
+    // Once-only scene latch rejects duplicate start
+    assert(!dlg_try_start_scene(mut m, 1u32, 10, true))
+
+    // Bark latch & cooldown check
+    assert(dlg_try_fire_bark(mut m, 2u32, 120, false))
+    assert(!dlg_try_fire_bark(mut m, 3u32, 120, false)) // blocked by active cooldown
+    let t: i32 = 0
+    while t < 120 {
+        dlg_tick_cooldown(mut m)
+        t = t + 1
+    }
+    assert(!dlg_try_fire_bark(mut m, 2u32, 120, false)) // non-repeatable bark latched
+    assert(dlg_try_fire_bark(mut m, 3u32, 120, false))  // distinct bark fires after cooldown
+    assert(dlg_checksum(m) != 0u32)
+
+    // Verify all 5 codec voice blip archetypes synthesize non-zero PCM
+    let pcm = Vec.filled<f32>(2048u64, 0.0f32)
+    let vid: u32 = 0u32
+    while vid < 5u32 {
+        let len = codec_blip_sample_count(vid)
+        let written = synth_codec_blip_f32(vid, mut pcm.items.slice_mut(0u64, len.to_u64()))
+        assert(written == len && written > 1000u32)
+        vid = vid + 1u32
+    }
+}

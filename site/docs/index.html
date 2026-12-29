@@ -121,6 +121,11 @@
                   <td>Five <code>16&times;16&times;16</code> 3D color-grading LUT generators (WebGL2 <code>RGBA8</code> + Adobe <code>.cube</code> text) and six <code>22,050 Hz</code> procedural PCM/RIFF WAV game sound synthesizers.</td>
                 </tr>
                 <tr>
+                  <td><code>core/src/dialogue.blood</code></td>
+                  <td><code>artery_core</code></td>
+                  <td>Deterministic zero-allocation branching <code>DialogueMachine</code> (conditional story flags, once-only latches, bark cooldowns) plus 5-archetype <code>22,050 Hz</code> character codec voice-blip PCM synthesizers.</td>
+                </tr>
+                <tr>
                   <td><code>core/src/slices.blood</code></td>
                   <td><code>artery_core</code></td>
                   <td>Deterministic 60&nbsp;Hz multi-slice game host running Slice&nbsp;01 (<em>Sector 04 Overpass RTS</em>) and Slice&nbsp;02 (<em>Iron Canyon Tank Blitz</em>) with FNV-1a world state checksums.</td>
@@ -137,13 +142,13 @@
                 </tr>
                 <tr>
                   <td><code>pipelines/</code></td>
-                  <td>8-Pipeline Baker</td>
-                  <td><code>artery-tex-prep</code> (Go Voronoi UV edge-bleed &amp; multi-scale Sobel normal baker), <code>artery-sculpt-3d</code> (Go zero-API anatomical medial-axis SDF 3D sculptor), <code>model-ps2.mjs</code> &amp; <code>baku-warbridge.js</code> (Blender 5.3 PS2 GLB &amp; 72m 4-lane war-bridge baker), <code>artery-ui-pack --audit</code> (Zero-Web-UI console chrome packer &amp; linter), plus <code>artery-sfx-pack</code> &amp; <code>artery-vo-pack</code>.</td>
+                  <td>9-Pipeline Baker</td>
+                  <td><code>artery-tex-prep</code> (Go Voronoi UV edge-bleed &amp; multi-scale Sobel normal baker), <code>artery-sculpt-3d</code> (Go zero-API anatomical medial-axis SDF 3D sculptor), <code>model-ps2.mjs</code> &amp; <code>baku-warbridge.js</code> (Blender 5.3 PS2 GLB &amp; 72m 4-lane war-bridge baker), <code>artery-ui-pack --audit</code> (Zero-Web-UI console chrome packer &amp; linter), <code>artery-dialogue-pack</code> (WebP portrait strip &amp; static DAG dialogue compiler), plus <code>artery-sfx-pack</code> &amp; <code>artery-vo-pack</code>.</td>
                 </tr>
                 <tr>
                   <td><code>site/src/</code></td>
                   <td>Polish Runtime</td>
-                  <td><code>artery-anim.js</code> (9-rig GPU skeletal skinning + 24-facet textured 3D casino drums), <code>artery-ui.js</code> (polygon console blades, 4-lane radar, <code>ArteryCutsceneDirector</code>, <code>resolveActorHullCollisions</code>), and <code>artery-audio.js</code>.</td>
+                  <td><code>artery-anim.js</code> (9-rig GPU skeletal skinning + 24-facet textured 3D casino drums), <code>artery-ui.js</code> (polygon console blades, 4-lane radar, <code>ArteryCutsceneDirector</code>, <code>resolveActorHullCollisions</code>), <code>artery-dialogue.js</code> (<code>ArteryDialogueDirector</code> dual-portrait codec &amp; live combat barks), and <code>artery-audio.js</code>.</td>
                 </tr>
                 <tr>
                   <td><code>studio/</code></td>
@@ -227,6 +232,11 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                   <td><code>artery_synth_sfx(id, ptr, len)</code></td>
                   <td><code>(i32, i32, i32) -&gt; i32</code></td>
                   <td>Synthesizes mono <code>22,050 Hz</code> <code>Float32</code> PCM audio directly into linear memory for WebAudio <code>AudioBuffer</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>artery_synth_codec_blip(voice, ptr, len)</code></td>
+                  <td><code>(i32, i32, i32) -&gt; i32</code></td>
+                  <td>Synthesizes 5 distinct <code>22,050 Hz</code> character voice-blip &amp; PTT radio-squelch formants (<code>132 Hz</code> Brass, <code>234 Hz</code> Intercom, <code>86 Hz</code> Overlord, <code>368 Hz</code> Coven, Squelch).</td>
                 </tr>
                 <tr>
                   <td><code>artery_extrude_poly(...)</code></td>
@@ -374,8 +384,25 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
           </div>
         </article>
 
+        <article class="card" id="dialogue">
+          <h2 class="section-title">6. Diegetic Console Dialogue &amp; Tactical Codec&nbsp;Pipeline</h2>
+          <p>
+            Web modal boxes and floating HTML chat bubbles immediately break console immersion. Artery pairs a pure-Bloodlang branching dialogue &amp; voice-formant kernel with a Go DAG compiler and a chamfered Dual-Portrait PS2 / C&amp;C Tactical&nbsp;Codec:
+          </p>
+          <ul class="proof-asks" style="margin-top: 12px;">
+            <li><strong>Bloodlang Branching Core &amp; Voice Synth (<code>core/src/dialogue.blood</code>):</strong> Evaluates conditional <code>req_flag</code> / <code>set_flag</code> story branches, once-only scene latches, and bark cooldowns with zero per-frame allocations, while <code>synth_codec_blip_f32</code> generates five <code>22,050 Hz</code> character voice formants in WASM memory at boot.</li>
+            <li><strong>Static DAG &amp; Portrait Strip Compiler (<code>artery-dialogue-pack</code>):</strong> Packs painted 1:1 character portraits into a single <code>71 KB</code> WebP strip (<code>portraits-atlas.webp</code>) and refuses to build if any scene has a missing speaker, orphan node, cycle, line over 168 chars, or banned web-copy phrasing.</li>
+            <li><strong>Dual-Portrait Codec &amp; Live Combat Barks (<code>artery-dialogue.js</code>):</strong> Drives opposing left/right CRT portrait bays with phosphor scanlines and live VU meters, 3D camera focus cues (<code>camFocus</code>), <code>[1]</code>/<code>[2]</code> chamfered choice blades wired to deterministic Bloodlang gameplay effects, plus non-blocking mid-battle Picture-in-Picture radio barks.</li>
+          </ul>
+          <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>artery-dialogue-pack --manifest pipelines/dialogue-manifest.json \
+  --ui-out site/assets/ui --js-out site/src/dialogue-data.js</code></pre>
+          <div style="margin-top: 16px;">
+            <a class="btn btn-primary btn-sm" href="/studio/?tab=dialogue&amp;dialogue=studio_overpass_codec">Test Live Branching Codec in Studio &rarr;</a>
+          </div>
+        </article>
+
         <article class="card" id="csp">
-          <h2 class="section-title">6. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
+          <h2 class="section-title">7. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
           <p>
             Artery deploys as zero-backend static files on Cloudflare Pages or any static CDN. Allow <code>'wasm-unsafe-eval'</code> in <code>script-src</code> so browsers compile <code>artery.wasm</code> under strict Content Security Policy:
           </p>
@@ -389,7 +416,7 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
         </article>
 
         <article class="card" id="faq">
-          <h2 class="section-title">7. Frequently Asked&nbsp;Questions</h2>
+          <h2 class="section-title">8. Frequently Asked&nbsp;Questions</h2>
           <div class="faq-grid">
             <div class="faq-item">
               <h3>Why does artery.wasm have zero imports?</h3>
@@ -433,6 +460,6 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
       </nav>
     </div>
   </footer>
-  <script defer src="/assets/artery-aab3700fc2.js"></script>
+  <script defer src="/assets/artery-ba5f5680d8.js"></script>
 </body>
 </html>
