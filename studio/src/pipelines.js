@@ -56,23 +56,27 @@ export const MODEL_CATALOG = [
 ];
 
 export const AUDIO_CATALOG = [
-  { id: 'sfx_rifle',     sfxIdx: 0, code: 'A1', name: '5.56mm SCAR-H Crack',        tag: '118 ms · Supersonic snap + chamber punch (Blood PCM)' },
-  { id: 'sfx_cannon',    sfxIdx: 1, code: 'A2', name: '90mm Tank Cannon Boom',      tag: '500 ms · Sub-bass shockwave + propellant roar' },
-  { id: 'sfx_artillery', sfxIdx: 2, code: 'A3', name: 'HE Artillery Whistle+Blast', tag: '658 ms · Incoming shell whistle -> crater detonation' },
-  { id: 'sfx_cleave',    sfxIdx: 3, code: 'A4', name: 'Molten Great-Axe Cleave',    tag: '235 ms · Heavy metallic harmonic clang + whoosh' },
-  { id: 'sfx_radio',     sfxIdx: 4, code: 'A5', name: 'Tactical Radio Comms',       tag: '108 ms · Two-tone squad confirmation chirp' },
-  { id: 'sfx_nitro',     sfxIdx: 5, code: 'A6', name: 'Canyon Turbine Nitro',       tag: '400 ms · Rising turbine spool for Slice 02 boost' },
+  { id: 'sfx_rifle',     cue: 'rifle',             code: 'A1',  name: '5.56mm SCAR-H Carbine Pool',  tag: '3x Round-Robin Foley · Supersonic crack + chamber snap' },
+  { id: 'sfx_cannon',    cue: 'tank_cannon',       code: 'A2',  name: '90mm M41 Tank Cannon Pool',   tag: '2x Round-Robin Foley · Breech blast + propellant punch' },
+  { id: 'sfx_auto50',    cue: 'autocannon_50mm',   code: 'A3',  name: '50mm Heavy Autocannon',       tag: '500 ms · Low-end mechanized thump + casing clatter' },
+  { id: 'sfx_explode',   cue: 'explode_he',        code: 'A4',  name: 'HE Ordnance & Siege Blast',   tag: '2x Round-Robin Foley · Sub-bass crater shockwave' },
+  { id: 'sfx_napalm',    cue: 'explode_napalm_2',  code: 'A5',  name: 'Napalm / Thermite Firestorm', tag: '1,200 ms · Liquid ignition roar + ember crackle' },
+  { id: 'sfx_airstrike', cue: 'airstrike_inbound', code: 'A6',  name: 'Inbound Jet Airstrike Run',   tag: '950 ms · Low-pitched turbine pass -> target lock' },
+  { id: 'sfx_cleave',    cue: 'demon_axe',         code: 'A7',  name: 'Molten Great-Axe Cleave Pool',tag: '2x Round-Robin Foley · Forged iron swing + ember bite' },
+  { id: 'sfx_roar',      cue: 'hell_lord_roar',    code: 'A8',  name: 'Arch-Demon Overlord Roar',    tag: '1,650 ms · Abyssal sub-bass guttural boss roar' },
+  { id: 'sfx_thunder',   cue: 'occult_thunder',    code: 'A9',  name: 'Occult Rift Lightning',       tag: '1,150 ms · Arcane crack + low thunder roll' },
+  { id: 'sfx_comms',     cue: 'deploy_comms',      code: 'A10', name: 'Tactical Squad Radio Comms',  tag: '550 ms · Military field transceiver confirmation' },
 ];
 
 export const FX_CATALOG = [
-  { id: 'fx_ordnance', presetIdx: 0, sfxIdx: 2, code: 'F1', name: 'Fuel-Air Ordnance Blast',   tag: '3600K flash + Mach dust ring + blackbody fireball -> lit soot' },
-  { id: 'fx_inferno',  presetIdx: 1, sfxIdx: 1, code: 'F2', name: 'Roaring Oil-Drum Inferno',  tag: 'Worley-eroded flame tongues + curling black smoke + cinders' },
-  { id: 'fx_napalm',   presetIdx: 2, sfxIdx: 2, code: 'F3', name: 'Napalm / Thermite Carpet',  tag: '5 lingering liquid-fire pools + wind-sheared war smoke' },
-  { id: 'fx_smoke',    presetIdx: 3, sfxIdx: 4, code: 'F4', name: 'Volumetric Diesel Smoke',   tag: '3D normal-lit billowing smoke catching sun & barrel firelight' },
-  { id: 'fx_sparks',   presetIdx: 4, sfxIdx: 3, code: 'F5', name: 'Ballistic Ricochet Sparks', tag: '280 velocity-stretched shrapnel streaks with asphalt bounce' },
-  { id: 'fx_vortex',   presetIdx: 5, sfxIdx: 5, code: 'F6', name: 'Hellfire Magma Vortex',     tag: 'Divergence-free 3D curl-noise plasma spire & volcanic ash' },
-  { id: 'fx_muzzle',   presetIdx: 6, sfxIdx: 1, code: 'F7', name: '90mm Muzzle & Brake Wave',  tag: 'Forward Mach flame cone + lateral brake shock smoke' },
-  { id: 'fx_stress6k', presetIdx: 7, sfxIdx: 2, code: 'F8', name: '6,000-Particle Benchmark',  tag: 'Synchronized carpet bombardment stress test (zero-GC WASM)' },
+  { id: 'fx_ordnance', presetIdx: 0, cue: 'explode_he',        code: 'F1', name: 'Fuel-Air Ordnance Blast',   tag: '3600K flash + Mach dust ring + blackbody fireball -> lit soot' },
+  { id: 'fx_inferno',  presetIdx: 1, cue: 'explode_napalm_2',  code: 'F2', name: 'Roaring Oil-Drum Inferno',  tag: 'Worley-eroded flame tongues + curling black smoke + cinders' },
+  { id: 'fx_napalm',   presetIdx: 2, cue: 'explode_napalm_2',  code: 'F3', name: 'Napalm / Thermite Carpet',  tag: '5 lingering liquid-fire pools + wind-sheared war smoke' },
+  { id: 'fx_smoke',    presetIdx: 3, cue: 'deploy_comms',      code: 'F4', name: 'Volumetric Diesel Smoke',   tag: '3D normal-lit billowing smoke catching sun & barrel firelight' },
+  { id: 'fx_sparks',   presetIdx: 4, cue: 'demon_axe',         code: 'F5', name: 'Ballistic Ricochet Sparks', tag: '280 velocity-stretched shrapnel streaks with asphalt bounce' },
+  { id: 'fx_vortex',   presetIdx: 5, cue: 'occult_thunder',    code: 'F6', name: 'Hellfire Magma Vortex',     tag: 'Divergence-free 3D curl-noise plasma spire & volcanic ash' },
+  { id: 'fx_muzzle',   presetIdx: 6, cue: 'tank_cannon',       code: 'F7', name: '90mm Muzzle & Brake Wave',  tag: 'Forward Mach flame cone + lateral brake shock smoke' },
+  { id: 'fx_stress6k', presetIdx: 7, cue: 'explode_he',        code: 'F8', name: '6,000-Particle Benchmark',  tag: 'Synchronized carpet bombardment stress test (zero-GC WASM)' },
 ];
 
 export const SLICE_CATALOG = [
@@ -175,6 +179,7 @@ uniform float uBloomAmt;
 uniform float uGritAmt;
 uniform float uSplitX;
 uniform float uNearest;
+uniform float uStudioMode;
 
 out vec4 fragColor;
 
@@ -295,11 +300,20 @@ void main() {
   } else if (uMode == 1) {
     vec2 px = 1.0 / max(uSceneRes, vec2(1.0));
     vec3 ghost = 0.5 * (texture(uSceneColor, uv + vec2(px.x, 0.0)).rgb + texture(uSceneColor, uv - vec2(0.0, px.y)).rgb);
-    col = applyBloodLut(mix(rawBase, ghost, 0.22));
-    col += bloom * vec3(1.12, 0.96, 0.74) * (0.95 * uBloomAmt);
-    float d = (bayer4(gl_FragCoord.xy) - 0.5) * (0.032 * uGritAmt);
-    col = floor((col + d) * 48.0 + 0.5) / 48.0;
-    col *= mix(0.82, 1.03, vig);
+    vec3 graded = applyBloodLut(mix(rawBase, ghost, 0.22));
+    if (uStudioMode > 0.5) {
+      // Preserve PS2 LUT & halation on lit models while keeping the dark Look-Dev studio backdrop un-posterized & deep charcoal!
+      float fgMask = smoothstep(0.07, 0.24, max(rawBase.r, max(rawBase.g, rawBase.b)));
+      col = mix(rawBase, graded, fgMask);
+      col += bloom * vec3(1.10, 0.96, 0.76) * (0.78 * uBloomAmt);
+      col *= mix(0.88, 1.02, vig);
+    } else {
+      col = graded;
+      col += bloom * vec3(1.12, 0.96, 0.74) * (0.95 * uBloomAmt);
+      float d = (bayer4(gl_FragCoord.xy) - 0.5) * (0.032 * uGritAmt);
+      col = floor((col + d) * 48.0 + 0.5) / 48.0;
+      col *= mix(0.82, 1.03, vig);
+    }
   } else if (uMode == 2) {
     vec2 ca = (uv - 0.5) * 0.0045 * uGritAmt;
     col.r = texture(uSceneColor, uv + ca).r;
@@ -403,6 +417,7 @@ export class ArteryPipelineManager {
     this.fxAutoRepeat = false;
     this.turntable = {
       animState: 1,     // 0=Idle, 1=Run, 2=Attack, 7=Cheer
+      stageMode: 'grid',// 'grid' = Machined Plinth + Infinite Metric Grid, 'void' = Pure Studio Void + Shadow Catcher
       autoSpin: true,
       spinSpeed: 0.55,
       stageLight: 1.0,
@@ -411,7 +426,8 @@ export class ArteryPipelineManager {
     };
     this.audioOpts = {
       pitch: 1.0,
-      volume: 0.30,
+      volume: 0.76,
+      pan: 0.0,
       loop: false,
     };
     this.simOpts = {
@@ -477,7 +493,7 @@ export class ArteryPipelineManager {
     this.uComp = {};
     for (const k of [
       'uSceneColor','uSceneDepth','uBloomTex','uLut3D','uMode','uUseLut',
-      'uOutRes','uSceneRes','uNearFar','uTime','uMix','uBloomAmt','uGritAmt','uSplitX','uNearest',
+      'uOutRes','uSceneRes','uNearFar','uTime','uMix','uBloomAmt','uGritAmt','uSplitX','uNearest','uStudioMode',
     ]) {
       this.uComp[k] = gl.getUniformLocation(this.progComp, k);
     }
@@ -839,6 +855,7 @@ export class ArteryPipelineManager {
     gl.uniform1f(this.uComp.uGritAmt, cfg.grit);
     gl.uniform1f(this.uComp.uSplitX, this.splitEnabled ? this.splitX : -1.0);
     gl.uniform1f(this.uComp.uNearest, cfg.nearest ? 1.0 : 0.0);
+    gl.uniform1f(this.uComp.uStudioMode, this.inspectedModelId ? 1.0 : 0.0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.sceneColorTex);

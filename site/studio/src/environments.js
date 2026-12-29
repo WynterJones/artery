@@ -403,95 +403,115 @@ export function buildCanyonEnv(blood) {
 }
 
 /**
- * Builds the dedicated 360° **3D Look-Dev Hangar & Calibration Turntable Stage** for the `Models` tab!
- *   - Seamless 360° lathed infinity cyclorama floor -> 3.5m curved studio cove -> 15m dark hangar dome (ZERO sky void at any orbit!)
- *   - 3-step beveled cast-steel & phosphor-lime calibration turntable plinth (`r = 2.9m`, top surface exact `y = 0.0`)
- *   - 24 radial `15°` degree calibration ticks + 8 architectural hangar structural ribs + 3 overhead softbox light bays
+ * Builds the clean UE5 / Marmoset-style **Look-Dev Studio Floor & Smooth 64-Segment Machined Turntable Plinth**:
+ *   - ZERO floating background pillars, ZERO faceted cyclorama polygon bands, ZERO medieval cobblestone textures!
+ *   - `floor`: flat `r = 72m` shadow-catching studio floor disc at `y = -0.088m` (shaded with anti-aliased `fwidth()`
+ *     metric grid, soft overhead studio spotlight pool, 2048x2048 PCF shadow, and exact radial dissolve into the
+ *     ray-space studio dome!)
+ *   - `plinth`: sleek 64-segment smooth-normal machined dark-graphite turntable disc (`r = 2.40m` top deck at exact
+ *     `y = 0.000m`, chamfered brushed-titanium bezel down to `y = -0.088m`) rotating in lockstep with the inspected model!
  */
-export function buildLookdevStage(blood) {
-  const groups = [];
+export function buildLookdevStage() {
+  // 1. Flat 48-segment infinite studio floor disc (`y = -0.088m`, `r = 72m`, +Y normal, CCW outward winding)
+  const floorSegs = 48;
+  const floorR = 72.0;
+  const floorY = -0.088;
+  const fPos = new Float32Array(floorSegs * 3 * 3);
+  const fNrm = new Float32Array(floorSegs * 3 * 3);
+  const fUvs = new Float32Array(floorSegs * 3 * 2);
+  let fv = 0;
+  for (let s = 0; s < floorSegs; s++) {
+    const a0 = (s / floorSegs) * Math.PI * 2;
+    const a1 = ((s + 1) / floorSegs) * Math.PI * 2;
+    // Outward +Y CCW order: center -> a1 -> a0 (`(p1 - p0) x (p2 - p0) = (0, +r^2*sin(da), 0)`)
+    const tri = [
+      [0, floorY, 0],
+      [Math.cos(a1) * floorR, floorY, Math.sin(a1) * floorR],
+      [Math.cos(a0) * floorR, floorY, Math.sin(a0) * floorR],
+    ];
+    for (const p of tri) {
+      fPos[fv * 3]     = p[0];
+      fPos[fv * 3 + 1] = p[1];
+      fPos[fv * 3 + 2] = p[2];
+      fNrm[fv * 3]     = 0;
+      fNrm[fv * 3 + 1] = 1;
+      fNrm[fv * 3 + 2] = 0;
+      fUvs[fv * 2]     = p[0] * 0.5;
+      fUvs[fv * 2 + 1] = p[2] * 0.5;
+      fv++;
+    }
+  }
+  const floor = [{
+    bone: 'root',
+    mat: 'studio_floor',
+    baseCol: [0.08, 0.10, 0.14, 1],
+    castShadow: false,
+    positions: fPos,
+    normals: fNrm,
+    uvs: fUvs,
+    vertexCount: fv,
+    triangles: fv / 3,
+  }];
 
-  // 1. Seamless 360° Curved Infinity Studio Cyclorama Dome (`r = 0..15.5m`, `y = -0.18..+15.5m`, inward-facing!)
-  const cycProfile = [
-    [ 0.0, -0.18],
-    [ 9.8, -0.18],
-    [11.4, -0.12],
-    [12.8,  0.22],
-    [13.9,  0.86],
-    [14.6,  1.85],
-    [15.0,  3.20],
-    [15.2,  8.60],
-    [14.4, 11.80],
-    [11.8, 14.20],
-    [ 6.5, 15.60],
-    [ 0.0, 16.00],
+  // 2. Smooth-Normal 64-Segment Machined Turntable Plinth (`y = 0.000m` flat deck -> chamfered titanium bezel -> `y = -0.088m`)
+  //    Each ring entry is `[radius, y, nr, ny]` so radial normals interpolate smoothly around all 64 segments!
+  const segs = 64;
+  const rings = [
+    // Flat anodized top deck (`y = 0.000m`, pure +Y normal)
+    [[0.00,  0.000, 0.00, 1.00], [2.40,  0.000, 0.00, 1.00]],
+    // Upper precision chamfer (`r = 2.40 -> 2.49`, `y = 0.000 -> -0.026`, smooth bevel normal)
+    [[2.40,  0.000, 0.28, 0.96], [2.49, -0.026, 0.58, 0.81]],
+    // Machined step shoulder (`r = 2.49 -> 2.57`, `y = -0.026 -> -0.032`)
+    [[2.49, -0.026, 0.22, 0.97], [2.57, -0.032, 0.35, 0.94]],
+    // Brushed dark-titanium outer skirt (`r = 2.57 -> 2.63`, `y = -0.032 -> -0.088`)
+    [[2.57, -0.032, 0.84, 0.54], [2.63, -0.088, 0.94, 0.34]],
   ];
-  groups.push(latheGroup(cycProfile, 36, 'env_cyc', [0.14, 0.16, 0.19, 1], 0.08, true, false));
 
-  // 2. 3-Step Beveled Cast-Steel Calibration Turntable Plinth (top deck exact `y = 0.0`)
-  const step1 = ringPoly(0, 0, 3.52, 3.52, 36, 0.0, 1);
-  const step2 = ringPoly(0, 0, 3.16, 3.16, 36, 0.0, 2);
-  const limeRim = ringPoly(0, 0, 2.95, 2.95, 36, 0.0, 3);
-  const topDeck = ringPoly(0, 0, 2.89, 2.89, 36, 0.0, 4);
-  groups.push(blood.extrudePolygonGroup(step1,   -0.19, -0.10, 0.18, 'env_hangar_rib', [0.16, 0.19, 0.23, 1], { castShadow: false }));
-  groups.push(blood.extrudePolygonGroup(step2,   -0.10, -0.024,0.20, 'tex_gunmetal',   [0.24, 0.28, 0.33, 1], { castShadow: false }));
-  groups.push(blood.extrudePolygonGroup(limeRim, -0.024,-0.005,0.20, 'mat_glow_lime',  [0.64, 0.90, 0.21, 1], { castShadow: false }));
-  groups.push(blood.extrudePolygonGroup(topDeck, -0.024, 0.000,0.22, 'env_plinth_top', [0.22, 0.25, 0.29, 1], { castShadow: false }));
+  const totalVerts = rings.length * segs * 6;
+  const pPos = new Float32Array(totalVerts * 3);
+  const pNrm = new Float32Array(totalVerts * 3);
+  const pUvs = new Float32Array(totalVerts * 2);
+  let pv = 0;
 
-  // 3. 24 Radial 15° Calibration Degree Ticks on the Plinth Bevel (`y = -0.022..0.003`)
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    const isMajor = i % 6 === 0;
-    const rIn = isMajor ? 2.58 : 2.72;
-    const rOut = 2.87;
-    const halfW = isMajor ? 0.028 : 0.014;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const px = -sa * halfW, pz = ca * halfW;
-    const tickPoly = [
-      ca * rIn - px,  sa * rIn - pz,
-      ca * rOut - px, sa * rOut - pz,
-      ca * rOut + px, sa * rOut + pz,
-      ca * rIn + px,  sa * rIn + pz,
-    ];
-    groups.push(blood.extrudePolygonGroup(
-      tickPoly,
-      -0.005,
-      0.003,
-      0.5,
-      isMajor ? 'mat_glow_lime' : 'tex_barrel',
-      isMajor ? [0.64, 0.90, 0.21, 1] : [0.44, 0.49, 0.56, 1],
-      { castShadow: false },
-    ));
+  for (const [[r0, y0, nr0, ny0], [r1, y1, nr1, ny1]] of rings) {
+    for (let s = 0; s < segs; s++) {
+      const a0 = (s / segs) * Math.PI * 2;
+      const a1 = ((s + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+
+      const v00 = [r0 * c0, y0, r0 * s0, nr0 * c0, ny0, nr0 * s0];
+      const v10 = [r0 * c1, y0, r0 * s1, nr0 * c1, ny0, nr0 * s1];
+      const v01 = [r1 * c0, y1, r1 * s0, nr1 * c0, ny1, nr1 * s0];
+      const v11 = [r1 * c1, y1, r1 * s1, nr1 * c1, ny1, nr1 * s1];
+
+      // Outward (+Y / +R) CCW winding: (v00, v11, v01) and (v00, v10, v11)
+      for (const v of [v00, v11, v01, v00, v10, v11]) {
+        pPos[pv * 3]     = v[0];
+        pPos[pv * 3 + 1] = v[1];
+        pPos[pv * 3 + 2] = v[2];
+        const nl = Math.hypot(v[3], v[4], v[5]) || 1;
+        pNrm[pv * 3]     = v[3] / nl;
+        pNrm[pv * 3 + 1] = v[4] / nl;
+        pNrm[pv * 3 + 2] = v[5] / nl;
+        pUvs[pv * 2]     = v[0] * 0.25 + 0.5;
+        pUvs[pv * 2 + 1] = v[2] * 0.25 + 0.5;
+        pv++;
+      }
+    }
   }
 
-  // 4. 8 Architectural Hangar Wall Columns & 4 Overhead Softbox Light Bays (`r = 14.3m`, `y = 0..13m`)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const rIn = 14.15, rOut = 15.10, hw = 0.34;
-    const px = -sa * hw, pz = ca * hw;
-    const ribPoly = [
-      ca * rIn - px,  sa * rIn - pz,
-      ca * rOut - px, sa * rOut - pz,
-      ca * rOut + px, sa * rOut + pz,
-      ca * rIn + px,  sa * rIn + pz,
-    ];
-    groups.push(blood.extrudePolygonGroup(ribPoly, -0.18, 12.6, 0.12, 'env_hangar_rib', [0.11, 0.13, 0.16, 1], { castShadow: false }));
-  }
+  const plinth = [{
+    bone: 'root',
+    mat: 'studio_plinth',
+    baseCol: [0.11, 0.14, 0.18, 1],
+    castShadow: false,
+    positions: pPos,
+    normals: pNrm,
+    uvs: pUvs,
+    vertexCount: pv,
+    triangles: pv / 3,
+  }];
 
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const rIn = 9.4, rOut = 11.6, hw = 1.65;
-    const px = -sa * hw, pz = ca * hw;
-    const panelPoly = [
-      ca * rIn - px,  sa * rIn - pz,
-      ca * rOut - px, sa * rOut - pz,
-      ca * rOut + px, sa * rOut + pz,
-      ca * rIn + px,  sa * rIn + pz,
-    ];
-    groups.push(blood.extrudePolygonGroup(panelPoly, 12.2, 12.5, 0.1, 'mat_glow_softbox', [0.76, 0.84, 0.94, 1], { bottomCap: true, castShadow: false }));
-  }
-
-  return mergeByMaterial(groups);
+  return { floor, plinth };
 }

@@ -142,6 +142,7 @@ const CODEC_CSS = `
   display: grid;
   grid-template-columns: 114px minmax(0, 1fr) 114px;
   gap: 14px;
+  height: 146px;
   align-items: stretch;
 }
 
@@ -149,6 +150,8 @@ const CODEC_CSS = `
   position: relative;
   display: flex;
   flex-direction: column;
+  height: 146px;
+  box-sizing: border-box;
   background: #04080a;
   border: 2px solid rgba(148, 163, 184, 0.35);
   clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
@@ -183,7 +186,8 @@ const CODEC_CSS = `
 
 .artery-portrait-art {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  flex: 1;
+  min-height: 0;
   background-repeat: no-repeat;
   background-size: 400% 100%;
   position: relative;
@@ -237,20 +241,24 @@ const CODEC_CSS = `
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  height: 146px;
+  box-sizing: border-box;
+  overflow: hidden;
   background: rgba(3, 6, 10, 0.86);
   border: 1px solid rgba(203, 213, 225, 0.20);
   clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  padding: 10px 14px;
-  min-height: 122px;
+  padding: 9px 14px;
   cursor: pointer;
 }
 
 .artery-speaker-head {
+  flex-shrink: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  height: 20px;
+  margin-bottom: 4px;
 }
 .artery-speaker-name {
   font-size: 14px;
@@ -272,21 +280,28 @@ const CODEC_CSS = `
 }
 
 .artery-dialogue-line {
+  flex-shrink: 0;
+  height: 64px;
+  overflow: hidden;
   font-family: var(--font-sans, "Inter", system-ui, sans-serif);
-  font-size: clamp(14px, 1.45vw, 16.5px);
+  font-size: clamp(13.5px, 1.38vw, 15.5px);
   font-weight: 600;
-  line-height: 1.42;
+  line-height: 1.38;
   color: #f8fafc;
-  min-height: 2.8em;
   letter-spacing: 0.01em;
+}
+.artery-line-ghost {
+  visibility: hidden;
 }
 
 .artery-codec-footer {
+  flex-shrink: 0;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: auto;
 }
 
 .artery-effect-toast {
@@ -301,6 +316,11 @@ const CODEC_CSS = `
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.artery-effect-toast[hidden],
+.artery-codec-nextbtn[hidden] {
+  display: none !important;
 }
 
 .artery-codec-nextbtn {
@@ -324,27 +344,36 @@ const CODEC_CSS = `
 }
 
 .artery-choices-stack {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 8px;
-  margin-top: 10px;
+  height: 36px;
+  margin: 0;
+}
+.artery-choices-stack[hidden] {
+  display: none !important;
 }
 
 .artery-choice-blade {
   appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 7px;
   text-align: left;
-  padding: 9px 14px 9px 11px;
+  padding: 0 11px 0 8px;
   border: 1.5px solid rgba(250, 204, 21, 0.72);
   background: linear-gradient(180deg, #272214 0%, #14120b 100%);
   color: #fef9c3;
   font-family: var(--font-display, "Chakra Petch", system-ui, sans-serif);
   cursor: pointer;
   border-radius: 2px;
-  clip-path: polygon(10px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 0 10px);
+  clip-path: polygon(8px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 0 8px);
   transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
 }
 .artery-choice-blade:hover {
@@ -367,10 +396,16 @@ const CODEC_CSS = `
 }
 .artery-choice-text {
   flex: 1;
-  font-size: 12.5px;
+  min-width: 0;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.14;
   color: #f8fafc;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
 }
 .artery-choice-tag {
   padding: 3px 7px;
@@ -466,15 +501,18 @@ const CODEC_CSS = `
   .artery-codec-stage {
     grid-template-columns: 74px minmax(0, 1fr);
     gap: 9px;
+    height: 150px;
+  }
+  .artery-portrait-bay,
+  .artery-codec-dialog {
+    height: 150px;
   }
   .artery-portrait-bay.bay-right {
     display: none;
   }
-  .artery-codec-loc {
+  .artery-codec-loc,
+  .artery-choice-tag {
     display: none;
-  }
-  .artery-choices-stack {
-    grid-template-columns: 1fr;
   }
   .artery-bark-pod {
     top: 66px;
@@ -535,68 +573,77 @@ export class ArteryCodecVoiceSynth {
     return this.ctx;
   }
 
-  playSquelch(gainVal = 0.16) {
+  playSquelch(gainVal = 0.09) {
     const ctx = this._ensureCtx();
     if (!ctx) return;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = 1380;
+    filt.Q.value = 1.4;
     if (this.buffers[4]) {
       const src = ctx.createBufferSource();
       src.buffer = this.buffers[4];
       const g = ctx.createGain();
-      g.gain.value = gainVal;
-      src.connect(g).connect(ctx.destination);
+      g.gain.value = gainVal * 0.72;
+      src.connect(filt).connect(g).connect(ctx.destination);
       src.start();
       return;
     }
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(780, now);
-    osc.frequency.setValueAtTime(1140, now + 0.032);
-    g.gain.setValueAtTime(gainVal * 0.45, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
-    osc.connect(g).connect(ctx.destination);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.setValueAtTime(880, now + 0.030);
+    g.gain.setValueAtTime(gainVal * 0.42, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
+    osc.connect(filt).connect(g).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.075);
+    osc.stop(now + 0.072);
   }
 
-  playCharBlip(voiceId = 0, charCode = 65, gainVal = 0.15) {
+  playCharBlip(voiceId = 0, charCode = 65, gainVal = 0.085) {
     const nowMs = performance.now();
-    const minGap = voiceId === 2 ? 56 : 42;
+    const minGap = voiceId === 2 ? 60 : 48;
     if (nowMs - this.lastBlipMs < minGap) return;
     this.lastBlipMs = nowMs;
 
     const ctx = this._ensureCtx();
     if (!ctx) return;
 
+    // Warm low-pass military radio filter so codec voice blips never pierce or buzz harshly
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = voiceId === 3 ? 1750 : 1280;
+
     // Deterministic vowel/letter pitch contour so spoken lines sound expressive instead of monotone!
-    const pitchJitter = 0.93 + ((charCode * 17) % 19) * 0.008;
+    const pitchJitter = 0.94 + ((charCode * 17) % 19) * 0.0065;
     const buf = this.buffers[voiceId];
     if (buf) {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = pitchJitter;
       const g = ctx.createGain();
-      g.gain.value = gainVal;
-      src.connect(g).connect(ctx.destination);
+      g.gain.value = gainVal * 0.68;
+      src.connect(lp).connect(g).connect(ctx.destination);
       src.start();
       return;
     }
 
-    const baseFreqs = [136, 236, 84, 372];
-    const types = ['sawtooth', 'triangle', 'sawtooth', 'sine'];
+    const baseFreqs = [132, 222, 84, 330];
+    const types = ['triangle', 'triangle', 'sawtooth', 'sine'];
     const f = (baseFreqs[voiceId] || 180) * pitchJitter;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = types[voiceId] || 'triangle';
     osc.frequency.setValueAtTime(f, now);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.86, now + 0.052);
-    g.gain.setValueAtTime(gainVal * 0.45, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-    osc.connect(g).connect(ctx.destination);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.88, now + 0.050);
+    g.gain.setValueAtTime(gainVal * 0.42, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.054);
+    osc.connect(lp).connect(g).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.058);
+    osc.stop(now + 0.056);
   }
 }
 
@@ -686,11 +733,12 @@ export class ArteryDialogueDirector {
                   <strong class="artery-speaker-name" id="ac-speaker-name">GEN. VANCE</strong>
                   <span class="artery-speaker-role" id="ac-speaker-role">TASK FORCE LIGHT</span>
                 </div>
-                <div class="artery-dialogue-line" id="ac-line-text"></div>
+                <div class="artery-dialogue-line" id="ac-line-text"><span class="artery-line-rev" id="ac-line-rev"></span><span class="artery-line-ghost" id="ac-line-ghost" aria-hidden="true"></span></div>
               </div>
 
               <div class="artery-codec-footer">
                 <span class="artery-effect-toast" id="ac-effect-toast" hidden></span>
+                <div class="artery-choices-stack" id="ac-choices" hidden></div>
                 <button type="button" class="artery-codec-nextbtn" id="ac-next-btn">
                   NEXT ▸ [SPACE]
                 </button>
@@ -707,8 +755,6 @@ export class ArteryDialogueDirector {
               </div>
             </div>
           </div>
-
-          <div class="artery-choices-stack" id="ac-choices" hidden></div>
         </div>
       </div>
     `;
@@ -749,6 +795,8 @@ export class ArteryDialogueDirector {
     this.speakerNameEl = q('ac-speaker-name');
     this.speakerRoleEl = q('ac-speaker-role');
     this.lineTextEl = q('ac-line-text');
+    this.lineRevEl = q('ac-line-rev');
+    this.lineGhostEl = q('ac-line-ghost');
     this.effectToastEl = q('ac-effect-toast');
     this.nextBtn = q('ac-next-btn');
     this.choicesEl = q('ac-choices');
@@ -978,14 +1026,16 @@ export class ArteryDialogueDirector {
 
     if (this.reducedMotion()) {
       this.charCursor = this.fullText.length;
-      this.lineTextEl.textContent = this.fullText;
+      this.lineRevEl.textContent = this.fullText;
+      this.lineGhostEl.textContent = '';
       this._onTypingFinished();
     } else {
       this.charCursor = 0;
       this.charAccumMs = 0;
       this.pauseHoldMs = 0;
       this.typingDone = false;
-      this.lineTextEl.textContent = '';
+      this.lineRevEl.textContent = '';
+      this.lineGhostEl.textContent = this.fullText;
       this.nextBtn.hidden = false;
       this.nextBtn.textContent = 'FAST ▸▸';
     }
@@ -1024,7 +1074,8 @@ export class ArteryDialogueDirector {
     if (!this.activeScene || !this.activeNode) return;
     if (!this.typingDone) {
       this.charCursor = this.fullText.length;
-      this.lineTextEl.textContent = this.fullText;
+      this.lineRevEl.textContent = this.fullText;
+      this.lineGhostEl.textContent = '';
       this._onTypingFinished();
       return;
     }
@@ -1162,7 +1213,8 @@ export class ArteryDialogueDirector {
       const ch = this.fullText[this.charCursor];
       const code = this.fullText.charCodeAt(this.charCursor);
       this.charCursor++;
-      this.lineTextEl.textContent = this.fullText.slice(0, this.charCursor);
+      this.lineRevEl.textContent = this.fullText.slice(0, this.charCursor);
+      this.lineGhostEl.textContent = this.fullText.slice(this.charCursor);
 
       if (ch !== ' ' && (this.charCursor % 2 === 1)) {
         this.voiceSynth.playCharBlip(sp ? sp.voiceId : 0, code, 0.14);

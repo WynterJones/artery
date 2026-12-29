@@ -148,8 +148,13 @@ export function mountArteryStudioUI({
     const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
     const aud = getAudio();
     if (aud) {
-      aud.unlock();
-      aud.play(a.sfxIdx, pipeline.audioOpts.volume, 0.0, pipeline.audioOpts.pitch, pipeline.audioOpts.loop);
+      const ao = pipeline.audioOpts;
+      aud.playStudioPreview(a.cue, {
+        volume: ao.volume,
+        rate: ao.pitch,
+        pan: ao.pan,
+        loop: ao.loop,
+      });
     }
   }
 
@@ -204,11 +209,11 @@ export function mountArteryStudioUI({
     }
     if (activeTab === 'models') {
       const m = pipeline.models.find((x) => x.id === pipeline.inspectedModelId);
-      return ['3D LOOK-DEV HANGAR', m ? `${m.code} · ${m.name}` : 'Live Slice Viewport'];
+      return ['3D LOOK-DEV STUDIO', m ? `${m.code} · ${m.name}` : 'Live Slice Viewport'];
     }
     if (activeTab === 'audio') {
       const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[0];
-      return ['BLOOD PCM AUDIO', `${a.code} · ${a.name}`];
+      return ['STUDIO FOLEY & SPATIAL', `${a.code} · ${a.name}`];
     }
     if (activeTab === 'dialogue') {
       const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
@@ -281,17 +286,27 @@ export function mountArteryStudioUI({
         render();
       });
     } else if (activeTab === 'audio') {
+      const aud = getAudio();
+      const ambOn = aud ? aud.ambienceEnabled : true;
       subbarEl.innerHTML = `
-        <span class="sd-subnote">22,050 Hz Blood WASM Synth</span>
         <div class="sd-filters">
+          <button type="button" id="sd-aud-amb" class="${ambOn ? 'active' : ''}">${ambOn ? 'Ambience On' : 'Ambience Off'}</button>
           <button type="button" id="sd-aud-loop" class="${pipeline.audioOpts.loop ? 'active' : ''}">Loop</button>
-          <button type="button" id="sd-aud-play" class="active">Play</button>
         </div>
+        <button type="button" id="sd-aud-play" class="active">Play</button>
       `;
+      $('#sd-aud-amb').addEventListener('click', () => {
+        const curAud = getAudio();
+        if (curAud) {
+          curAud.unlock();
+          curAud.setAmbienceEnabled(!curAud.ambienceEnabled);
+        }
+        render();
+      });
       $('#sd-aud-loop').addEventListener('click', () => {
         pipeline.audioOpts.loop = !pipeline.audioOpts.loop;
-        const aud = getAudio();
-        if (!pipeline.audioOpts.loop && aud) aud.stopPreviewLoop();
+        const curAud = getAudio();
+        if (!pipeline.audioOpts.loop && curAud) curAud.stopPreviewLoop();
         else if (pipeline.audioOpts.loop) playSelectedAudio();
         render();
       });
@@ -538,8 +553,10 @@ export function mountArteryStudioUI({
           <div class="sd-ctrl-row">
             <span class="sd-ctrl-lbl">Stage</span>
             <div class="sd-filters">
+              <button type="button" id="sd-tt-grid" class="${tt.stageMode !== 'void' ? 'active' : ''}">Grid Stage</button>
+              <button type="button" id="sd-tt-void" class="${tt.stageMode === 'void' ? 'active' : ''}">Dark Void</button>
               <button type="button" id="sd-tt-spin" class="${tt.autoSpin ? 'active' : ''}">${tt.autoSpin ? 'Spin On' : 'Spin Off'}</button>
-              <button type="button" id="sd-tt-reset">Reset View</button>
+              <button type="button" id="sd-tt-reset">Reset</button>
             </div>
           </div>
           <div class="sd-sliders">
@@ -558,6 +575,14 @@ export function mountArteryStudioUI({
           notifyLayout();
           render();
         });
+      });
+      $('#sd-tt-grid').addEventListener('click', () => {
+        pipeline.turntable.stageMode = 'grid';
+        render();
+      });
+      $('#sd-tt-void').addEventListener('click', () => {
+        pipeline.turntable.stageMode = 'void';
+        render();
       });
       $('#sd-tt-spin').addEventListener('click', () => {
         pipeline.turntable.autoSpin = !pipeline.turntable.autoSpin;
@@ -578,13 +603,15 @@ export function mountArteryStudioUI({
     } else if (activeTab === 'audio') {
       const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
       const ao = pipeline.audioOpts;
+      const panFmt = (v) => (Math.abs(v) < 0.03 ? 'Center' : (v < 0 ? `${Math.round(Math.abs(v)*100)}% L` : `${Math.round(v*100)}% R`));
       detailEl.innerHTML = `
         <div class="sd-sliders">
-          <label for="sl-apitch"><span>Pitch Rate</span><input id="sl-apitch" type="range" min="0.55" max="1.65" step="0.05" value="${ao.pitch}"><b>${ao.pitch.toFixed(2)}x</b></label>
-          <label for="sl-avol"><span>Gain Level</span><input id="sl-avol" type="range" min="0.05" max="0.60" step="0.02" value="${ao.volume}"><b>${Math.round(ao.volume*100)}%</b></label>
+          <label for="sl-apitch"><span>Pitch Rate</span><input id="sl-apitch" type="range" min="0.60" max="1.45" step="0.05" value="${ao.pitch}"><b>${ao.pitch.toFixed(2)}x</b></label>
+          <label for="sl-avol"><span>Gain Level</span><input id="sl-avol" type="range" min="0.10" max="1.00" step="0.05" value="${ao.volume}"><b>${Math.round(ao.volume*100)}%</b></label>
+          <label for="sl-apan"><span>Stereo Pan</span><input id="sl-apan" type="range" min="-0.85" max="0.85" step="0.05" value="${ao.pan}"><b>${panFmt(ao.pan)}</b></label>
         </div>
         <div class="sd-wave-box">
-          <div class="sd-slider-head"><span>WAVEFORM · <b>${a.name}</b></span><span>22.05 kHz</span></div>
+          <div class="sd-slider-head"><span>MASTER BUS · <b>${a.name}</b></span><span>48 kHz Opus</span></div>
           <canvas id="sd-wave-cv" width="268" height="44"></canvas>
         </div>
       `;
@@ -596,23 +623,12 @@ export function mountArteryStudioUI({
         ao.volume = parseFloat(e.target.value);
         e.target.nextElementSibling.textContent = `${Math.round(ao.volume*100)}%`;
       });
+      $('#sl-apan').addEventListener('input', (e) => {
+        ao.pan = parseFloat(e.target.value);
+        e.target.nextElementSibling.textContent = panFmt(ao.pan);
+      });
       wireSliders(detailEl);
-
-      const bl = getBlood();
-      const pcm = bl ? bl.sfxPcm[a.sfxIdx] : new Float32Array(268);
-      const wctx = $('#sd-wave-cv').getContext('2d');
-      wctx.fillStyle = '#090c0e';
-      wctx.fillRect(0, 0, 268, 44);
-      wctx.strokeStyle = '#a3e635';
-      wctx.lineWidth = 1.25;
-      wctx.beginPath();
-      for (let x = 0; x < 268; x++) {
-        const idx = Math.floor((x / 268) * pcm.length);
-        const y = 22 - pcm[idx] * 19;
-        if (x === 0) wctx.moveTo(x, y);
-        else wctx.lineTo(x, y);
-      }
-      wctx.stroke();
+      drawLiveAudioOscilloscope();
     } else if (activeTab === 'dialogue') {
       const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
       detailEl.innerHTML = `
@@ -784,8 +800,34 @@ export function mountArteryStudioUI({
     else if (e.code === 'Escape' && drawerOpen && window.innerWidth < 900) { drawerOpen = false; notifyLayout(); render(); }
   });
 
+  function drawLiveAudioOscilloscope() {
+    const cv = $('#sd-wave-cv');
+    if (!cv) return;
+    const wctx = cv.getContext('2d');
+    const aud = getAudio();
+    const wave = aud ? aud.readLiveWaveform() : null;
+    wctx.fillStyle = '#090c0e';
+    wctx.fillRect(0, 0, 268, 44);
+    wctx.fillStyle = 'rgba(255,255,255,0.08)';
+    wctx.fillRect(0, 22, 268, 1);
+    if (!wave) return;
+    wctx.strokeStyle = '#a3e635';
+    wctx.lineWidth = 1.4;
+    wctx.beginPath();
+    for (let x = 0; x < 268; x++) {
+      const idx = Math.min(wave.length - 1, Math.floor((x / 268) * wave.length));
+      const y = 22 - Math.max(-0.95, Math.min(0.95, wave[idx] * 1.65)) * 19;
+      if (x === 0) wctx.moveTo(x, y);
+      else wctx.lineTo(x, y);
+    }
+    wctx.stroke();
+  }
+
   let lastHud = 0;
   function updateTelemetry(nowMs) {
+    if (activeTab === 'audio' && drawerOpen) {
+      drawLiveAudioOscilloscope();
+    }
     if (nowMs - lastHud < 160) return;
     lastHud = nowMs;
     const fpsEl = $('#fps-val');

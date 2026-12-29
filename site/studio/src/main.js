@@ -2,11 +2,12 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=8ae2b3b73c';
-import { ArteryRenderer } from './renderer.js?v=8ae2b3b73c';
-import { mountArteryStudioUI } from './studio-ui.js?v=8ae2b3b73c';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=8ae2b3b73c';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=8ae2b3b73c';
+import { ArteryBloodEngine } from './blood-bridge.js?v=eded555d2a';
+import { ArteryAudioDirector } from './artery-audio.js?v=eded555d2a';
+import { ArteryRenderer } from './renderer.js?v=eded555d2a';
+import { mountArteryStudioUI } from './studio-ui.js?v=eded555d2a';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=eded555d2a';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=eded555d2a';
 
 const FIXED_DT = 1 / 60;
 
@@ -44,8 +45,8 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=8ae2b3b73c');
-  audio = new ArteryAudioBank(blood);
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=eded555d2a');
+  audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {
     if (!blood) return;
@@ -56,6 +57,7 @@ async function boot() {
 
   await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
   if (loaderEl) loaderEl.hidden = true;
+  audio.init('./assets/audio');
 
   const viewportShell = document.getElementById('viewport-shell');
   const reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,31 +68,35 @@ async function boot() {
     reducedMotion: () => reducedMotionMq.matches,
     resolveSpeakerCamera: (speakerId) => {
       const live = units.filter((u) => u.alive);
+      // Prefer camera-side (+Z) foreground units so no vehicle/unit stands between camera & speaker
+      const byCamSide = (arr) => arr.slice().sort((a, b) => b.z - a.z);
       if (speakerId === 'kowalski') {
-        const tk = live.find((u) => u.team === 0 && u.kind === 1) || live.find((u) => u.team === 0);
-        if (tk) return { panX: tk.x, targetY: 1.15, targetZ: tk.z, yaw: 0.42, pitch: 0.28, dist: 8.2 };
+        const tk = byCamSide(live.filter((u) => u.team === 0 && u.kind === 1))[0] || byCamSide(live.filter((u) => u.team === 0))[0];
+        if (tk) return { panX: tk.x, targetY: tk.kind === 1 ? 0.96 : 1.02, targetZ: tk.z, yaw: 0.42, pitch: 0.23, dist: tk.kind === 1 ? 9.8 : 5.8 };
       } else if (speakerId === 'vance') {
-        const mar = live.find((u) => u.team === 0 && u.kind === 0) || live.find((u) => u.team === 0);
-        if (mar) return { panX: mar.x, targetY: 1.25, targetZ: mar.z, yaw: 0.38, pitch: 0.28, dist: 7.4 };
+        const mar = byCamSide(live.filter((u) => u.team === 0 && u.kind === 0))[0] || byCamSide(live.filter((u) => u.team === 0))[0];
+        if (mar) return { panX: mar.x, targetY: mar.kind === 1 ? 0.96 : 1.02, targetZ: mar.z, yaw: 0.40, pitch: 0.21, dist: mar.kind === 1 ? 9.8 : 5.8 };
       } else if (speakerId === 'malakor') {
-        const foe = live.find((u) => u.team === 1 && u.kind === 5)
-          || live.find((u) => u.team === 1 && u.kind === 2)
-          || live.find((u) => u.team === 1);
-        if (foe) return { panX: foe.x, targetY: foe.kind === 5 ? 1.65 : 1.38, targetZ: foe.z, yaw: -0.42, pitch: 0.28, dist: foe.kind === 5 ? 10.2 : 8.4 };
+        const foe = byCamSide(live.filter((u) => u.team === 1 && u.kind === 5))[0]
+          || byCamSide(live.filter((u) => u.team === 1 && u.kind === 2))[0]
+          || byCamSide(live.filter((u) => u.team === 1))[0];
+        if (foe) {
+          const isBoss = foe.kind === 5;
+          return { panX: foe.x, targetY: isBoss ? 1.44 : 1.24, targetZ: foe.z, yaw: -0.44, pitch: 0.22, dist: isBoss ? 9.6 : 7.4 };
+        }
       } else if (speakerId === 'vexia') {
-        const foe = live.find((u) => u.team === 1 && u.kind === 4)
-          || live.find((u) => u.team === 1);
-        if (foe) return { panX: foe.x, targetY: 1.38, targetZ: foe.z, yaw: -0.42, pitch: 0.28, dist: 7.8 };
+        const foe = byCamSide(live.filter((u) => u.team === 1 && u.kind === 4))[0]
+          || byCamSide(live.filter((u) => u.team === 1 && u.kind === 2))[0]
+          || byCamSide(live.filter((u) => u.team === 1))[0];
+        if (foe) {
+          const isBoss = foe.kind === 5;
+          return { panX: foe.x, targetY: isBoss ? 1.44 : (foe.kind === 2 ? 1.24 : 1.12), targetZ: foe.z, yaw: -0.42, pitch: 0.22, dist: isBoss ? 9.6 : 6.8 };
+        }
       }
       return null;
     },
     onCameraFocus: (cf) => {
-      if (cf.panX !== undefined) renderer.camTarget[0] = cf.panX;
-      if (cf.targetY !== undefined) renderer.camTarget[1] = cf.targetY;
-      if (cf.targetZ !== undefined) renderer.camTarget[2] = cf.targetZ;
-      if (cf.yaw !== undefined) renderer.camYaw = cf.yaw;
-      if (cf.pitch !== undefined) renderer.camPitch = cf.pitch;
-      if (cf.dist !== undefined) renderer.camDist = cf.dist;
+      renderer.focusDialogueSpeaker(cf);
     },
     onEffect: (effCode) => {
       if (effCode === 1) {
@@ -107,6 +113,7 @@ async function boot() {
       paused = isOpen;
       if (isOpen) viewportShell.dataset.dialogue = 'open';
       else delete viewportShell.dataset.dialogue;
+      renderer.setDialogueMode(isOpen);
     },
   });
 
@@ -192,6 +199,7 @@ async function boot() {
     renderer.tracers.length = 0;
     renderer.popups.length = 0;
     applyCameraPresetForSlice(sliceIdx, false);
+    syncSnapshotFromWasm();
 
     sliceBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.slice) === sliceIdx));
     if (sliceIdx === 1) {
@@ -279,27 +287,29 @@ async function boot() {
 
   function processSimEvents(nowMs) {
     const evts = blood.drainEvents();
+    const camX = renderer.camTarget[0];
+    const halfSpan = renderer.visibleHalfSpanX || 13.0;
     for (const e of evts) {
       if (e.kind === 1) {
-        // Marine SCAR-H 5.56mm round
+        // Marine SCAR-H 5.56mm round (3x round-robin studio foley pool + spatial stereo pan)
         const dx = e.x1 - e.x0, dz = e.z1 - e.z0;
         const len = Math.hypot(dx, dz) || 1;
         renderer.spawnMuzzleFlash(e.x0, e.y0, e.z0, dx / len, dz / len, 0.75);
         renderer.spawnTracer(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, [1.0, 0.88, 0.42], 0.055, 0.065);
         renderer.spawnSparks(e.x1, e.y1, e.z1, [1.0, 0.54, 0.16], 5, 4.0, 0.18, 0.22);
-        if (nowMs - lastRifleSfxAt > 58) {
+        if (nowMs - lastRifleSfxAt > 56) {
           lastRifleSfxAt = nowMs;
-          audio.play(0, 0.13, 0.06);
+          audio.playSpatial('rifle', e.x0, camX, halfSpan, { category: 'rifle', volume: 0.48, jitter: 0.08 });
         }
       } else if (e.kind === 2) {
-        // M41 Bulldog 90mm cannon fire
+        // M41 Bulldog 90mm cannon fire (2x round-robin studio foley pool)
         renderer.spawnMuzzleFlash(e.x0, e.y0, e.z0, e.x1, e.z1, 2.05);
         renderer.flashLight(e.x0, e.y0, e.z0, 9.2, [1.0, 0.72, 0.28], 0.16);
         renderer.spawnSmoke(e.x0, e.y0, e.z0, 5, 0.85, 0.26);
         renderer.addShake(0.24);
-        audio.play(1, 0.28, 0.03);
+        audio.playSpatial('tank_cannon', e.x0, camX, halfSpan, { category: 'cannon', volume: 0.84, jitter: 0.06 });
       } else if (e.kind === 3) {
-        // HE Shell / Artillery detonation
+        // HE Shell / Artillery detonation + master ambience ducking
         const isArt = e.z1 > 0.5;
         renderer.spawnExplosion(e.x0, e.y0, e.z0, e.x1);
         renderer.addDecal(e.x0, e.z0, 1.45 * e.x1, [0.06, 0.05, 0.05], 0, 11.0);
@@ -307,26 +317,31 @@ async function boot() {
         if (e.val > 0.5) {
           renderer.addPopup(e.x0, 1.95, e.z0, isArt ? `-${Math.round(e.val)} HE` : `-${Math.round(e.val)}`, '#fde047');
         }
-        audio.play(isArt ? 2 : 1, 0.26, 0.05);
+        audio.playSpatial(isArt ? 'explode_napalm_2' : 'explode_he', e.x0, camX, halfSpan, {
+          category: 'explosion',
+          volume: isArt ? 0.88 : 0.76,
+          rate: isArt ? 0.94 : 1.0,
+        });
+        if (isArt || e.x1 > 1.15) audio.duckAmbience();
       } else if (e.kind === 4) {
-        // Hellbrute Molten Great-Axe cleave
+        // Hellbrute Molten Great-Axe cleave (2x round-robin studio foley pool)
         renderer.spawnSlashArc(e.x0, 0.0, e.z0, e.y1, [1.0, 0.36, 0.08], 1.85);
         renderer.spawnSparks(e.y0, 1.15, e.x1, [1.0, 0.42, 0.12], 12, 5.5, 0.26, 0.30);
         renderer.addPopup(e.y0, 2.0, e.x1, `-${Math.round(e.z1)}`, '#f87171');
         renderer.addShake(0.16);
-        audio.play(3, 0.24, 0.05);
+        audio.playSpatial('demon_axe', e.x0, camX, halfSpan, { category: 'melee', volume: 0.70, jitter: 0.09 });
       } else if (e.kind === 5) {
-        // HE Airstrike target lock
+        // HE Airstrike target lock (low-pitched turbine run + squad radio confirmation)
         airstrikeMarker = { x: e.x0, z: e.z0, r: e.x1, life: 1.2 };
-        audio.play(4, 0.20, 0.02);
-        audio.play(2, 0.22, 0.02);
+        audio.playUi('deploy_comms', { category: 'ui', volume: 0.56 });
+        audio.playSpatial('airstrike_inbound', e.x0, camX, halfSpan, { category: 'airstrike', volume: 0.76, rate: 0.92 });
       } else if (e.kind === 6) {
         // Slice 02 Canyon Turbine Nitro exhaust
         renderer.spawnMuzzleFlash(e.x0 + e.x1 * 1.65, 0.62, e.z0 + e.z1 * 1.65, e.x1, e.z1, 1.15);
         renderer.spawnSmoke(e.x0 + e.x1 * 1.75, 0.55, e.z0 + e.z1 * 1.75, 2, 0.65, 0.20);
         if (nowMs - lastNitroSfxAt > 360) {
           lastNitroSfxAt = nowMs;
-          audio.play(5, 0.16, 0.04);
+          audio.playSpatial('autocannon_50mm', e.x0, camX, halfSpan, { category: 'autocannon', volume: 0.52, rate: 0.86 });
         }
       }
     }
@@ -346,11 +361,16 @@ async function boot() {
       renderer.flashLight(tx, 1.8, tz, 16.0 * sc, [1.0, 0.62, 0.20], 0.36);
       renderer.addDecal(tx, tz, 2.2 * sc, [0.05, 0.04, 0.04], 0, 12.0);
       renderer.addShake(0.32 * Math.min(1.5, sc));
+      audio.duckAmbience();
     } else if (fxObj.presetIdx === 1 || fxObj.presetIdx === 5) {
       renderer.flashLight(tx, 1.6, tz, 12.0, [1.0, 0.44, 0.16], 0.28);
     }
-    if (fxObj.sfxIdx !== undefined) {
-      audio.play(fxObj.sfxIdx, 0.26, 0.04);
+    if (fxObj.cue) {
+      audio.playSpatial(fxObj.cue, tx, renderer.camTarget[0], renderer.visibleHalfSpanX || 13.0, {
+        category: 'explosion',
+        volume: 0.82,
+        minGapMs: 0,
+      });
     }
   };
 
@@ -400,7 +420,7 @@ async function boot() {
       if (clickedEnemy && !attackMoveArmed) {
         blood.cmdFocus(clickedEnemy.id);
         orderPings.push({ x: clickedEnemy.x, z: clickedEnemy.z, col: [1.0, 0.26, 0.18], life: 0.48, maxLife: 0.48 });
-        audio.play(4, 0.18, 0.03);
+        audio.playUi('deploy_comms', { category: 'ui', volume: 0.46 });
       } else {
         const g = renderer.pickGround(e.clientX, e.clientY);
         if (g) {
@@ -412,7 +432,7 @@ async function boot() {
             life: 0.5,
             maxLife: 0.5,
           });
-          audio.play(4, 0.15, 0.04);
+          audio.playUi('deploy_comms', { category: 'ui', volume: 0.42 });
         }
         attackMoveArmed = false;
         btnModeA.classList.remove('active');
@@ -461,13 +481,13 @@ async function boot() {
       if (enemy) {
         blood.cmdFocus(enemy.id);
         orderPings.push({ x: enemy.x, z: enemy.z, col: [1.0, 0.26, 0.18], life: 0.45, maxLife: 0.45 });
-        audio.play(4, 0.18, 0.03);
+        audio.playUi('deploy_comms', { category: 'ui', volume: 0.46 });
         return;
       }
       const ally = renderer.screenToWorldUnit(x1, y1, units, 0);
       if (ally) {
         blood.selectSingle(ally.id);
-        audio.play(4, 0.14, 0.02);
+        audio.playUi('ui_switch', { category: 'ui', volume: 0.40 });
       }
       return;
     }
@@ -483,7 +503,7 @@ async function boot() {
     }
     if (mask !== 0) {
       blood.selectBox(mask);
-      audio.play(4, 0.16, 0.02);
+      audio.playUi('ui_switch', { category: 'ui', volume: 0.44 });
     }
   });
 
@@ -504,11 +524,11 @@ async function boot() {
     keys.add(e.code);
 
     if (e.code === 'Digit1') {
-      if (blood.sliceId === 0) { blood.selectMode(0); audio.unlock(); audio.play(4, 0.15, 0.02); }
+      if (blood.sliceId === 0) { blood.selectMode(0); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'Digit2') {
-      if (blood.sliceId === 0) { blood.selectMode(1); audio.unlock(); audio.play(4, 0.15, 0.02); }
+      if (blood.sliceId === 0) { blood.selectMode(1); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'Digit3') {
-      if (blood.sliceId === 0) { blood.selectMode(2); audio.unlock(); audio.play(4, 0.15, 0.02); }
+      if (blood.sliceId === 0) { blood.selectMode(2); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'KeyA' && blood.sliceId === 0) {
       attackMoveArmed = !attackMoveArmed;
       btnModeA.classList.toggle('active', attackMoveArmed);
@@ -604,6 +624,7 @@ async function boot() {
   // Expose deterministic automation & inspection handle for tests and look-dev scripting
   window.__artery = {
     blood,
+    audio,
     renderer,
     pipeline: renderer.pipeline,
     studioUI,

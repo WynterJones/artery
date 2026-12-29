@@ -5,20 +5,20 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=8ae2b3b73c';
-import { ArteryPipelineManager } from './pipelines.js?v=8ae2b3b73c';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=eded555d2a';
+import { ArteryPipelineManager } from './pipelines.js?v=eded555d2a';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
-} from './artery-anim.js?v=8ae2b3b73c';
+} from './artery-anim.js?v=eded555d2a';
 import {
   SLICE_FIRE_LIGHTS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=8ae2b3b73c';
+} from './environments.js?v=eded555d2a';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -118,6 +118,28 @@ precision highp float;
 void main() {}
 `;
 
+// Shared seamless ray-space Look-Dev Studio Backdrop (used identically by SKY_FS & MAIN_FS floor horizon dissolve!)
+const STUDIO_BACKDROP_GLSL = `
+float studioIgn(vec2 px) {
+  return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+vec3 evalStudioBackdrop(vec3 dir, vec3 sunDir, float stageLight) {
+  float el = clamp(dir.y, -1.0, 1.0);
+  vec3 zenith  = vec3(0.024, 0.032, 0.048);
+  vec3 horizon = vec3(0.064, 0.082, 0.114);
+  vec3 nadir   = vec3(0.032, 0.042, 0.062);
+  vec3 col = (el >= 0.0)
+    ? mix(horizon, zenith, pow(el, 0.72))
+    : mix(horizon, nadir, pow(-el, 0.85));
+  vec3 keyDir = normalize(vec3(sunDir.x, 0.30, sunDir.z));
+  vec3 rimDir = normalize(vec3(-sunDir.x, 0.18, -sunDir.z));
+  col += vec3(0.036, 0.048, 0.068) * pow(max(dot(dir, keyDir), 0.0), 3.4) * clamp(stageLight, 0.35, 1.8);
+  col += vec3(0.018, 0.024, 0.034) * pow(max(dot(dir, rimDir), 0.0), 4.5);
+  return col;
+}
+`;
+
 const MAIN_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;
@@ -131,6 +153,7 @@ uniform mat4 uModel;
 uniform float uVertexSnap;
 ${ARTERY_SKIN_GLSL}
 
+out vec3 vLocalPos;
 out vec3 vWorldPos;
 out vec3 vNorm;
 out vec2 vUv;
@@ -140,6 +163,7 @@ out vec3 vBary;
 void main() {
   vec3 sp, sn;
   skinVertex(aPos, aNorm, sp, sn);
+  vLocalPos = sp;
   vec4 wp = uModel * vec4(sp, 1.0);
   vWorldPos = wp.xyz;
   vNorm = normalize(mat3(uModel) * sn);
@@ -157,6 +181,7 @@ void main() {
 
 const MAIN_FS = `#version 300 es
 precision highp float;
+in vec3 vLocalPos;
 in vec3 vWorldPos;
 in vec3 vNorm;
 in vec2 vUv;
@@ -191,9 +216,12 @@ uniform vec4 uDynLightPos;
 uniform vec3 uDynLightCol;
 uniform float uToonBands;
 uniform float uRimBoost;
-uniform int uMeshDebug; // 0=TexturedLit, 1=WireframeOverlay, 2=WorldNormals, 3=ClaySculpt
+uniform int uMeshDebug;   // 0=TexturedLit, 1=WireframeOverlay, 2=WorldNormals, 3=ClaySculpt
+uniform int uStudioStage; // 0=Model/World, 1=Infinite Metric Grid Floor, 2=Machined Rotating Plinth, 3=Void Shadow Catcher
+uniform float uStageLight;
 
 out vec4 fragColor;
+${STUDIO_BACKDROP_GLSL}
 
 float bayerCut4(vec2 px) {
   ivec2 p = ivec2(mod(px, 4.0));
@@ -231,6 +259,99 @@ float calcShadow(vec4 sc, float ndl) {
 }
 
 void main() {
+  // Dedicated UE5 / Marmoset Look-Dev Showcase Stage (zero random pillars, zero polygon bands, seamless horizon dissolve!)
+  if (uStudioStage > 0) {
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 N = normalize(vNorm);
+    float dither = (studioIgn(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
+
+    if (uStudioStage == 1 || uStudioStage == 3) {
+      float r = length(vWorldPos.xz);
+      vec3 bgCol = evalStudioBackdrop(normalize(vWorldPos - uCamPos), L, uStageLight);
+      float shadow = calcShadow(vShadowCoord, max(L.y, 0.25));
+
+      if (uStudioStage == 3) {
+        // Pure Studio Void + Real PCF Ground Shadow & Contact AO under feet
+        float contactAO = exp(-r * r * 0.55) * 0.34;
+        float shDark = (1.0 - shadow) * 0.54 * (1.0 - smoothstep(1.8, 7.5, r));
+        fragColor = vec4(max(bgCol * (1.0 - clamp(contactAO + shDark, 0.0, 0.72)) + dither, 0.0), 1.0);
+        return;
+      }
+
+      // uStudioStage == 1: Infinite Anti-Aliased Metric Calibration Grid + Overhead Spotlight Pool
+      float spot = exp(-r * r * 0.024) * clamp(uStageLight, 0.35, 1.8);
+      vec3 floorCol = mix(vec3(0.048, 0.062, 0.088), vec3(0.106, 0.134, 0.178), clamp(spot, 0.0, 1.35));
+      float plinthAO = smoothstep(2.60, 2.98, r);
+      floorCol *= mix(0.46, 1.0, plinthAO) * mix(0.42, 1.0, shadow);
+
+      vec2 uvMinor = vWorldPos.xz / 0.5;
+      vec2 g0 = abs(fract(uvMinor - 0.5) - 0.5) / max(fwidth(uvMinor), vec2(1e-4));
+      float lMinor = 1.0 - clamp(min(g0.x, g0.y), 0.0, 1.0);
+
+      vec2 uvMajor = vWorldPos.xz / 2.0;
+      vec2 g1 = abs(fract(uvMajor - 0.5) - 0.5) / max(fwidth(uvMajor), vec2(1e-4));
+      float lMajor = 1.0 - clamp(min(g1.x, g1.y), 0.0, 1.0);
+
+      float ring4 = 1.0 - clamp(abs(r - 4.0) / max(fwidth(r) * 1.25, 1e-4), 0.0, 1.0);
+      float gMask = smoothstep(2.62, 2.76, r) * (1.0 - smoothstep(4.5, 15.0, r));
+      floorCol = mix(floorCol, vec3(0.135, 0.176, 0.236), lMinor * 0.34 * gMask);
+      floorCol = mix(floorCol, vec3(0.215, 0.285, 0.375), max(lMajor * 0.56, ring4 * 0.42) * gMask);
+
+      float bgFade = smoothstep(5.5, 20.5, r);
+      fragColor = vec4(max(mix(floorCol, bgCol, bgFade) + dither, 0.0), 1.0);
+      return;
+    }
+
+    // uStudioStage == 2: Smooth 64-Segment Machined Brushed-Graphite Rotating Turntable Pedestal
+    float lr = length(vLocalPos.xz);
+    float ndl = max(dot(N, L), 0.0);
+    float shadow = calcShadow(vShadowCoord, max(ndl, 0.25));
+    vec3 H = normalize(L + V);
+    float lightK = clamp(uStageLight, 0.35, 1.8);
+
+    if (N.y > 0.94 && lr < 2.405) {
+      float ang = atan(vLocalPos.z, vLocalPos.x);
+      vec3 deck = mix(vec3(0.114, 0.140, 0.182), vec3(0.082, 0.102, 0.136), smoothstep(0.0, 2.40, lr));
+      deck *= 0.988 + 0.012 * sin(ang * 48.0);
+
+      float fwR = max(fwidth(lr), 1e-4);
+      float rA = 1.0 - clamp(abs(lr - 0.82) / (fwR * 1.25), 0.0, 1.0);
+      float rB = 1.0 - clamp(abs(lr - 1.62) / (fwR * 1.25), 0.0, 1.0);
+      float rC = 1.0 - clamp(abs(lr - 2.28) / (fwR * 1.30), 0.0, 1.0);
+
+      float degCell = ang * (18.0 / 3.14159265);
+      float tickDist = abs(fract(degCell - 0.5) - 0.5) / max(fwidth(degCell), 1e-4);
+      float isMaj = step(0.92, cos(ang * 4.0));
+      float tickIn = mix(2.17, 2.07, isMaj);
+      float tickMask = (1.0 - clamp(tickDist, 0.0, 1.0))
+        * smoothstep(tickIn - fwR, tickIn + fwR, lr)
+        * (1.0 - smoothstep(2.27 - fwR, 2.27 + fwR, lr));
+
+      deck = mix(deck, vec3(0.19, 0.25, 0.33), max(max(rA, rB) * 0.42, rC * 0.65));
+      deck = mix(deck, mix(vec3(0.26, 0.34, 0.44), vec3(0.54, 0.78, 0.24), isMaj), tickMask * 0.78);
+
+      float litTerm = 0.46 + 0.62 * ndl * lightK * mix(0.32, 1.0, shadow);
+      float specTerm = pow(max(dot(N, H), 0.0), 26.0) * shadow * 0.38 * lightK;
+      vec3 litDeck = deck * litTerm + vec3(0.18, 0.24, 0.32) * specTerm;
+
+      // Subtle 7mm precision anodized accent hairline at outer deck bevel (zero bloom blowout!)
+      float accent = 1.0 - clamp((abs(lr - 2.345) - 0.0035) / (fwR * 1.25), 0.0, 1.0);
+      litDeck = mix(litDeck, vec3(0.48, 0.72, 0.22) * (0.68 + 0.32 * lightK), accent * 0.76);
+      fragColor = vec4(max(litDeck + dither, 0.0), 1.0);
+      return;
+    }
+
+    // Smooth chamfered dark-titanium outer bezel & skirt
+    float specBezel = pow(max(dot(N, H), 0.0), 38.0) * 0.62 * lightK;
+    float rimBezel  = pow(1.0 - max(dot(N, V), 0.0), 2.8) * 0.22;
+    vec3 bezelCol = vec3(0.082, 0.104, 0.140) * (0.42 + 0.74 * ndl * lightK)
+      + vec3(0.32, 0.40, 0.52) * specBezel
+      + vec3(0.15, 0.21, 0.29) * rimBezel;
+    fragColor = vec4(max(bezelCol + dither, 0.0), 1.0);
+    return;
+  }
+
   // Camera sightline dither cutaway for tall environment cliffs between camera & target
   if (uCutaway > 0.5 && vWorldPos.y > 1.48) {
     vec3 seg = uCamTarget - uCamPos;
@@ -362,7 +483,7 @@ void main() {
 }
 `;
 
-// World-Space 3D Ray Atmospheric Sky Dome + Mie Sun Aureole + War Cloud Strata
+// World-Space 3D Ray Atmospheric Sky Dome + Seamless Look-Dev Studio Backdrop
 const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -372,7 +493,10 @@ uniform vec3 uSunDir;
 uniform float uTime;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHor;
+uniform float uStudioMode;
+uniform float uStageLight;
 out vec4 fragColor;
+${STUDIO_BACKDROP_GLSL}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -387,6 +511,12 @@ void main() {
   vec4 farW = uInvVP * vec4(ndc, 1.0, 1.0);
   vec3 worldPt = farW.xyz / max(abs(farW.w), 1e-5);
   vec3 dir = normalize(worldPt - uCamPos);
+
+  if (uStudioMode > 0.5) {
+    float dither = (studioIgn(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
+    fragColor = vec4(max(evalStudioBackdrop(dir, normalize(uSunDir), uStageLight) + dither, 0.0), 1.0);
+    return;
+  }
 
   float el = dir.y;
   vec3 mid = mix(uSkyHor, uSkyTop, 0.58);
@@ -815,6 +945,13 @@ export class ArteryRenderer {
     this.ttLastResetSeq = 0;
     this.ttLastModelId = null;
 
+    // Safe-viewport centered Dialogue Speaker Camera Director
+    this.dialogueMode = false;
+    this.dialogueSnap = false;
+    this.dialogueGoal = { x: 0, y: 1.1, z: 0, yaw: 0.40, pitch: 0.24, dist: 6.5 };
+    this.savedSliceCam = { target: [-1.5, 1.0, 0], yaw: -0.06, pitch: 0.54, dist: 22.0 };
+    this.visibleHalfSpanX = 13.0;
+
     this.dynLight = { x: 0, y: 2, z: 0, r: 0, cr: 1, cg: 0.6, cb: 0.2, life: 0, maxLife: 0.1 };
 
     // Preallocated zero-GC math & uniform scratch buffers
@@ -875,6 +1012,40 @@ export class ArteryRenderer {
     this.safeRect.dirty = true;
   }
 
+  setDialogueMode(isOpen) {
+    const next = Boolean(isOpen);
+    if (next && !this.dialogueMode) {
+      this.savedSliceCam.target[0] = this.camTarget[0];
+      this.savedSliceCam.target[1] = this.camTarget[1];
+      this.savedSliceCam.target[2] = this.camTarget[2];
+      this.savedSliceCam.yaw = this.camYaw;
+      this.savedSliceCam.pitch = this.camPitch;
+      this.savedSliceCam.dist = this.camDist;
+      this.dialogueSnap = true;
+    } else if (!next && this.dialogueMode) {
+      this.camTarget[0] = this.savedSliceCam.target[0];
+      this.camTarget[1] = this.savedSliceCam.target[1];
+      this.camTarget[2] = this.savedSliceCam.target[2];
+      this.camYaw = this.savedSliceCam.yaw;
+      this.camPitch = this.savedSliceCam.pitch;
+      this.camDist = this.savedSliceCam.dist;
+    }
+    this.dialogueMode = next;
+    this.safeRect.dirty = true;
+  }
+
+  focusDialogueSpeaker(cf) {
+    if (!cf) return;
+    if (cf.panX !== undefined) this.dialogueGoal.x = cf.panX;
+    if (cf.targetY !== undefined) this.dialogueGoal.y = cf.targetY;
+    if (cf.targetZ !== undefined) this.dialogueGoal.z = cf.targetZ;
+    else this.dialogueGoal.z = 0;
+    if (cf.yaw !== undefined) this.dialogueGoal.yaw = cf.yaw;
+    if (cf.pitch !== undefined) this.dialogueGoal.pitch = cf.pitch;
+    if (cf.dist !== undefined) this.dialogueGoal.dist = cf.dist;
+    this.safeRect.dirty = true;
+  }
+
   _initGL() {
     const gl = this.gl;
     this.progShad = link(gl, SHAD_VS, SHAD_FS);
@@ -893,7 +1064,7 @@ export class ArteryRenderer {
       'uBaseCol','uMetallic','uRoughness','uEmissive','uDemonGlow','uCamPos','uCamTarget','uSunDir','uSunCol',
       'uFogCol','uSkyHor','uFogDensity','uFarFogEnable','uCutaway','uFireInt','uTime','uFlash',
       'uBrazierPos','uBrazierFlicker','uDynLightPos','uDynLightCol',
-      'uToonBands','uRimBoost','uVertexSnap','uMeshDebug','uRigType',
+      'uToonBands','uRimBoost','uVertexSnap','uMeshDebug','uStudioStage','uStageLight','uRigType',
     ]) {
       this.u[k] = gl.getUniformLocation(this.progMain, k);
     }
@@ -902,12 +1073,14 @@ export class ArteryRenderer {
 
     this.progSky = link(gl, SKY_VS, SKY_FS);
     this.uSky = {
-      uInvVP:  gl.getUniformLocation(this.progSky, 'uInvVP'),
-      uCamPos: gl.getUniformLocation(this.progSky, 'uCamPos'),
-      uSunDir: gl.getUniformLocation(this.progSky, 'uSunDir'),
-      uTime:   gl.getUniformLocation(this.progSky, 'uTime'),
-      uSkyTop: gl.getUniformLocation(this.progSky, 'uSkyTop'),
-      uSkyHor: gl.getUniformLocation(this.progSky, 'uSkyHor'),
+      uInvVP:      gl.getUniformLocation(this.progSky, 'uInvVP'),
+      uCamPos:     gl.getUniformLocation(this.progSky, 'uCamPos'),
+      uSunDir:     gl.getUniformLocation(this.progSky, 'uSunDir'),
+      uTime:       gl.getUniformLocation(this.progSky, 'uTime'),
+      uSkyTop:     gl.getUniformLocation(this.progSky, 'uSkyTop'),
+      uSkyHor:     gl.getUniformLocation(this.progSky, 'uSkyHor'),
+      uStudioMode: gl.getUniformLocation(this.progSky, 'uStudioMode'),
+      uStageLight: gl.getUniformLocation(this.progSky, 'uStageLight'),
     };
     this.skyVao = gl.createVertexArray();
 
@@ -1099,8 +1272,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=8ae2b3b73c`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=8ae2b3b73c`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=eded555d2a`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=eded555d2a`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1127,17 +1300,17 @@ export class ArteryRenderer {
       marineGrps, rifleRaw, tankGrps,
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=8ae2b3b73c'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=8ae2b3b73c'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=8ae2b3b73c'),
-      loadRiggedGlb('./assets/models/marine.glb?v=8ae2b3b73c',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=8ae2b3b73c'),
-      loadRiggedGlb('./assets/models/tank.glb?v=8ae2b3b73c',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=8ae2b3b73c',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=8ae2b3b73c'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=8ae2b3b73c',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=8ae2b3b73c', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=8ae2b3b73c',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=eded555d2a'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=eded555d2a'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=eded555d2a'),
+      loadRiggedGlb('./assets/models/marine.glb?v=eded555d2a',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=eded555d2a'),
+      loadRiggedGlb('./assets/models/tank.glb?v=eded555d2a',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=eded555d2a',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=eded555d2a'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=eded555d2a',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=eded555d2a', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=eded555d2a',    { rotateZtoX: true, rigId: 'archDemon' }),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1180,10 +1353,12 @@ export class ArteryRenderer {
 
     done += 6; if (onProgress) onProgress(done / total, 'Building 360° Gorge, Iron Canyon & Hangar Stage');
 
-    // Monumental merged 360° worlds & Look-Dev Hangar Stage
+    // Monumental merged 360° worlds & clean zero-pillar Look-Dev Studio Stage
     this.rigs.bridge = this._uploadGroups(buildOverpassEnv(bloodEngine, bridgeGrps));
     this.rigs.canyon = this._uploadGroups(buildCanyonEnv(bloodEngine));
-    this.rigs.lookdevStage = this._uploadGroups(buildLookdevStage(bloodEngine));
+    const stage = buildLookdevStage();
+    this.rigs.lookdevFloor = this._uploadGroups(stage.floor);
+    this.rigs.lookdevPlinth = this._uploadGroups(stage.plinth);
 
     done += 3; if (onProgress) onProgress(1.0, 'Artery Engine Ready');
     this.ready = true;
@@ -1227,9 +1402,19 @@ export class ArteryRenderer {
       if (r.height > 0 && r.bottom < H * 0.35) T = Math.max(T, r.bottom + 10);
     }
     const cmdBar = document.getElementById('cmd-bar');
-    if (cmdBar) {
+    if (cmdBar && !this.dialogueMode) {
       const r = cmdBar.getBoundingClientRect();
       if (r.height > 0 && r.top > H * 0.55) B = Math.min(B, r.top - 12);
+    }
+    if (this.dialogueMode) {
+      const codec = document.querySelector('#artery-dialogue-layer:not([hidden]) .artery-codec-rig');
+      if (codec) {
+        const r = codec.getBoundingClientRect();
+        if (r.height > 0 && r.top > H * 0.35) B = Math.min(B, r.top - 12);
+        else B = Math.min(B, H - 216);
+      } else {
+        B = Math.min(B, H - 216);
+      }
     }
     const drawer = document.getElementById('studio-drawer');
     if (drawer && !drawer.classList.contains('collapsed')) {
@@ -1468,7 +1653,18 @@ export class ArteryRenderer {
       return;
     }
 
-    // Live Slice 01 / Slice 02 Gameplay Camera (with 480m far plane & texel-snapped shadow frustum!)
+    // Live Slice 01 / Slice 02 Gameplay & Centered Dialogue Speaker Camera
+    if (this.dialogueMode) {
+      const k = this.dialogueSnap ? 1.0 : (1.0 - Math.exp(-Math.min(0.08, dt) * 8.5));
+      this.dialogueSnap = false;
+      this.camTarget[0] += (this.dialogueGoal.x - this.camTarget[0]) * k;
+      this.camTarget[1] += (this.dialogueGoal.y - this.camTarget[1]) * k;
+      this.camTarget[2] += (this.dialogueGoal.z - this.camTarget[2]) * k;
+      this.camYaw       += (this.dialogueGoal.yaw - this.camYaw) * k;
+      this.camPitch     += (this.dialogueGoal.pitch - this.camPitch) * k;
+      this.camDist      += (this.dialogueGoal.dist - this.camDist) * k;
+    }
+
     this.effTarget[0] = this.camTarget[0];
     this.effTarget[1] = this.camTarget[1];
     this.effTarget[2] = this.camTarget[2];
@@ -1481,7 +1677,7 @@ export class ArteryRenderer {
     this.camPos[0] = this.effTarget[0] + ox;
     this.camPos[1] = this.effTarget[1] + oy;
     this.camPos[2] = this.effTarget[2] + oz;
-    if (this.trauma > 0) {
+    if (this.trauma > 0 && !this.dialogueMode) {
       const s = this.trauma * this.trauma * 0.65;
       this.camPos[0] += (Math.random()-0.5)*s;
       this.camPos[1] += (Math.random()-0.5)*s*0.6;
@@ -1491,8 +1687,18 @@ export class ArteryRenderer {
 
     const near = 0.3;
     const far = 480.0;
+    const vfov = this.dialogueMode ? 0.48 : (this.camPreset === 'closeup' ? 0.52 : 0.64);
     m4Look(this.view, this.camPos, this.effTarget, 0, 1, 0);
-    m4Persp(this.proj, this.camPreset === 'closeup' ? 0.52 : 0.64, aspect, near, far);
+    m4Persp(this.proj, vfov, aspect, near, far);
+    if (this.dialogueMode) {
+      // Shift frustum optical axis so the speaking character projects DEAD-CENTER in the unobstructed safe window!
+      const safe = this._measureSafeViewportRect(nowMs);
+      const centerX = (safe.L + safe.R) / W - 1.0;
+      const centerY = 1.0 - (safe.T + safe.B) / H;
+      this.proj[8] = -centerX;
+      this.proj[9] = -centerY;
+    }
+    this.visibleHalfSpanX = Math.max(6.5, Math.min(28.0, dist * Math.tan(vfov * 0.5) * aspect * 0.92));
     m4Mul(this.vp, this.proj, this.view);
     m4Inv(this.invVp, this.vp);
     this.pipeline.nearPlane = near;
@@ -1634,19 +1840,19 @@ export class ArteryRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.cullFace(gl.BACK);
 
-    if (!isTurntable) {
-      gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(this.progSky);
-      gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVp);
-      gl.uniform3fv(this.uSky.uCamPos, this.camPos);
-      gl.uniform3fv(this.uSky.uSunDir, lightRig.sunDir);
-      gl.uniform1f(this.uSky.uTime, this.time);
-      gl.uniform3fv(this.uSky.uSkyTop, lightRig.skyTop);
-      gl.uniform3fv(this.uSky.uSkyHor, lightRig.skyHor);
-      gl.bindVertexArray(this.skyVao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      this.pipeline.recordDraw(1);
-    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(this.progSky);
+    gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVp);
+    gl.uniform3fv(this.uSky.uCamPos, this.camPos);
+    gl.uniform3fv(this.uSky.uSunDir, lightRig.sunDir);
+    gl.uniform1f(this.uSky.uTime, this.time);
+    gl.uniform3fv(this.uSky.uSkyTop, lightRig.skyTop);
+    gl.uniform3fv(this.uSky.uSkyHor, lightRig.skyHor);
+    gl.uniform1f(this.uSky.uStudioMode, isTurntable ? 1.0 : 0.0);
+    gl.uniform1f(this.uSky.uStageLight, this.pipeline.turntable.stageLight);
+    gl.bindVertexArray(this.skyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.pipeline.recordDraw(1);
 
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.progMain);
@@ -1689,13 +1895,24 @@ export class ArteryRenderer {
 
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.shadTex);
+    gl.uniform1f(this.u.uStageLight, this.pipeline.turntable.stageLight);
 
     if (isTurntable) {
       gl.uniform1f(this.u.uCutaway, 0.0);
-      // Hangar stage always renders Lit (`forceDebugZero = true`) so Wireframe/Normals/Clay apply ONLY to the inspected model!
-      this._drawRigPass(this.rigs.lookdevStage, this.idMat, false, null, true);
+      const isVoid = this.pipeline.turntable.stageMode === 'void';
+      // 1. Infinite studio floor (metric grid + spotlight pool, OR pure void shadow catcher)
+      gl.uniform1i(this.u.uStudioStage, isVoid ? 3 : 1);
+      this._drawRigPass(this.rigs.lookdevFloor, this.idMat, false, null, true);
+      // 2. Smooth 64-segment machined turntable pedestal rotating in lockstep with `ttModelMat`!
+      if (!isVoid) {
+        gl.uniform1i(this.u.uStudioStage, 2);
+        this._drawRigPass(this.rigs.lookdevPlinth, this.ttModelMat, false, null, true);
+      }
+      // 3. Inspected 3D character or weapon
+      gl.uniform1i(this.u.uStudioStage, 0);
       this._drawRigPass(ttRig, this.ttModelMat, false, ttUnit, false);
     } else {
+      gl.uniform1i(this.u.uStudioStage, 0);
       gl.uniform1f(this.u.uCutaway, sliceId === 1 ? 1.0 : 0.0);
       this._drawRigPass(envRig, this.idMat, false, null, true);
       gl.uniform1f(this.u.uCutaway, 0.0);
@@ -1875,7 +2092,7 @@ export class ArteryRenderer {
     const ctx = this.octx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
-    if (isTurntable) return;
+    if (isTurntable || this.dialogueMode) return;
 
     for (let i = 0; i < viewState.units.length; i++) {
       const u = viewState.units[i];
