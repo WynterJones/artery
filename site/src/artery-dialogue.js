@@ -607,6 +607,7 @@ export class ArteryDialogueDirector {
     codecPcmBuffers = null,
     isMuted = () => false,
     reducedMotion = () => false,
+    resolveSpeakerCamera = null,
     onCameraFocus = null,
     onEffect = null,
     onPauseSim = null,
@@ -616,6 +617,7 @@ export class ArteryDialogueDirector {
     this.pack = pack;
     this.isMuted = isMuted;
     this.reducedMotion = reducedMotion;
+    this.resolveSpeakerCamera = resolveSpeakerCamera;
     this.onCameraFocus = onCameraFocus;
     this.onEffect = onEffect;
     this.onPauseSim = onPauseSim;
@@ -811,6 +813,14 @@ export class ArteryDialogueDirector {
     return Boolean(this.activeScene);
   }
 
+  getActiveSpeakerId() {
+    return this.activeScene && this.activeNode ? (this.activeNode.speaker || null) : null;
+  }
+
+  isSpeaking() {
+    return Boolean(this.activeScene && this.activeNode && !this.typingDone);
+  }
+
   closeImmediate() {
     this._hideBarkImmediate();
     if (!this.activeScene) return;
@@ -939,8 +949,15 @@ export class ArteryDialogueDirector {
       }
     }
 
-    if (n.camFocus && this.onCameraFocus) {
-      this.onCameraFocus(n.camFocus);
+    let camPose = null;
+    if (this.resolveSpeakerCamera) {
+      camPose = this.resolveSpeakerCamera(n.speaker, sp, n, this.activeScene);
+    }
+    if (!camPose && n.camFocus) {
+      camPose = n.camFocus;
+    }
+    if (camPose && this.onCameraFocus) {
+      this.onCameraFocus(camPose);
     }
 
     if (n.effectCode && this.onEffect) {

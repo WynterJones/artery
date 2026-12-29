@@ -2,11 +2,11 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=ebfb62b7d0';
-import { ArteryRenderer } from './renderer.js?v=ebfb62b7d0';
-import { mountArteryStudioUI } from './studio-ui.js?v=ebfb62b7d0';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=ebfb62b7d0';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=ebfb62b7d0';
+import { ArteryBloodEngine, ArteryAudioBank } from './blood-bridge.js?v=c51056c628';
+import { ArteryRenderer } from './renderer.js?v=c51056c628';
+import { mountArteryStudioUI } from './studio-ui.js?v=c51056c628';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=c51056c628';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=c51056c628';
 
 const FIXED_DT = 1 / 60;
 
@@ -42,7 +42,7 @@ async function boot() {
   });
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=ebfb62b7d0');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=c51056c628');
   audio = new ArteryAudioBank(blood);
 
   syncVfxTunables = () => {
@@ -62,9 +62,30 @@ async function boot() {
     pack: DIALOGUE_PACK,
     codecPcmBuffers: blood.codecPcm,
     reducedMotion: () => reducedMotionMq.matches,
+    resolveSpeakerCamera: (speakerId) => {
+      const live = units.filter((u) => u.alive);
+      if (speakerId === 'kowalski') {
+        const tk = live.find((u) => u.team === 0 && u.kind === 1) || live.find((u) => u.team === 0);
+        if (tk) return { panX: tk.x, targetY: 1.15, targetZ: tk.z, yaw: 0.42, pitch: 0.28, dist: 8.2 };
+      } else if (speakerId === 'vance') {
+        const mar = live.find((u) => u.team === 0 && u.kind === 0) || live.find((u) => u.team === 0);
+        if (mar) return { panX: mar.x, targetY: 1.25, targetZ: mar.z, yaw: 0.38, pitch: 0.28, dist: 7.4 };
+      } else if (speakerId === 'malakor') {
+        const foe = live.find((u) => u.team === 1 && u.kind === 5)
+          || live.find((u) => u.team === 1 && u.kind === 2)
+          || live.find((u) => u.team === 1);
+        if (foe) return { panX: foe.x, targetY: foe.kind === 5 ? 1.65 : 1.38, targetZ: foe.z, yaw: -0.42, pitch: 0.28, dist: foe.kind === 5 ? 10.2 : 8.4 };
+      } else if (speakerId === 'vexia') {
+        const foe = live.find((u) => u.team === 1 && u.kind === 4)
+          || live.find((u) => u.team === 1);
+        if (foe) return { panX: foe.x, targetY: 1.38, targetZ: foe.z, yaw: -0.42, pitch: 0.28, dist: 7.8 };
+      }
+      return null;
+    },
     onCameraFocus: (cf) => {
       if (cf.panX !== undefined) renderer.camTarget[0] = cf.panX;
       if (cf.targetY !== undefined) renderer.camTarget[1] = cf.targetY;
+      if (cf.targetZ !== undefined) renderer.camTarget[2] = cf.targetZ;
       if (cf.yaw !== undefined) renderer.camYaw = cf.yaw;
       if (cf.pitch !== undefined) renderer.camPitch = cf.pitch;
       if (cf.dist !== undefined) renderer.camDist = cf.dist;
@@ -592,11 +613,7 @@ async function boot() {
     setSplit: (enabled, x = 0.5) => {
       renderer.pipeline.splitEnabled = Boolean(enabled);
       renderer.pipeline.splitX = x;
-      if (qp.get('dialogue')) {
-    studioUI.setTab('dialogue');
-    studioDialogue.playScene(qp.get('dialogue'), { force: true });
-  }
-  studioUI.render();
+      studioUI.render();
     },
     vote: (id, v) => { renderer.pipeline.setVote(id, v); studioUI.render(); },
     spawnFx: (idOrIdx, x = 0.0, z = 0.0) => {
@@ -650,12 +667,12 @@ async function boot() {
     studioUI.setTab('fx');
     studioUI.setDrawerOpen(true);
   }
+  syncSnapshotFromWasm();
   if (qp.get('dialogue')) {
     studioUI.setTab('dialogue');
     studioDialogue.playScene(qp.get('dialogue'), { force: true });
   }
   studioUI.render();
-  syncSnapshotFromWasm();
   updateHudDom();
 
   let acc = 0;

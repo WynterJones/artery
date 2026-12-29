@@ -5,13 +5,13 @@
 //   - Dynamic Lighting Rigs + 2048x2048 PCF Directional Shadows + Continuous GPU Vertex Skinning
 //   - ArteryPipelineManager (10 Shaders + Blood 16x16x16 3D .cube LUTs + Quarter-Res Halation Bloom)
 
-import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js?v=ebfb62b7d0';
-import { ArteryPipelineManager } from './pipelines.js?v=ebfb62b7d0';
+import { loadRiggedGlb, placeWeaponGroups } from './glb-rig.js?v=c51056c628';
+import { ArteryPipelineManager } from './pipelines.js?v=c51056c628';
 import {
   ARTERY_SKIN_GLSL,
   arteryRigTypeForUnit,
   arteryAnimFreqForKind,
-} from './artery-anim.js?v=ebfb62b7d0';
+} from './artery-anim.js?v=c51056c628';
 
 const BARREL_FIRES = [
   [33.6, 2.85, -8.2], [33.6, 2.85, 8.2], [-34.6, 3.30, -4.4], [-34.6, 3.30, 4.4],
@@ -986,8 +986,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     for (const [mat, file] of texKeys) {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=ebfb62b7d0`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=ebfb62b7d0`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=c51056c628`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=c51056c628`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -996,9 +996,9 @@ export class ArteryRenderer {
     }
 
     const [bridgeGrps, barracksGrps, castleGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=ebfb62b7d0'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=ebfb62b7d0'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=ebfb62b7d0'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=c51056c628'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=c51056c628'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=c51056c628'),
     ]);
     this.rigs.bridge = this._uploadGroups(bridgeGrps);
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1010,24 +1010,24 @@ export class ArteryRenderer {
     done++; if (onProgress) onProgress(done / total, '72m 4-Lane War Bridge & Fortresses');
 
     const [marineGrps, rifleRaw] = await Promise.all([
-      loadRiggedGlb('./assets/models/marine.glb?v=ebfb62b7d0', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=ebfb62b7d0'),
+      loadRiggedGlb('./assets/models/marine.glb?v=c51056c628', { rotateZtoX: true, skipPrefixes: ['weapon__'] }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=c51056c628'),
     ]);
     const rifleGrps = placeWeaponGroups(rifleRaw, { bone: 'rifle', scale: 0.94, rotYRad: -0.20, translate: [0.40, 1.18, 0.13] });
     this.rigs.marine = this._uploadGroups([...marineGrps, ...rifleGrps]);
     this.rigs.rifleOnly = this._uploadGroups(placeWeaponGroups(rifleRaw, { bone: 'root', scale: 1.45, translate: [-0.25, 0.0, 0.0] }));
     done += 2; if (onProgress) onProgress(done / total, 'Armored Marine + SCAR-H');
 
-    const tankGrps = await loadRiggedGlb('./assets/models/tank.glb?v=ebfb62b7d0', { rotateZtoX: true });
+    const tankGrps = await loadRiggedGlb('./assets/models/tank.glb?v=c51056c628', { rotateZtoX: true });
     this.rigs.tank = this._uploadGroups(tankGrps);
     done++; if (onProgress) onProgress(done / total, 'M41 Bulldog Tank');
 
     const [demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps] = await Promise.all([
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=ebfb62b7d0', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=ebfb62b7d0'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=ebfb62b7d0', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=ebfb62b7d0', { rotateZtoX: true }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=ebfb62b7d0', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=c51056c628', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=c51056c628'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=c51056c628', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=c51056c628', { rotateZtoX: true }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=c51056c628', { rotateZtoX: true }),
     ]);
     const axeGrps = placeWeaponGroups(axeRaw, { bone: 'axe', scale: 0.94, rotZRad: -0.95, translate: [0.114, 1.135, 0.98] });
     this.rigs.hellbrute = this._uploadGroups([...demonGrps, ...axeGrps]);
