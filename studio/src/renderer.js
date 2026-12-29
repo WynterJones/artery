@@ -433,11 +433,11 @@ void main() {
   color += mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5)) * rim * (0.28 + uMetallic * 0.22) * uRimBoost;
 
   if (uDemonGlow > 0.5 && uMeshDebug != 3) {
-    float magma = smoothstep(0.035, 0.13, rawTex.r - max(rawTex.g, rawTex.b) * 1.15);
-    float arcane = smoothstep(0.055, 0.18, min(rawTex.r, rawTex.b) - rawTex.g * 1.10);
+    float magma = smoothstep(0.54, 0.82, rawTex.r) * smoothstep(0.18, 0.38, rawTex.r - max(rawTex.g, rawTex.b) * 1.18);
+    float arcane = smoothstep(0.45, 0.78, max(rawTex.r, rawTex.b)) * smoothstep(0.12, 0.28, min(rawTex.r, rawTex.b) - rawTex.g * 1.15);
     float pulse = 0.85 + 0.30 * sin(uTime * 5.5 + vWorldPos.y * 3.0);
-    color += vec3(1.0, 0.32, 0.06) * magma * pulse * 1.85;
-    color += vec3(0.94, 0.18, 0.88) * arcane * pulse * 1.75;
+    color += vec3(1.0, 0.32, 0.06) * magma * pulse * 1.45;
+    color += vec3(0.94, 0.18, 0.88) * arcane * pulse * 1.55;
   }
 
   if (uEmissive > 0.05 && uMeshDebug != 3) {
@@ -1262,6 +1262,7 @@ export class ArteryRenderer {
       ['tex_gore_stalker',  'gore_stalker_uv'],
       ['tex_demon_warlock', 'demon_warlock_uv'],
       ['tex_arch_demon',    'arch_demon_uv'],
+      ['tex_tank_uv',       'tank_uv'],
       ['tex_tank',          'tank_armor'],
       ['tex_polymer',       'tank_armor'],
       ['tex_gunmetal',      'tank_armor'],
@@ -1467,13 +1468,14 @@ export class ArteryRenderer {
     const isTex = Boolean(this.textures[matName]);
     let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.35, demonGlow = 0.0;
     let col = baseCol ? [baseCol[0], baseCol[1], baseCol[2]] : [0.75, 0.75, 0.75];
-    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.84, 0.88, 0.78]; }
+    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.88, 0.90, 0.86]; }
+    else if (matName === 'tex_tank_uv') { metallic = 0.24; roughness = 0.62; nStr = 1.45; col = [0.86, 0.88, 0.82]; }
     else if (matName === 'tex_tank') { metallic = 0.30; roughness = 0.56; nStr = 1.45; col = [0.80, 0.90, 0.68]; }
     else if (matName === 'tex_polymer') { metallic = 0.14; roughness = 0.68; nStr = 1.15; }
-    else if (matName === 'tex_hellbrute') { metallic = 0.44; roughness = 0.50; nStr = 1.55; demonGlow = 0.55; col = [0.76, 0.64, 0.62]; }
-    else if (matName === 'tex_gore_stalker') { metallic = 0.22; roughness = 0.64; nStr = 1.65; demonGlow = 0.48; col = [0.82, 0.70, 0.66]; }
-    else if (matName === 'tex_demon_warlock') { metallic = 0.34; roughness = 0.58; nStr = 1.55; demonGlow = 0.42; col = [0.80, 0.74, 0.84]; }
-    else if (matName === 'tex_arch_demon') { metallic = 0.42; roughness = 0.52; nStr = 1.70; demonGlow = 0.52; col = [0.82, 0.74, 0.68]; }
+    else if (matName === 'tex_hellbrute') { metallic = 0.36; roughness = 0.54; nStr = 1.55; demonGlow = 0.65; col = [0.86, 0.78, 0.76]; }
+    else if (matName === 'tex_gore_stalker') { metallic = 0.20; roughness = 0.64; nStr = 1.65; demonGlow = 0.45; col = [0.88, 0.78, 0.76]; }
+    else if (matName === 'tex_demon_warlock') { metallic = 0.30; roughness = 0.58; nStr = 1.55; demonGlow = 0.55; col = [0.86, 0.82, 0.88]; }
+    else if (matName === 'tex_arch_demon') { metallic = 0.36; roughness = 0.54; nStr = 1.65; demonGlow = 0.65; col = [0.88, 0.82, 0.78]; }
     else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.80, 0.82, 0.85]; }
     else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
     else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }

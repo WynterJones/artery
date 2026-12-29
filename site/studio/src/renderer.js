@@ -5,20 +5,20 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=eded555d2a';
-import { ArteryPipelineManager } from './pipelines.js?v=eded555d2a';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=c53a95b66a';
+import { ArteryPipelineManager } from './pipelines.js?v=c53a95b66a';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
-} from './artery-anim.js?v=eded555d2a';
+} from './artery-anim.js?v=c53a95b66a';
 import {
   SLICE_FIRE_LIGHTS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=eded555d2a';
+} from './environments.js?v=c53a95b66a';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -433,11 +433,11 @@ void main() {
   color += mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5)) * rim * (0.28 + uMetallic * 0.22) * uRimBoost;
 
   if (uDemonGlow > 0.5 && uMeshDebug != 3) {
-    float magma = smoothstep(0.035, 0.13, rawTex.r - max(rawTex.g, rawTex.b) * 1.15);
-    float arcane = smoothstep(0.055, 0.18, min(rawTex.r, rawTex.b) - rawTex.g * 1.10);
+    float magma = smoothstep(0.54, 0.82, rawTex.r) * smoothstep(0.18, 0.38, rawTex.r - max(rawTex.g, rawTex.b) * 1.18);
+    float arcane = smoothstep(0.45, 0.78, max(rawTex.r, rawTex.b)) * smoothstep(0.12, 0.28, min(rawTex.r, rawTex.b) - rawTex.g * 1.15);
     float pulse = 0.85 + 0.30 * sin(uTime * 5.5 + vWorldPos.y * 3.0);
-    color += vec3(1.0, 0.32, 0.06) * magma * pulse * 1.85;
-    color += vec3(0.94, 0.18, 0.88) * arcane * pulse * 1.75;
+    color += vec3(1.0, 0.32, 0.06) * magma * pulse * 1.45;
+    color += vec3(0.94, 0.18, 0.88) * arcane * pulse * 1.55;
   }
 
   if (uEmissive > 0.05 && uMeshDebug != 3) {
@@ -1262,6 +1262,7 @@ export class ArteryRenderer {
       ['tex_gore_stalker',  'gore_stalker_uv'],
       ['tex_demon_warlock', 'demon_warlock_uv'],
       ['tex_arch_demon',    'arch_demon_uv'],
+      ['tex_tank_uv',       'tank_uv'],
       ['tex_tank',          'tank_armor'],
       ['tex_polymer',       'tank_armor'],
       ['tex_gunmetal',      'tank_armor'],
@@ -1272,8 +1273,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=eded555d2a`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=eded555d2a`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=c53a95b66a`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=c53a95b66a`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1300,17 +1301,17 @@ export class ArteryRenderer {
       marineGrps, rifleRaw, tankGrps,
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=eded555d2a'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=eded555d2a'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=eded555d2a'),
-      loadRiggedGlb('./assets/models/marine.glb?v=eded555d2a',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=eded555d2a'),
-      loadRiggedGlb('./assets/models/tank.glb?v=eded555d2a',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=eded555d2a',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=eded555d2a'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=eded555d2a',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=eded555d2a', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=eded555d2a',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=c53a95b66a'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=c53a95b66a'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=c53a95b66a'),
+      loadRiggedGlb('./assets/models/marine.glb?v=c53a95b66a',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=c53a95b66a'),
+      loadRiggedGlb('./assets/models/tank.glb?v=c53a95b66a',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=c53a95b66a',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=c53a95b66a'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=c53a95b66a',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=c53a95b66a', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=c53a95b66a',    { rotateZtoX: true, rigId: 'archDemon' }),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1467,13 +1468,14 @@ export class ArteryRenderer {
     const isTex = Boolean(this.textures[matName]);
     let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.35, demonGlow = 0.0;
     let col = baseCol ? [baseCol[0], baseCol[1], baseCol[2]] : [0.75, 0.75, 0.75];
-    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.84, 0.88, 0.78]; }
+    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.88, 0.90, 0.86]; }
+    else if (matName === 'tex_tank_uv') { metallic = 0.24; roughness = 0.62; nStr = 1.45; col = [0.86, 0.88, 0.82]; }
     else if (matName === 'tex_tank') { metallic = 0.30; roughness = 0.56; nStr = 1.45; col = [0.80, 0.90, 0.68]; }
     else if (matName === 'tex_polymer') { metallic = 0.14; roughness = 0.68; nStr = 1.15; }
-    else if (matName === 'tex_hellbrute') { metallic = 0.44; roughness = 0.50; nStr = 1.55; demonGlow = 0.55; col = [0.76, 0.64, 0.62]; }
-    else if (matName === 'tex_gore_stalker') { metallic = 0.22; roughness = 0.64; nStr = 1.65; demonGlow = 0.48; col = [0.82, 0.70, 0.66]; }
-    else if (matName === 'tex_demon_warlock') { metallic = 0.34; roughness = 0.58; nStr = 1.55; demonGlow = 0.42; col = [0.80, 0.74, 0.84]; }
-    else if (matName === 'tex_arch_demon') { metallic = 0.42; roughness = 0.52; nStr = 1.70; demonGlow = 0.52; col = [0.82, 0.74, 0.68]; }
+    else if (matName === 'tex_hellbrute') { metallic = 0.36; roughness = 0.54; nStr = 1.55; demonGlow = 0.65; col = [0.86, 0.78, 0.76]; }
+    else if (matName === 'tex_gore_stalker') { metallic = 0.20; roughness = 0.64; nStr = 1.65; demonGlow = 0.45; col = [0.88, 0.78, 0.76]; }
+    else if (matName === 'tex_demon_warlock') { metallic = 0.30; roughness = 0.58; nStr = 1.55; demonGlow = 0.55; col = [0.86, 0.82, 0.88]; }
+    else if (matName === 'tex_arch_demon') { metallic = 0.36; roughness = 0.54; nStr = 1.65; demonGlow = 0.65; col = [0.88, 0.82, 0.78]; }
     else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.80, 0.82, 0.85]; }
     else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
     else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }
