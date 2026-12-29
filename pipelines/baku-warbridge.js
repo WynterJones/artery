@@ -134,18 +134,18 @@ for (const px of [-26, -13, 0, 13, 26]) {
 // Fortified North (+Y -> -Z background) & Low South (-Y -> +Z foreground) Highway Parapets
 // Keeping playable roadway (-8.4 .. +8.4m) 100% open for 3-abreast Tank formations + flanking Infantry!
 for (let x = -30; x <= 30; x += 6) {
-  box(`jersN_${x}`, [x,  9.55, 0.62], [5.55, 1.10, 1.26], 'tex_wall', 0.06, null, 0.30);
-  box(`hazN_${x}`,  [x,  8.96, 0.18], [5.45, 0.12, 0.22], 'mat_hazard', 0.01, null, 0.50);
+  box(`jersN_${x}`, [x,  9.55, 0.625], [5.55, 1.10, 1.25], 'tex_wall', 0.06, null, 0.30);
+  box(`hazN_${x}`,  [x,  8.93, 0.18],  [5.45, 0.12, 0.22], 'mat_hazard', 0.01, null, 0.50);
   // Low foreground curb wall (0.58m tall) so camera never gets occluded at low hero angles!
-  box(`jersS_${x}`, [x, -9.55, 0.32], [5.55, 0.95, 0.66], 'tex_wall', 0.05, null, 0.30);
-  box(`hazS_${x}`,  [x, -9.02, 0.14], [5.45, 0.10, 0.16], 'mat_hazard', 0.01, null, 0.50);
+  box(`jersS_${x}`, [x, -9.55, 0.325], [5.55, 0.95, 0.65], 'tex_wall', 0.05, null, 0.30);
+  box(`hazS_${x}`,  [x, -9.00, 0.14],  [5.45, 0.10, 0.16], 'mat_hazard', 0.01, null, 0.50);
 }
 
 // Background (-Z / +Y in Blender) Architectural Steel Suspension Stanchions & Floodlight Pylons (outside playable lanes!)
 for (const px of [-24, -12, 12, 24]) {
-  box(`pylon_base_${px}`, [px, 9.85, 2.2], [1.25, 1.25, 4.4], 'tex_gunmetal', 0.04);
-  box(`pylon_arm_${px}`,  [px, 9.10, 4.45],[0.85, 2.40, 0.45],'tex_gunmetal', 0.03);
-  box(`pylon_lamp_${px}`, [px, 8.15, 4.28],[0.58, 0.65, 0.18], px < 0 ? 'mat_glow_gold' : 'mat_glow_ember', 0.01);
+  box(`pylon_base_${px}`, [px, 9.86, 2.75], [1.25, 1.24, 3.30], 'tex_gunmetal', 0.04);
+  box(`pylon_arm_${px}`,  [px, 9.10, 4.46], [0.85, 2.40, 0.44], 'tex_gunmetal', 0.03);
+  box(`pylon_lamp_${px}`, [px, 8.15, 4.18], [0.58, 0.65, 0.18], px < 0 ? 'mat_glow_gold' : 'mat_glow_ember', 0.01);
 }
 
 // Edge-tucked Sandbag Alcoves & Obsidian Spires strictly along outer shoulders (|y| >= 8.1m) so main 4 lanes never snag!
@@ -169,47 +169,48 @@ const bridgeRes = await ba.export.glb({
 // ============================================================================
 clearAll();
 
-box('mb_pier',       [-8.2, 0.0, -7.5],  [17.6, 23.6, 14.6], 'tex_wall', 0.12, null, 0.16);
-box('mb_apron',      [-8.0, 0.0, -0.36], [18.0, 24.4, 0.74], 'tex_gunmetal', 0.06, null, 0.18);
-box('mb_curb_N',     [-3.8, -11.4, 0.52],[9.6,  1.3,  1.05], 'tex_wall', 0.05);
-box('mb_curb_S',     [-3.8,  11.4, 0.42],[9.6,  1.3,  0.85], 'tex_wall', 0.05);
+box('mb_pier',       [-9.25, 0.0, -8.10], [15.5, 23.6, 14.6], 'tex_wall', 0.12, null, 0.16);
+box('mb_apron',      [-9.46, 0.0, -0.37], [15.28, 24.4, 0.74], 'tex_gunmetal', 0.05, null, 0.18);
+box('mb_curb_N',     [-5.2, -11.4, 0.50], [9.2,  1.3,  1.04], 'tex_wall', 0.05);
+box('mb_curb_S',     [-5.2,  11.4, 0.40], [9.2,  1.3,  0.84], 'tex_wall', 0.05);
 
 // Wide 9.4m Armored Sally-Port Bastions & Dual 50mm CIWS Point-Defense Turrets
+// Stepped bunker planes & staggered sub-floor anchors ensure ZERO coplanar z-fighting faces!
 for (const s of [-1, 1]) {
-  box(`mb_gate_pier_${s}`, [-1.8, s * 6.9, 2.95], [4.0, 4.4, 5.9], 'tex_wall', 0.08);
-  box(`mb_gate_arm_${s}`,  [-0.2, s * 6.6, 2.55], [1.3, 3.8, 5.1], 'tex_tank', 0.06);
-  box(`mb_haz_${s}`,       [ 0.46, s * 4.95, 2.35],[0.18, 0.52, 4.6], 'mat_hazard', 0.02);
-  // Deep interior tunnel side walls (-8.2 .. 0.0)
-  box(`mb_tun_wall_${s}`,  [-4.4, s * 5.05, 2.45],[7.6, 0.70, 4.9], 'tex_gunmetal', 0.03);
-  box(`mb_tun_guide_${s}`, [-4.0, s * 4.62, 0.25],[7.4, 0.18, 0.35],'mat_glow_optic', 0.01);
+  box(`mb_gate_pier_${s}`, [-1.85, s * 7.12, 2.90], [3.90, 4.20, 6.04], 'tex_wall', 0.08);
+  box(`mb_gate_arm_${s}`,  [-0.15, s * 6.76, 2.48], [1.24, 3.80, 5.34], 'tex_tank', 0.06);
+  box(`mb_haz_${s}`,       [ 0.58, s * 5.05, 2.36], [0.18, 0.52, 4.56], 'mat_hazard', 0.02);
+  // Deep interior tunnel side walls (-8.0 .. -0.70, inner wall |y| = 4.70m)
+  box(`mb_tun_wall_${s}`,  [-4.35, s * 5.05, 2.40], [7.30, 0.70, 4.90], 'tex_gunmetal', 0.03);
+  box(`mb_tun_guide_${s}`, [-4.20, s * 4.58, 0.24], [7.00, 0.18, 0.34], 'mat_glow_optic', 0.01);
 
-  // Pillbox Bunker + Dual 50mm Autocannon Turret
-  box(`mb_pill_base_${s}`, [ 0.6, s * 8.9, 1.35], [3.2, 3.4, 2.7], 'tex_wall', 0.08);
-  cyl(`mb_pill_ring_${s}`, [ 0.7, s * 8.9, 2.85], 1.22, 0.50, 10, 'tex_gunmetal');
-  box(`mb_turret_${s}`,    [ 0.8, s * 8.9, 3.38], [1.95, 1.68, 0.98], 'tex_tank', 0.06);
-  cyl(`mb_gunA_${s}`,      [ 2.35, s * 8.9 - 0.30, 3.42], 0.13, 2.4, 8, 'tex_barrel', [0, 90, 0], 0.01);
-  cyl(`mb_gunB_${s}`,      [ 2.35, s * 8.9 + 0.30, 3.42], 0.13, 2.4, 8, 'tex_barrel', [0, 90, 0], 0.01);
-  box(`mb_optic_${s}`,     [ 1.78, s * 8.9, 3.65], [0.20, 0.54, 0.25], 'mat_glow_optic', 0.01);
+  // Pillbox Bunker + Dual 50mm Autocannon Turret (cleanly behind bridge parapet at x=-32.78m)
+  box(`mb_pill_base_${s}`, [ 0.05, s * 9.10, 1.24], [2.60, 3.30, 2.98], 'tex_wall', 0.08);
+  cyl(`mb_pill_ring_${s}`, [ 0.15, s * 9.10, 2.86], 1.22, 0.50, 10, 'tex_gunmetal');
+  box(`mb_turret_${s}`,    [ 0.25, s * 9.10, 3.38], [1.95, 1.68, 0.98], 'tex_tank', 0.06);
+  cyl(`mb_gunA_${s}`,      [ 1.80, s * 9.10 - 0.30, 3.42], 0.13, 2.4, 8, 'tex_barrel', [0, 90, 0], 0.01);
+  cyl(`mb_gunB_${s}`,      [ 1.80, s * 9.10 + 0.30, 3.42], 0.13, 2.4, 8, 'tex_barrel', [0, 90, 0], 0.01);
+  box(`mb_optic_${s}`,     [ 1.25, s * 9.10, 3.65], [0.20, 0.54, 0.25], 'mat_glow_optic', 0.01);
 }
 
 // Overhead Sally-Port Lintel, Brass League Crest & Deep Hangar Tunnel Ceiling/Backwall
-box('mb_lintel',      [-1.5, 0.0, 5.45], [3.6, 14.2, 1.35], 'tex_tank', 0.07);
-box('mb_lintel_trim', [ 0.38, 0.0, 5.45],[0.25, 9.2, 0.58], 'tex_gold', 0.03);
-cyl('mb_crest_med',   [ 0.54, 0.0, 5.52], 0.88, 0.26, 8, 'tex_gold', [0, 90, 0], 0.03);
-box('mb_crest_wingL', [ 0.48,-1.55,5.52],[0.18, 1.95, 0.40], 'tex_gold', 0.02, [10, 0, 0]);
-box('mb_crest_wingR', [ 0.48, 1.55,5.52],[0.18, 1.95, 0.40], 'tex_gold', 0.02, [-10, 0, 0]);
+box('mb_lintel',      [-1.50, 0.0, 5.56], [3.60, 14.2, 1.32], 'tex_tank', 0.07);
+box('mb_lintel_trim', [ 0.42, 0.0, 5.56], [0.24, 9.2, 0.58], 'tex_gold', 0.03);
+cyl('mb_crest_med',   [ 0.65, 0.0, 5.60], 0.88, 0.24, 8, 'tex_gold', [0, 90, 0], 0.03);
+box('mb_crest_wingL', [ 0.54,-1.55,5.60], [0.16, 1.95, 0.40], 'tex_gold', 0.02, [10, 0, 0]);
+box('mb_crest_wingR', [ 0.54, 1.55,5.60], [0.16, 1.95, 0.40], 'tex_gold', 0.02, [-10, 0, 0]);
 
-box('mb_tun_ceil',    [-4.5, 0.0, 5.05], [8.0, 10.6, 0.65], 'tex_gunmetal', 0.03);
-box('mb_bay_back',    [-8.2, 0.0, 2.55], [0.8, 10.4, 5.1],  'tex_gunmetal', 0.02);
-box('mb_bay_glow1',   [-2.6, 0.0, 4.68], [1.2, 7.6,  0.16], 'mat_glow_gold', 0.01);
-box('mb_bay_glow2',   [-5.8, 0.0, 4.68], [1.2, 7.6,  0.16], 'mat_glow_gold', 0.01);
+box('mb_tun_ceil',    [-4.35, 0.0, 5.14], [7.50, 10.6, 0.62], 'tex_gunmetal', 0.03);
+box('mb_bay_back',    [-8.18, 0.0, 2.42], [0.76, 10.2, 5.48], 'tex_gunmetal', 0.02);
+box('mb_bay_glow1',   [-2.60, 0.0, 4.74], [1.20, 7.6,  0.16], 'mat_glow_gold', 0.01);
+box('mb_bay_glow2',   [-5.80, 0.0, 4.74], [1.20, 7.6,  0.16], 'mat_glow_gold', 0.01);
 
-// Curved Quonset Hangar Roof, Rear Command Bunker & Radar Control Watchtower
+// Curved Quonset Hangar Roof, Rear Command Bunker (behind tunnel backwall!) & Radar Control Watchtower
 cyl('mb_quonset_main', [-8.4, 0.0, 4.3], 5.6, 17.8, 14, 'tex_tank', [90, 0, 0], 0.04, true);
 for (const ry of [-6.8, -3.4, 0.0, 3.4, 6.8]) {
   cyl(`mb_qrib_${ry}`, [-8.4, ry, 4.3], 5.82, 0.48, 14, 'tex_gunmetal', [90, 0, 0], 0.02, true);
 }
-box('mb_rear_bunker', [-8.8, 0.0, 2.6],  [9.6, 20.4, 5.2], 'tex_wall', 0.08);
+box('mb_rear_bunker', [-11.55, 0.0, 2.45], [5.90, 20.4, 5.70], 'tex_wall', 0.08);
 box('mb_cmd_deck',    [-6.2, 0.0, 8.15], [6.4, 12.6, 3.2], 'tex_tank', 0.08);
 box('mb_cmd_roof',    [-6.3, 0.0, 9.95], [7.0, 13.4, 0.62],'tex_gunmetal', 0.05);
 for (const wy of [-4.2, -1.4, 1.4, 4.2]) {
@@ -233,49 +234,50 @@ const barracksRes = await ba.export.glb({
 // ============================================================================
 clearAll();
 
-box('dc_pier',        [ 8.4, 0.0, -7.5],  [18.2, 24.0, 14.6], 'tex_ember', 0.14, null, 0.16);
-box('dc_courtyard',   [ 8.0, 0.0, -0.36], [18.4, 24.8, 0.74], 'tex_flagstone', 0.06, null, 0.20);
+box('dc_pier',        [ 9.50, 0.0, -8.10], [15.2, 24.0, 14.6], 'tex_ember', 0.14, null, 0.16);
+box('dc_courtyard',   [ 9.55, 0.0, -0.37], [15.46, 24.8, 0.74], 'tex_flagstone', 0.05, null, 0.20);
 
 for (const s of [-1, 1]) {
-  box(`dc_gate_pier_${s}`, [ 1.8, s * 6.8, 3.9], [4.0, 4.2, 7.8], 'tex_wall', 0.08);
-  box(`dc_gate_rib_${s}`,  [-0.15,s * 6.2, 3.5], [1.1, 1.8, 7.0], 'tex_ember', 0.06);
-  box(`dc_arch_arm_${s}`,  [ 0.9, s * 2.8, 6.85],[3.2, 6.2, 1.45],'tex_wall', 0.06, [s * -23, 0, 0]);
-  // Deep Hell-Gate Cavern Side Walls (0.0 .. +8.0m)
-  box(`dc_cav_wall_${s}`,  [ 4.4, s * 5.05, 3.0],[7.6, 0.75, 6.0], 'tex_ember', 0.04);
+  box(`dc_gate_pier_${s}`, [ 1.85, s * 7.05, 3.84], [3.90, 4.10, 7.92], 'tex_wall', 0.08);
+  box(`dc_gate_rib_${s}`,  [-0.24, s * 6.18, 3.41], [1.16, 1.80, 7.18], 'tex_ember', 0.06);
+  box(`dc_arch_arm_${s}`,  [ s < 0 ? 0.94 : 1.06, s * 2.85, 6.85], [3.04, 5.90, 1.45], 'tex_wall', 0.06, [s * -23, 0, 0]);
+  // Deep Hell-Gate Cavern Side Walls (+0.55 .. +7.95m, inner wall |y| = 4.68m)
+  box(`dc_cav_wall_${s}`,  [ 4.25, s * 5.05, 2.96], [7.40, 0.74, 6.02], 'tex_ember', 0.04);
 
   // Twin Towering Octagonal Gothic Spire Battlement Towers (z = +-9.4m, 15.2m tall!)
-  cyl(`dc_tower_${s}`,     [ 2.8, s * 9.4, 5.4], 2.85, 10.8, 8, 'tex_wall', null, 0.05);
-  cyl(`dc_tower_band_${s}`,[ 2.8, s * 9.4, 10.5],3.18, 1.0,  8, 'tex_ember', null, 0.04);
-  cone(`dc_spire_${s}`,    [ 2.8, s * 9.4, 13.6],3.35, 0.08, 5.4, 8, 'tex_gunmetal', null, false);
+  cyl(`dc_tower_${s}`,     [ 2.80, s * 9.40, 5.28], 2.85, 11.04, 8, 'tex_wall', null, 0.05);
+  cyl(`dc_tower_band_${s}`,[ 2.80, s * 9.40, 10.5], 3.18, 1.00,  8, 'tex_ember', null, 0.04);
+  cone(`dc_spire_${s}`,    [ 2.80, s * 9.40, 13.6], 3.35, 0.08,  5.4, 8, 'tex_gunmetal', null, false);
   for (let k = 0; k < 8; k++) {
     const ang = (k * Math.PI) / 4;
     const mx = 2.8 + Math.cos(ang) * 2.82;
     const my = s * 9.4 + Math.sin(ang) * 2.82;
     box(`dc_tmerl_${s}_${k}`, [mx, my, 11.4], [0.68, 0.68, 0.92], 'tex_wall', 0.03, [0, 0, (ang * 180) / Math.PI]);
   }
-  box(`dc_tslit_${s}`,     [-0.14, s * 9.4, 6.6], [0.26, 0.52, 2.35], 'mat_glow_ember', 0.01);
-  cyl(`dc_brazier_${s}`,   [-0.45, s * 7.1, 1.65], 0.88, 1.65, 8, 'tex_ember');
-  cyl(`dc_braz_fire_${s}`, [-0.45, s * 7.1, 2.52], 0.72, 0.28, 8, 'mat_glow_ember');
+  box(`dc_tslit_${s}`,     [-0.14, s * 9.40, 6.60], [0.26, 0.52, 2.35], 'mat_glow_ember', 0.01);
+  cyl(`dc_brazier_${s}`,   [-0.45, s * 7.20, 1.54], 0.88, 1.88, 8, 'tex_ember');
+  cyl(`dc_braz_fire_${s}`, [-0.45, s * 7.20, 2.56], 0.72, 0.28, 8, 'mat_glow_ember');
 }
 
 // Raised Iron Portcullis Fangs (clearance 4.6m so giant 4.2m Winged Arch-Demons march cleanly underneath!)
-box('dc_keystone',    [ 0.75, 0.0, 7.95], [3.4, 2.0, 2.0], 'tex_gold', 0.05);
+box('dc_keystone',    [ 0.75, 0.0, 7.95], [3.84, 2.20, 2.04], 'tex_gold', 0.05);
 for (const py of [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6]) {
   cone(`dc_fang_${py}`, [0.18, py, 5.55], 0.26, 0.03, 1.85, 4, 'tex_gunmetal', [180, 0, 0]);
 }
 box('dc_port_bar',    [ 0.18, 0.0, 6.38], [0.38, 8.8, 0.42], 'tex_gunmetal', 0.02);
 
-// Deep Blazing Hell-Rift Portal Throat at x_local = +7.4m (world x = +41.6m!)
-box('dc_cav_ceil',    [ 4.5,  0.0, 6.15], [8.0, 10.8, 0.85], 'tex_ember', 0.04);
-box('dc_rift_back',   [ 8.1,  0.0, 3.2],  [0.8, 10.2, 6.4],  'tex_ember', 0.03);
-box('dc_rift_portal', [ 7.35, 0.0, 2.95], [0.40, 8.4, 5.7],  'mat_glow_ember', 0.02);
-box('dc_rift_frameL', [ 7.10,-4.3, 2.95], [0.75, 0.65, 5.9], 'tex_gold', 0.03);
-box('dc_rift_frameR', [ 7.10, 4.3, 2.95], [0.75, 0.65, 5.9], 'tex_gold', 0.03);
+// Deep Blazing Hell-Rift Portal Throat at x_local = +7.35m (world x = +41.55m, completely open cavern!)
+box('dc_cav_ceil',    [ 4.25, 0.0, 6.20], [7.50, 10.6, 0.84], 'tex_ember', 0.04);
+box('dc_rift_back',   [ 8.20, 0.0, 3.08], [0.80, 10.2, 6.76], 'tex_ember', 0.03);
+box('dc_rift_portal', [ 7.35, 0.0, 2.92], [0.40, 8.2,  5.64], 'mat_glow_ember', 0.02);
+box('dc_rift_frameL', [ 7.10,-4.30, 2.86],[0.75, 0.65, 6.12], 'tex_gold', 0.03);
+box('dc_rift_frameR', [ 7.10, 4.30, 2.86],[0.75, 0.65, 6.12], 'tex_gold', 0.03);
 
-// Colossal Central Crenellated Demon Keep Citadel (16.4m tall!)
-box('dc_keep_lower',  [ 8.8, 0.0, 5.1],  [9.2, 17.6, 10.2], 'tex_wall', 0.09);
-box('dc_keep_upper',  [ 9.0, 0.0, 11.8], [7.0, 11.2, 6.4],  'tex_ember', 0.08);
-box('dc_keep_trim',   [ 5.4, 0.0, 10.1], [0.5, 11.8, 0.65], 'tex_gold', 0.03);
+// Colossal Central Crenellated Demon Keep Citadel (16.4m tall, stepped cleanly behind Hell-Rift cavern + overhanging battlement brow!)
+box('dc_keep_lower',  [11.65, 0.0, 4.90], [5.90, 17.6, 10.6], 'tex_wall', 0.09);
+box('dc_keep_brow',   [ 6.40, 0.0, 8.42], [4.40, 17.4, 3.48], 'tex_wall', 0.08);
+box('dc_keep_upper',  [ 9.00, 0.0, 12.0], [7.00, 11.2, 6.20], 'tex_ember', 0.08);
+box('dc_keep_trim',   [ 5.38, 0.0, 10.1], [0.54, 11.8, 0.65], 'tex_gold', 0.03);
 
 for (const my of [-7.2, -4.8, -2.4, 0.0, 2.4, 4.8, 7.2]) {
   box(`dc_cmerl_${my}`, [4.35, my, 10.7], [0.95, 1.25, 1.25], 'tex_wall', 0.04);

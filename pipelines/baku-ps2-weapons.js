@@ -164,8 +164,8 @@ clearAll();
   ], 0.022, 'tex_polymer', 0.008, true);
   addBox('rifle__triggerguard',[ 0.048, 0, -0.028], [0.070, 0.018, 0.010], 'tex_gunmetal', 0.003);
   addBox('rifle__trigger',     [ 0.038, 0, -0.012], [0.012, 0.010, 0.030], 'tex_barrel',   0.002, [0, 18, 0]);
-  addBox('rifle__mag_top',     [ 0.165, 0, -0.088], [0.092, 0.042, 0.130], 'tex_gunmetal', 0.006, [0, -9, 0]);
-  addBox('rifle__mag_bot',     [ 0.192, 0, -0.192], [0.090, 0.041, 0.135], 'tex_gunmetal', 0.006, [0, -20, 0]);
+  addBox('rifle__mag_top',     [ 0.165, 0, -0.088], [0.092, 0.044, 0.130], 'tex_gunmetal', 0.006, [0, -9, 0]);
+  addBox('rifle__mag_bot',     [ 0.192, 0, -0.192], [0.090, 0.038, 0.135], 'tex_gunmetal', 0.006, [0, -20, 0]);
   addBox('rifle__mag_plate',   [ 0.214, 0, -0.256], [0.098, 0.047, 0.018], 'tex_polymer',  0.004, [0, -20, 0]);
 
   // Ventilated Free-Float Quad-Rail Forend + Polymer Rail Scales
@@ -208,8 +208,8 @@ clearAll();
   addCyl('axe__grip_wrap',   [0, 0,  0.01], 0.048, 0.048, 0.34, 'tex_ember',    12);
   addCyl('axe__grip_ring1',  [0, 0, -0.16], 0.062, 0.062, 0.05, 'tex_gold',     12);
   addCyl('axe__grip_ring2',  [0, 0,  0.18], 0.062, 0.062, 0.05, 'tex_gold',     12);
-  addCyl('axe__collar',      [0, 0,  0.76], 0.086, 0.064, 0.26, 'tex_ember',    12);
-  addCyl('axe__collar_band', [0, 0,  0.66], 0.092, 0.088, 0.06, 'tex_gold',     12);
+  addCyl('axe__collar',      [0, 0,  0.77], 0.086, 0.064, 0.26, 'tex_ember',    12);
+  addCyl('axe__collar_band', [0, 0,  0.63], 0.094, 0.090, 0.06, 'tex_gold',     12);
   addCyl('axe__pommel_sp',   [0, 0, -0.68], 0.072, 0.008, 0.24, 'tex_ember',    10, [180, 0, 0]);
   addCyl('axe__top_spike',   [0, 0,  1.36], 0.074, 0.008, 0.32, 'tex_ember',    10);
 

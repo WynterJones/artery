@@ -5,20 +5,20 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=abb902dacc';
-import { ArteryPipelineManager } from './pipelines.js?v=abb902dacc';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=ffd8068ada';
+import { ArteryPipelineManager } from './pipelines.js?v=ffd8068ada';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
-} from './artery-anim.js?v=abb902dacc';
+} from './artery-anim.js?v=ffd8068ada';
 import {
   SLICE_FIRE_LIGHTS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=abb902dacc';
+} from './environments.js?v=ffd8068ada';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -241,15 +241,17 @@ vec3 perturbNormal(vec3 N, vec3 p, vec2 uv, vec3 mapN) {
   vec3 dp2perp = cross(dp2, N); vec3 dp1perp = cross(N, dp1);
   vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
   vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-  float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-6);
+  float maxLen2 = max(dot(T, T), dot(B, B));
+  if (maxLen2 < 1e-8) return N;
+  float invmax = inversesqrt(maxLen2);
   mat3 TBN = mat3(T * invmax, B * invmax, N);
-  return normalize(TBN * normalize(vec3(mapN.xy * uNormalStrength, mapN.z)));
+  return normalize(TBN * normalize(vec3(mapN.xy * uNormalStrength, max(mapN.z, 0.15))));
 }
 
 float calcShadow(vec4 sc, float ndl) {
   vec3 proj = sc.xyz / sc.w * 0.5 + 0.5;
   if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
-  float bias = max(0.0024 * (1.0 - ndl), 0.0009);
+  float bias = max(0.0012 * (1.0 - ndl), 0.00045);
   float sh = 0.0;
   vec2 texel = vec2(1.0 / 2048.0);
   for (int x = -1; x <= 1; x++)
@@ -1273,8 +1275,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=abb902dacc`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=abb902dacc`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=ffd8068ada`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=ffd8068ada`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1301,17 +1303,17 @@ export class ArteryRenderer {
       marineGrps, rifleRaw, tankGrps,
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=abb902dacc'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=abb902dacc'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=abb902dacc'),
-      loadRiggedGlb('./assets/models/marine.glb?v=abb902dacc',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=abb902dacc'),
-      loadRiggedGlb('./assets/models/tank.glb?v=abb902dacc',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=abb902dacc',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=abb902dacc'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=abb902dacc',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=abb902dacc', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=abb902dacc',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=ffd8068ada'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=ffd8068ada'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=ffd8068ada'),
+      loadRiggedGlb('./assets/models/marine.glb?v=ffd8068ada',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=ffd8068ada'),
+      loadRiggedGlb('./assets/models/tank.glb?v=ffd8068ada',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=ffd8068ada',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=ffd8068ada'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=ffd8068ada',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=ffd8068ada', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=ffd8068ada',    { rotateZtoX: true, rigId: 'archDemon' }),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1569,7 +1571,7 @@ export class ArteryRenderer {
   }
 
   addDecal(x, z, r, col, kind = 0, life = 8.0) {
-    this.decals.push({ x, y: 0.04, z, r, col, kind, life, maxLife: life });
+    this.decals.push({ x, y: 0.048, z, r, col, kind, life, maxLife: life });
     if (this.decals.length > 28) this.decals.shift();
   }
 
@@ -1811,14 +1813,16 @@ export class ArteryRenderer {
       }
     }
 
-    // 1. 2048x2048 SHADOW DEPTH PASS
+    // 1. 2048x2048 SHADOW DEPTH PASS (Hardware slope-scaled polygon offset eliminates thin-wall back-face acne!)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadFbo);
     gl.viewport(0, 0, this.shadSize, this.shadSize);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.FRONT);
+    gl.cullFace(gl.BACK);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(2.0, 4.0);
     gl.useProgram(this.progShad);
     gl.uniformMatrix4fv(this.uShad.uLightVP, false, this.lightVP);
     if (isTurntable) {
@@ -1835,6 +1839,7 @@ export class ArteryRenderer {
         this._drawRigPass(this._unitRig(u.kind), this.tmpModel, true, u, true);
       }
     }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // 2. MAIN OFFSCREEN SCENE PASS
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pipeline.sceneFbo);
@@ -1947,7 +1952,7 @@ export class ArteryRenderer {
     const pushD = (x, y, z, r, cr, cg, cb, ca, kind) => {
       if (dn >= this.maxDisc) return;
       const o = dn * 4;
-      this.discPR[o] = x; this.discPR[o+1] = y; this.discPR[o+2] = z; this.discPR[o+3] = r;
+      this.discPR[o] = x; this.discPR[o+1] = y + dn * 0.0005; this.discPR[o+2] = z; this.discPR[o+3] = r;
       this.discCol[o] = cr; this.discCol[o+1] = cg; this.discCol[o+2] = cb; this.discCol[o+3] = ca;
       this.discKind[dn] = kind;
       dn++;
@@ -1985,6 +1990,8 @@ export class ArteryRenderer {
     gl.disable(gl.CULL_FACE);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (dn > 0) {
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-2.0, -4.0);
       gl.useProgram(this.progDisc);
       gl.uniformMatrix4fv(this.uDiscVP, false, this.vp);
       gl.bindVertexArray(this.discVao);
@@ -1992,6 +1999,7 @@ export class ArteryRenderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discCol, 0, dn * 4);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bDiscKind); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discKind, 0, dn);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dn);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
       this.pipeline.recordDraw(dn * 2);
     }
 

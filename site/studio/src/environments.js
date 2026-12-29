@@ -270,14 +270,14 @@ export function buildOverpassEnv(blood, bridgeGrps = []) {
   groups.push(blood.extrudePolygonGroup(lavaPts, floorY - 0.5, floorY + 0.22, 0.05, 'mat_glow_ember', [0.96, 0.32, 0.07, 1], { castShadow: false }));
 
   // Basalt pier footings & rubble collars around bridge piers (-12, 0, +12) and fortress piers (±34.2)
-  for (const [px, rx, rz, seed] of [
-    [-34.2, 16.5, 16.5, 71],
-    [-12.0,  5.6,  8.4, 72],
-    [  0.0,  5.8,  8.6, 73],
-    [ 12.0,  5.6,  8.4, 74],
-    [ 34.2, 17.5, 17.5, 75],
+  for (const [px, rx, rz, h1, seed] of [
+    [-34.2, 16.5, 16.5, 2.85, 71],
+    [-12.0,  5.3,  8.4, 2.45, 72],
+    [  0.0,  5.6,  8.6, 2.75, 73],
+    [ 12.0,  5.3,  8.4, 2.52, 74],
+    [ 34.2, 17.5, 17.5, 2.95, 75],
   ]) {
-    addStackedMesa(groups, blood, px, 0, rx, rz, floorY, [[2.6, 1.0], [2.2, 0.72]], 'env_cliff', [0.32, 0.30, 0.32, 1], seed, false);
+    addStackedMesa(groups, blood, px, 0, rx, rz, floorY, [[h1, 1.0], [2.2, 0.72]], 'env_cliff', [0.32, 0.30, 0.32, 1], seed, false);
   }
 
   // West Military Cliff Headland (-X behind Barracks at -34.2) + Armored Supply Highway Extension
@@ -347,24 +347,26 @@ export function buildCanyonEnv(blood) {
   groups.push(blood.extrudePolygonGroup(southT2,  1.2, 2.65, 0.12, 'env_cliff', [0.36, 0.33, 0.35, 1], { castShadow: false }));
   groups.push(blood.extrudePolygonGroup(southT3,  2.4, 4.10, 0.09, 'env_basalt',[0.30, 0.28, 0.30, 1], { castShadow: false }));
 
-  // 4. Fortified West (-X) & East (+X) Armored Mountain Tunnel Portals (x = ±25 .. ±54)
+  // 4. Fortified West (-X) & East (+X) Armored Mountain Tunnel Portals (x = ±24 .. ±54, stepped non-coplanar faces!)
   for (const sgn of [-1, 1]) {
-    const xIn = sgn * 25.5, xOut = sgn * 54.0;
+    const xIn = sgn * 25.8, xOut = sgn * 54.0;
     const xLo = Math.min(xIn, xOut), xHi = Math.max(xIn, xOut);
     // North & South reinforced tunnel portal buttresses
-    groups.push(blood.extrudePolygonGroup(rectPoly(xLo, -15.5, xHi, -7.25), -0.3, 10.8, 0.14, 'env_concrete', [0.44, 0.45, 0.48, 1], { castShadow: true }));
-    groups.push(blood.extrudePolygonGroup(rectPoly(xLo,  7.25, xHi, 15.5),  -0.3, 10.8, 0.14, 'env_concrete', [0.44, 0.45, 0.48, 1], { castShadow: true }));
-    // Overhanging armored tunnel lintel + mountain rock cap (with bottomCap: true so underside is solid!)
-    groups.push(blood.extrudePolygonGroup(rectPoly(xLo, -15.2, xHi, 15.2), 6.2, 11.2, 0.12, 'env_concrete', [0.40, 0.42, 0.45, 1], { bottomCap: true, castShadow: true }));
-    groups.push(blood.extrudePolygonGroup(rectPoly(xLo - 1.5, -18.0, xHi + 1.5, 18.0), 11.0, 16.5, 0.08, 'env_obsidian', [0.30, 0.27, 0.29, 1], { castShadow: false }));
-    // Portal arch collar & hazard stripe beam at tunnel mouth (`xIn`)
-    const cLo = Math.min(xIn, xIn + sgn * 1.8), cHi = Math.max(xIn, xIn + sgn * 1.8);
-    groups.push(blood.extrudePolygonGroup(rectPoly(cLo, -8.8, cHi, -7.05), 0.0, 6.6, 0.2, 'tex_gunmetal', [0.24, 0.27, 0.31, 1], { castShadow: true }));
-    groups.push(blood.extrudePolygonGroup(rectPoly(cLo,  7.05, cHi, 8.8),  0.0, 6.6, 0.2, 'tex_gunmetal', [0.24, 0.27, 0.31, 1], { castShadow: true }));
-    groups.push(blood.extrudePolygonGroup(rectPoly(cLo, -8.8, cHi,  8.8),  5.8, 6.8, 0.2, 'tex_gold',     [0.86, 0.68, 0.24, 1], { bottomCap: true, castShadow: true }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(xLo, -15.5, xHi, -7.25), -0.3, 10.75, 0.14, 'env_concrete', [0.44, 0.45, 0.48, 1], { castShadow: true }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(xLo,  7.25, xHi, 15.5),  -0.3, 10.75, 0.14, 'env_concrete', [0.44, 0.45, 0.48, 1], { castShadow: true }));
+    // Overhanging armored tunnel lintel + mountain rock cap (proud 0.6m brow + bottomCap: true!)
+    const lLo = Math.min(sgn * 25.2, sgn * 54.3), lHi = Math.max(sgn * 25.2, sgn * 54.3);
+    groups.push(blood.extrudePolygonGroup(rectPoly(lLo, -15.2, lHi, 15.2), 6.2, 11.2, 0.12, 'env_concrete', [0.40, 0.42, 0.45, 1], { bottomCap: true, castShadow: true }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(lLo - 1.5, -18.0, lHi + 1.5, 18.0), 11.0, 16.5, 0.08, 'env_obsidian', [0.30, 0.27, 0.29, 1], { castShadow: false }));
+    // Stepped portal arch pillars (`y = 0..5.80`) & proud brass hazard header (`y = 5.82..6.80`) at tunnel mouth
+    const cLo = Math.min(sgn * 24.0, sgn * 25.76), cHi = Math.max(sgn * 24.0, sgn * 25.76);
+    groups.push(blood.extrudePolygonGroup(rectPoly(cLo, -8.75, cHi, -7.05), 0.0, 5.80, 0.2, 'tex_gunmetal', [0.24, 0.27, 0.31, 1], { castShadow: true }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(cLo,  7.05, cHi,  8.75), 0.0, 5.80, 0.2, 'tex_gunmetal', [0.24, 0.27, 0.31, 1], { castShadow: true }));
+    const hLo = Math.min(sgn * 23.85, sgn * 25.72), hHi = Math.max(sgn * 23.85, sgn * 25.72);
+    groups.push(blood.extrudePolygonGroup(rectPoly(hLo, -8.95, hHi,  8.95), 5.82, 6.80, 0.2, 'tex_gold',     [0.86, 0.68, 0.24, 1], { bottomCap: true, castShadow: true }));
     // Deep pitch-dark tunnel shadow bulkhead at `x = ±49m` so tunnel reads infinitely deep
     const bLo = Math.min(sgn * 48.0, sgn * 53.5), bHi = Math.max(sgn * 48.0, sgn * 53.5);
-    groups.push(blood.extrudePolygonGroup(rectPoly(bLo, -7.6, bHi, 7.6), -0.1, 6.4, 0.1, 'env_void', [0.03, 0.03, 0.04, 1], { castShadow: false }));
+    groups.push(blood.extrudePolygonGroup(rectPoly(bLo, -7.20, bHi, 7.20), -0.1, 6.15, 0.1, 'env_void', [0.03, 0.03, 0.04, 1], { castShadow: false }));
   }
 
   // 5. Sculpted 3-Tier Volcanic Hell-Fumaroles at Blood's exact emitter coords: (-2.4, 2.35, -2.9) & (5.4, 2.15, 2.7)
