@@ -71,7 +71,7 @@ export class ArteryBloodEngine {
     }
   }
 
-  static async load(url = './assets/artery.wasm?v=67bb4390fb') {
+  static async load(url = './assets/artery.wasm?v=ca9c6a4b39') {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
     const bytes = await res.arrayBuffer();

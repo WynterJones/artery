@@ -93,11 +93,12 @@
               <li><a class="is-active" href="#architecture">01 &middot; Workspace &amp; Targets</a></li>
               <li><a href="#wasm-abi">02 &middot; Zero-Import WASM ABI</a></li>
               <li><a href="#particles">03 &middot; 8K Fire &amp; Smoke VFX</a></li>
-              <li><a href="#models">04 &middot; PS2 Models &amp; IK Rigs</a></li>
+              <li><a href="#models">04 &middot; 3-Workflow 3D Asset Forge</a></li>
               <li><a href="#shaders">05 &middot; Shaders, LUTs &amp; Audio</a></li>
-              <li><a href="#dialogue">06 &middot; Console Codec Dialogue</a></li>
-              <li><a href="#csp">07 &middot; Hosting, CSP &amp; Slices</a></li>
-              <li><a href="#faq">08 &middot; Engine FAQ</a></li>
+              <li><a href="#dialogue">06 &middot; Voiced Codec &amp; Voice DSP</a></li>
+              <li><a href="#systems">07 &middot; Profiles, Ranks &amp; AutoSave</a></li>
+              <li><a href="#csp">08 &middot; Hosting, CSP &amp; Slices</a></li>
+              <li><a href="#faq">09 &middot; Engine FAQ</a></li>
             </ol>
           </nav>
 
@@ -307,9 +308,9 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
           </article>
 
           <article class="card" id="models">
-            <h2 class="section-title">4. AI Sculpt &rarr; Baku Blender 5.3 PS2 Models &amp; Topological IK&nbsp;Rigs</h2>
+            <h2 class="section-title">4. Three-Workflow 3D Asset Forge &amp; Topological IK&nbsp;Rigs</h2>
             <p>
-              Raw image-to-3D meshes output 250k+ disconnected marching-cubes triangles that shear apart under naive height-band vertex math. Artery routes every character, monster, weapon, and vehicle through headless Blender&nbsp;5.3 (<code>ba</code>) and <code>artery-rig-bake</code> to weld seams, bake PS2 UV budgets, assign topological BFS geodesic bone weights, and drive volume-preserving Dual-Quaternion skinning with 2-Bone Analytical Arm&nbsp;IK:
+              Naive high-poly AI decimation shreds UV charts into chalk-white triangles and melts hard-surface tank plates. Artery ships <code>pipelines/asset-forge.mjs</code> with three dedicated game-art workflows&mdash;<strong>Workflow&nbsp;1 (<code>rodin-quad</code>)</strong> via Replicate <code>hyper3d/rodin</code> Gen-2 Quad direct-bake for organic characters and monsters, <strong>Workflow&nbsp;2 (<code>trellis2-rebake</code>)</strong> via <code>fishwowater/trellis2</code> + Blender&nbsp;5.3 Cycles <code>SELECTED_TO_ACTIVE</code> cage rebaking, and <strong>Workflow&nbsp;3 (<code>hard-surface-baku</code>)</strong> via precision multi-material Blender&nbsp;5.3 CAD rigs for vehicles and weapons&mdash;audited by <code>check-geometry.mjs</code> for zero coplanar overlaps and zero split-normal&nbsp;shards:
             </p>
             <div class="table-shell" tabindex="0" role="region" aria-label="PS2 3D model triangle budgets and GPU skinning rigs">
               <table class="cmp-table">
@@ -325,64 +326,64 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                 <tbody>
                   <tr>
                     <td class="col-key"><code>tank.glb</code> (M41 Bulldog)</td>
-                    <td class="col-span" data-label="Source Pipeline">Hunyuan3D-2.1 &rarr; Baku Weld + Box UV</td>
-                    <td class="num" data-label="Triangles">3,800</td>
-                    <td class="num" data-label="GLB Size">365.8 KB</td>
-                    <td class="col-desc"><code>uRigType=3</code>: 360&deg; independent turret yaw, 90mm breech recoil, suspension pitch/roll heave, and 3-pass elliptical hull&nbsp;collision.</td>
+                    <td class="col-span" data-label="Source Pipeline"><code>baku-m41-tank.js</code> Hard-Surface</td>
+                    <td class="num" data-label="Triangles">7,320</td>
+                    <td class="num" data-label="GLB Size">595 KB</td>
+                    <td class="col-desc"><code>uRigType=3</code>: Multi-material hull, 360&deg; welded turret yaw, 90mm breech recoil, and 3-pass elliptical hull&nbsp;collision.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>marine.glb</code> (Armored Rifleman)</td>
-                    <td class="col-span" data-label="Source Pipeline">Hunyuan3D-2.1 &rarr; <code>artery-rig-bake</code></td>
-                    <td class="num" data-label="Triangles">3,643</td>
-                    <td class="num" data-label="GLB Size">224.2 KB</td>
-                    <td class="col-desc"><code>uRigType=1</code>: Topological leg/spine Dual-Quaternion weights, 2-joint hip &amp; knee stride, crouched burst-fire aim, and 2-Bone Arm&nbsp;IK.</td>
+                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
+                    <td class="num" data-label="Triangles">8,200</td>
+                    <td class="num" data-label="GLB Size">207 KB</td>
+                    <td class="col-desc"><code>uRigType=1</code>: Unarmed 35&deg; A-pose Quad direct-bake, topological Dual-Quaternion stride, and 2-Bone Arm&nbsp;IK.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>assault_rifle.glb</code> (SCAR-H)</td>
                     <td class="col-span" data-label="Source Pipeline">Baku Blender 5.3 Hard-Surface</td>
-                    <td class="num" data-label="Triangles">1,952</td>
-                    <td class="num" data-label="GLB Size">260.6 KB</td>
+                    <td class="num" data-label="Triangles">2,824</td>
+                    <td class="num" data-label="GLB Size">324 KB</td>
                     <td class="col-desc"><code>uRigType=4</code>: Locked to Marine right-hand grip socket with two-handed off-hand foregrip IK, bolt recoil, and AN/PEQ red&nbsp;laser.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>hellbrute.glb</code> (Minotaur)</td>
-                    <td class="col-span" data-label="Source Pipeline">Hunyuan3D-2.1 &rarr; <code>artery-rig-bake</code></td>
-                    <td class="num" data-label="Triangles">4,198</td>
-                    <td class="num" data-label="GLB Size">244.4 KB</td>
+                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
+                    <td class="num" data-label="Triangles">8,399</td>
+                    <td class="num" data-label="GLB Size">217 KB</td>
                     <td class="col-desc"><code>uRigType=2</code>: Topological Dual-Quaternion torso twist, heavy cloven stomp, 2-stage overhead cleave arc, and pulsing magma&nbsp;veins.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>gore_stalker.glb</code> (Hellhound)</td>
-                    <td class="col-span" data-label="Source Pipeline"><code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
-                    <td class="num" data-label="Triangles">3,200</td>
-                    <td class="num" data-label="GLB Size">118.0 KB</td>
-                    <td class="col-desc"><code>uRigType=6</code>: Quadruped predatory gallop, spine coil and extension, and aerial pounce-bite&nbsp;lunge.</td>
+                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
+                    <td class="num" data-label="Triangles">6,799</td>
+                    <td class="num" data-label="GLB Size">200 KB</td>
+                    <td class="col-desc"><code>uRigType=6</code>: True 360&deg; quadruped predator with rotary gallop, articulated tail whip, and aerial pounce-bite&nbsp;lunge.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>demon_warlock.glb</code> (Caster)</td>
-                    <td class="col-span" data-label="Source Pipeline"><code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
-                    <td class="num" data-label="Triangles">3,500</td>
-                    <td class="num" data-label="GLB Size">125.0 KB</td>
-                    <td class="col-desc"><code>uRigType=7</code>: Levitating occult hover, sinusoidal billowing dark robes, and dual-arm Hellfire Bolt&nbsp;cast.</td>
+                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
+                    <td class="num" data-label="Triangles">7,590</td>
+                    <td class="num" data-label="GLB Size">210 KB</td>
+                    <td class="col-desc"><code>uRigType=7</code>: Levitating occult hover, 2-tier billowing dark robes, and dual-arm Hellfire Bolt&nbsp;cast.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>arch_demon.glb</code> (Overlord)</td>
-                    <td class="col-span" data-label="Source Pipeline"><code>artery-sculpt-3d</code> &rarr; Baku 5.3</td>
-                    <td class="num" data-label="Triangles">4,400</td>
-                    <td class="num" data-label="GLB Size">160.0 KB</td>
-                    <td class="col-desc"><code>uRigType=8</code>: Articulated 3D dorsal bat-wings (<code>3.62m</code> span), armored boss stride, and dual-arm shockwave&nbsp;slam.</td>
+                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
+                    <td class="num" data-label="Triangles">8,761</td>
+                    <td class="num" data-label="GLB Size">246 KB</td>
+                    <td class="col-desc"><code>uRigType=8</code>: Articulated 3D dorsal bat-wings, armored boss stride, and dual-arm shockwave&nbsp;slam.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>hell_cleaver.glb</code> (Great-Axe)</td>
                     <td class="col-span" data-label="Source Pipeline">Baku Blender 5.3 Profile Extrusion</td>
-                    <td class="num" data-label="Triangles">972</td>
-                    <td class="num" data-label="GLB Size">243.0 KB</td>
+                    <td class="num" data-label="Triangles">1,108</td>
+                    <td class="num" data-label="GLB Size">313 KB</td>
                     <td class="col-desc"><code>uRigType=5</code>: Locked to Hellbrute right clawed fist socket across windup, overhead apex, and ground-impact&nbsp;cleave.</td>
                   </tr>
                   <tr>
                     <td class="col-key"><code>military_bridge.glb</code> + Keeps</td>
                     <td class="col-span" data-label="Source Pipeline"><code>baku-warbridge.js</code> (Blender 5.3)</td>
-                    <td class="num" data-label="Triangles">9,480</td>
+                    <td class="num" data-label="Triangles">9,524</td>
                     <td class="num" data-label="GLB Size">1.96 MB</td>
                     <td class="col-desc"><code>uRigType=0</code>: Monumental <code>72m &times; 20.4m</code> 4-lane war bridge with <code>8m</code> recessed spawn tunnels (zero open-air&nbsp;pop-in).</td>
                   </tr>
@@ -488,24 +489,39 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
           </article>
 
           <article class="card" id="dialogue">
-            <h2 class="section-title">6. Diegetic Console Dialogue &amp; Tactical Codec&nbsp;Pipeline</h2>
+            <h2 class="section-title">6. Voiced Console Dialogue &amp; Real-Time WebAudio Voice&nbsp;DSP</h2>
             <p>
-              Centered web modals and auto-expanding HTML chat boxes break console immersion. Artery pairs a pure-Bloodlang branching dialogue and voice-formant state machine with a static Go DAG verifier and a locked-height Dual-Portrait Tactical&nbsp;Codec:
+              Great console games treat dialogue as diegetic radio and world audio rather than silent web text boxes. Artery pairs its Bloodlang branching state machine with a single-request actor voiceover atlas and real-time WebAudio Voice&nbsp;DSP:
             </p>
             <ul class="proof-asks" style="margin-top: 14px;">
-              <li><strong>Bloodlang Branching Core &amp; Voice Synth (<code>core/src/dialogue.blood</code>):</strong> Evaluates conditional <code>req_flag</code> and <code>set_flag</code> story branches, once-only scene latches, and bark cooldowns with zero per-frame allocations, while <code>synth_codec_blip_f32</code> generates five <code>22,050 Hz</code> character voice formants at&nbsp;boot.</li>
-              <li><strong>Static DAG &amp; Portrait Strip Compiler (<code>artery-dialogue-pack</code>):</strong> Packs painted 1:1 bust portraits into a single <code>71 KB</code> WebP strip (<code>portraits-atlas.webp</code>) and fails the build on any missing speaker, orphan node, cycle, line over 168 chars, or banned web&nbsp;phrasing.</li>
-              <li><strong>Fixed-Height Codec &amp; Asymmetric Frustum Focus (<code>artery-dialogue.js</code>):</strong> Locks the chamfered Dual-Portrait CRT plate to a constant pixel height (pre-wrapped ghost text + inline choice footer so multi-line typewriter reveals cause <code>0px</code> vertical jump) while shifting <code>proj[8]</code> and <code>proj[9]</code> so the speaking 3D unit sits centered in the open viewport above the&nbsp;codec.</li>
+              <li><strong>Single-Request Multi-Actor Voiceover Atlas (<code>artery-dialogue-pack</code>):</strong> Synthesizes every scene node and live combat bark across character actors, masters loudness to <code>-15 LUFS</code>, and packs one dual-codec sprite sheet (<code>dialogue-vo.webm</code> Opus + <code>dialogue-vo.mp3</code> fallback) decoded once into an in-memory WebAudio <code>AudioBuffer</code> for <code>0.0 ms</code> seek&nbsp;latency.</li>
+              <li><strong>Five Real-Time Game-Design Voice DSP Chains (<code>ArteryVoiceFxChain</code>):</strong> Routes dry voiceovers live through <code>field_radio</code> (315&ndash;3480&nbsp;Hz bandpass + soft-clip drive + envelope-gated VHF carrier static + PTT mic squelch), <code>tank_intercom</code> (28&nbsp;ms steel turret hull convolver + dual-tone CVC Roger chirp), <code>abyssal_demon</code> (58&nbsp;Hz sub-harmonic ring-modulator + 0.78&nbsp;s obsidian cavern reverb), <code>occult_echo</code> (stereo quadrature LFO chorus + 165&nbsp;ms rift delay), or <code>clean_studio</code>, while driving the 6-bar CRT VU meters from live FFT&nbsp;spectrum.</li>
+              <li><strong>Sidechain Combat Ducking &amp; Fixed-Height Frustum Focus:</strong> Automatically ducks gunfire and ambience while commanders speak, paces typewriter reveal to spoken line duration, and locks the Dual-Portrait CRT plate to a constant height while centering the speaking 3D unit in the open&nbsp;viewport.</li>
             </ul>
             <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>artery-dialogue-pack --manifest pipelines/dialogue-manifest.json \
-  --ui-out site/assets/ui --js-out site/src/dialogue-data.js</code></pre>
+  --ui-out site/assets/ui --audio-out site/assets/audio --js-out site/src/dialogue-data.js</code></pre>
             <div style="margin-top: 18px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?tab=dialogue&amp;dialogue=studio_overpass_codec">Test Branching Codec in Studio &rarr;</a>
+              <a class="btn btn-primary btn-sm" href="/studio/?tab=dialogue&amp;dialogue=studio_overpass_codec">Open Voiced Codec &rarr;</a>
+            </div>
+          </article>
+
+          <article class="card" id="systems">
+            <h2 class="section-title">7. Character Profiles, Progression &amp; FNV-1a&nbsp;Auto-Save</h2>
+            <p>
+              Every Artery game inherits a zero-dependency persistence and meta-progression layer (<code>artery-systems.js</code>) so new vertical slices start with full roster dossiers, military ranks, tech trees, and corruption-proof save&nbsp;files:
+            </p>
+            <ul class="proof-asks" style="margin-top: 14px;">
+              <li><strong>Character &amp; Unit Dossiers (<code>ArteryCharacterRegistry</code>):</strong> Binds voiced Commanders and 3D Combat Units to painted portrait frames, 3D turntable rigs, Voice DSP profiles (with 1-click voice audition), normalized combat stat bars, and persistent battlefield service&nbsp;records.</li>
+              <li><strong>Military Ranks, Armory Tech &amp; Medals (<code>ArteryProgressionSystem</code>):</strong> Tracks Commander XP across 6 ranks (<code>CPL</code> to <code>4-Star General</code>), awards War Stars (<code>&starf;</code>) and 8 Commendation Medals, and evaluates deterministic Armory Tech gameplay modifiers (ordnance scaling, slush-hopper starting credits, bastion armor, and HOLD clamp&nbsp;discounts).</li>
+              <li><strong>Checksummed Coalesced Auto-Save (<code>ArterySaveManager</code>):</strong> Wraps schema-versioned <code>v1</code> payloads in a 32-bit FNV-1a integrity envelope, coalesces rapid combat writes on a <code>320 ms</code> debounce, and flushes synchronously on <code>pagehide</code> and <code>visibilitychange</code> with JSON export/import and native confirmation&nbsp;reset.</li>
+            </ul>
+            <div style="margin-top: 18px;">
+              <a class="btn btn-primary btn-sm" href="/studio/?tab=systems">Open Systems Lab &rarr;</a>
             </div>
           </article>
 
           <article class="card" id="csp">
-            <h2 class="section-title">7. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
+            <h2 class="section-title">8. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
             <p>
               Artery ships as static files on Cloudflare Pages with zero server runtime. Include <code>'wasm-unsafe-eval'</code> inside <code>script-src</code> so browsers compile <code>artery.wasm</code> under strict Content Security&nbsp;Policy:
             </p>
@@ -519,7 +535,7 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
           </article>
 
           <article class="card" id="faq">
-            <h2 class="section-title">8. Frequently Asked&nbsp;Questions</h2>
+            <h2 class="section-title">9. Frequently Asked&nbsp;Questions</h2>
             <div class="faq-grid">
               <div class="faq-item">
                 <h3>Why does artery.wasm have zero imports?</h3>

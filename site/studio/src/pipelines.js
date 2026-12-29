@@ -45,14 +45,14 @@ export const LIGHTING_RIGS = [
 ];
 
 export const MODEL_CATALOG = [
-  { id: 'tank',          code: 'M1', name: 'M41 Bulldog Light Tank',       tag: '360° Independent Turret + 90mm Breech Recoil + Hull Rock', tris: '6,012',  size: '436 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'tank',         animModes: [[0,'Idle'],[1,'Drive'],[2,'Fire']] },
-  { id: 'marine',        code: 'M2', name: 'Armored Marine + SCAR-H',      tag: 'Topological DQS + 2-Bone Arm IK Rifle Grip + Stride/Cheer', tris: '10,538', size: '661 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'marine',       animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
-  { id: 'hellbrute',     code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Topological DQS + 1:1 Fist-Welded Overhead Cleave',         tris: '8,474',  size: '674 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'hellbrute',    animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
-  { id: 'gore_stalker',  code: 'M4', name: 'Gore-Stalker Hellhound',       tag: '4 Articulated Predator Limbs + 2-Bone Whipping Tail',       tris: '4,196',  size: '133 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'goreStalker',  animModes: [[0,'Idle'],[1,'Run'],[2,'Pounce'],[7,'Howl']] },
-  { id: 'demon_warlock', code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Levitating Occult Caster + 2-Tier Robe Chain + Spellcast',  tris: '6,728',  size: '324 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'demonWarlock', animModes: [[0,'Idle'],[1,'Glide'],[2,'Cast'],[7,'Chant']] },
-  { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Colossal Boss + 2-Segment Beating Dorsal Bat-Wings + Slam', tris: '4,993',  size: '215 KB', source: 'Hunyuan 3D 3.6 + Artery Despike', rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[2,'Slam'],[7,'Roar']] },
-  { id: 'rifle_only',    code: 'M7', name: 'SCAR-H / M203 Assault Carbine',tag: 'CNC Receiver + EOTech Sight + AN/PEQ Laser + M203 Tube',    tris: '2,824',  size: '324 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'rifleOnly',    animModes: [] },
-  { id: 'axe_only',      code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Forged Demon Great-Axe + Brass Collar + Magma Edge',  tris: '1,108',  size: '313 KB', source: 'Baku Blender 5.3 Profile Slab',   rigKey: 'axeOnly',      animModes: [] },
+  { id: 'tank',          code: 'M1', name: 'M41 Bulldog Light Tank',       tag: '360° Independent Turret + 90mm Breech Recoil + Hull Rock', tris: '7,320',  size: '595 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'tank',         animModes: [[0,'Idle'],[1,'Drive'],[2,'Fire']] },
+  { id: 'marine',        code: 'M2', name: 'Armored Marine + SCAR-H',      tag: 'Rodin Gen-2 Quad + 1024px UV Bake + 2-Bone Arm IK Grip',   tris: '11,024', size: '531 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'marine',       animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
+  { id: 'hellbrute',     code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Rodin Gen-2 Quad + 1024px UV Bake + 1:1 Fist Cleave',      tris: '9,507',  size: '530 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'hellbrute',    animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
+  { id: 'gore_stalker',  code: 'M4', name: 'Gore-Stalker Hellhound',       tag: 'Rodin Gen-2 Quad · 4 Articulated Limbs + Whipping Tail',   tris: '6,799',  size: '200 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'goreStalker',  animModes: [[0,'Idle'],[1,'Run'],[2,'Pounce'],[7,'Howl']] },
+  { id: 'demon_warlock', code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Rodin Gen-2 Quad · Levitating Caster + 2-Tier Robe Chain', tris: '7,590',  size: '210 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'demonWarlock', animModes: [[0,'Idle'],[1,'Glide'],[2,'Cast'],[7,'Chant']] },
+  { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Rodin Gen-2 Quad · Colossal Boss + 3D Beating Bat-Wings',  tris: '8,761',  size: '246 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[2,'Slam'],[7,'Roar']] },
+  { id: 'rifle_only',    code: 'M7', name: 'SCAR-H / M203 Assault Carbine',tag: 'CNC Receiver + EOTech Sight + AN/PEQ Laser + M203 Tube',   tris: '2,824',  size: '324 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'rifleOnly',    animModes: [] },
+  { id: 'axe_only',      code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Forged Demon Great-Axe + Brass Collar + Magma Edge', tris: '1,108',  size: '313 KB', source: 'Baku Blender 5.3 Profile Slab',   rigKey: 'axeOnly',      animModes: [] },
 ];
 
 export const AUDIO_CATALOG = [
@@ -101,12 +101,12 @@ export const SLICE_CATALOG = [
 ];
 
 export const DIALOGUE_CATALOG = [
-  { id: 'dlg_overpass',  kind: 'scene', sceneId: 'studio_overpass_codec', sliceIdx: 0, voiceId: 0, code: 'D1', name: 'Overpass Tactical Parley',  tag: 'Dual-Portrait Codec · [1]/[2] Ordnance Choice -> Live Strike/Napalm' },
-  { id: 'dlg_canyon',    kind: 'scene', sceneId: 'studio_canyon_brief',   sliceIdx: 1, voiceId: 3, code: 'D2', name: 'Iron Canyon Intercept',     tag: 'Occult vs Tanker Codec · Branching Artillery / Chase Cam Choice' },
-  { id: 'bark_vance',    kind: 'bark',  barkId: 'bark_vance_brass',       voiceId: 0,  code: 'V0', name: 'Gen. Vance · Command Brass', tag: '132 Hz FM Baritone Synth (Blood PCM) + PiP Radio Bark' },
-  { id: 'bark_kowalski', kind: 'bark',  barkId: 'bark_kowalski_tac',      voiceId: 1,  code: 'V1', name: 'Sgt. Kowalski · Intercom',   tag: '234 Hz CVC Tanker Formant Synth + PiP Radio Bark' },
-  { id: 'bark_malakor',  kind: 'bark',  barkId: 'bark_malakor_rift',      voiceId: 2,  code: 'V2', name: 'Lord Malakor · Overlord',    tag: '86 Hz Sub-Bass Molten Growl Synth + PiP Radio Bark' },
-  { id: 'bark_vexia',    kind: 'bark',  barkId: 'bark_vexia_coven',       voiceId: 3,  code: 'V3', name: 'Warlock Vexia · Coven',      tag: '368 Hz Occult Fifth Harmonic Synth + PiP Radio Bark' },
+  { id: 'dlg_overpass',  kind: 'scene', sceneId: 'studio_overpass_codec', sliceIdx: 0, voiceId: 0, code: 'D1', name: 'Overpass Tactical Parley',  tag: 'Voiced Dual-Portrait Codec + WebAudio Radio/Abyssal DSP · [1]/[2] Choice' },
+  { id: 'dlg_canyon',    kind: 'scene', sceneId: 'studio_canyon_brief',   sliceIdx: 1, voiceId: 3, code: 'D2', name: 'Iron Canyon Intercept',     tag: 'Voiced Coven Echo vs CVC Intercom Codec · Artillery / Chase Cam Choice' },
+  { id: 'bark_vance',    kind: 'bark',  barkId: 'bark_vance_brass',       voiceId: 0,  code: 'V0', name: 'Gen. Vance · Command Brass', tag: 'Actor VO + VHF Field Radio DSP (315–3480 Hz + Carrier Squelch)' },
+  { id: 'bark_kowalski', kind: 'bark',  barkId: 'bark_kowalski_tac',      voiceId: 1,  code: 'V1', name: 'Sgt. Kowalski · Intercom',   tag: 'Actor VO + M41 CVC Turret Hull Convolver & Throat-Mic DSP' },
+  { id: 'bark_malakor',  kind: 'bark',  barkId: 'bark_malakor_rift',      voiceId: 2,  code: 'V2', name: 'Lord Malakor · Overlord',    tag: 'Actor VO + 58 Hz Sub-Harmonic Growl + Dark Cavern Reverb DSP' },
+  { id: 'bark_vexia',    kind: 'bark',  barkId: 'bark_vexia_coven',       voiceId: 3,  code: 'V3', name: 'Warlock Vexia · Coven',      tag: 'Actor VO + Stereo Quadrature Coven Chorus + Rift Echo DSP' },
 ];
 
 function sunDirToAngles(dir) {

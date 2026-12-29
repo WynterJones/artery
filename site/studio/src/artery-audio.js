@@ -9,8 +9,8 @@
 //   - WebAudio Master Bus DynamicsCompressorNode (-14 dB, 5:1) + real-time AnalyserNode waveform tap
 //   - Seamless war-zone ambience bed with explosion ducking, toggle & tab-visibility auto-pause
 
-import { Howl, Howler } from './howler.js?v=67bb4390fb';
-import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=67bb4390fb';
+import { Howl, Howler } from './howler.js?v=ca9c6a4b39';
+import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=ca9c6a4b39';
 
 export const FOLEY_POOLS = {
   rifle: ['rifle_1', 'rifle_2', 'rifle_3'],

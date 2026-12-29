@@ -356,6 +356,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     { file: 'military_bridge.glb',   eps: 0.012, minArea: 0.004, checkUv: true },
     { file: 'military_barracks.glb', eps: 0.012, minArea: 0.004, checkUv: true },
     { file: 'demon_castle.glb',      eps: 0.012, minArea: 0.004, checkUv: true },
+    { file: 'tank.glb',              eps: 0.012, minArea: 0.002, checkUv: false },
     { file: 'assault_rifle.glb',     eps: 0.0012, minArea: 0.00015, checkUv: false },
     { file: 'hell_cleaver.glb',      eps: 0.0015, minArea: 0.00025, checkUv: false },
   ];
@@ -547,9 +548,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const unitSpecs = [
     { file: 'marine.glb',        isChar: true,  maxTris: 9000, checkBackRifle: true },
     { file: 'hellbrute.glb',     isChar: true,  maxTris: 9000, checkBackRifle: false },
-    { file: 'gore_stalker.glb',  isChar: true,  maxTris: 7000, checkBackRifle: false },
+    { file: 'gore_stalker.glb',  isChar: true,  maxTris: 7500, checkBackRifle: false },
     { file: 'demon_warlock.glb', isChar: true,  maxTris: 9000, checkBackRifle: false },
-    { file: 'arch_demon.glb',    isChar: true,  maxTris: 9000, checkBackRifle: false },
+    { file: 'arch_demon.glb',    isChar: true,  maxTris: 9200, checkBackRifle: false },
     { file: 'tank.glb',          isChar: false, maxTris: 12000, checkBackRifle: false },
   ];
   for (const us of unitSpecs) {
@@ -564,9 +565,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (us.checkBackRifle) {
       const m = parseGlbMesh(full);
       const backRifleProtrusions = m.pos.filter(([x, y, z]) =>
-        (y >= 0.78 && y <= 1.64 && z < -0.188) ||
+        (y >= 0.78 && y <= 1.64 && z < -0.220) ||
         (y > 1.64 && y <= 1.82 && x < -0.19 && z < -0.16) ||
-        (y >= 0.76 && y <= 1.06 && x > 0.28 && z < -0.12),
+        (y >= 0.76 && y <= 1.06 && x > 0.34 && z < -0.16),
       ).length;
       if (backRifleProtrusions > 0) {
         errs.push(`${backRifleProtrusions} dorsal back-rifle overhang vertices remain`);

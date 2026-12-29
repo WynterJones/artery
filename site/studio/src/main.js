@@ -2,12 +2,17 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=67bb4390fb';
-import { ArteryAudioDirector } from './artery-audio.js?v=67bb4390fb';
-import { ArteryRenderer } from './renderer.js?v=67bb4390fb';
-import { mountArteryStudioUI } from './studio-ui.js?v=67bb4390fb';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=67bb4390fb';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=67bb4390fb';
+import { ArteryBloodEngine } from './blood-bridge.js?v=ca9c6a4b39';
+import { ArteryAudioDirector } from './artery-audio.js?v=ca9c6a4b39';
+import { ArteryRenderer } from './renderer.js?v=ca9c6a4b39';
+import { mountArteryStudioUI } from './studio-ui.js?v=ca9c6a4b39';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=ca9c6a4b39';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=ca9c6a4b39';
+import {
+  ArterySaveManager,
+  ArteryCharacterRegistry,
+  ArteryProgressionSystem,
+} from './artery-systems.js?v=ca9c6a4b39';
 
 const FIXED_DT = 1 / 60;
 
@@ -26,6 +31,42 @@ async function boot() {
   const renderer = new ArteryRenderer(glCanvas, hudCanvas);
   let blood = null;
   let audio = null;
+  let studioDialogue = null;
+
+  // Core Artery Game Systems: Versioned FNV-1a Auto-Save, Character Profiles & Rank/Armory Progression
+  let notifySaveUi = () => {};
+  const studioSave = new ArterySaveManager({
+    gameId: 'artery-studio',
+    onSavePulse: (meta) => notifySaveUi(meta),
+  });
+  const studioProfiles = new ArteryCharacterRegistry(undefined, studioSave);
+  const studioProgression = new ArteryProgressionSystem({
+    saveManager: studioSave,
+  });
+
+  // Restore persisted shader & lighting defaults before URL query overrides
+  if (studioSave.state.settings.shaderId) {
+    renderer.pipeline.setShaderById(studioSave.state.settings.shaderId);
+  }
+  if (studioSave.state.settings.lightingId) {
+    renderer.pipeline.setLightingById(studioSave.state.settings.lightingId);
+  }
+
+  const persistStudioSettings = (reason = 'settings') => {
+    const st = studioSave.state.settings;
+    st.shaderId = renderer.pipeline.getActiveShader()?.id || st.shaderId;
+    st.lightingId = renderer.pipeline.getActiveLighting()?.id || st.lightingId;
+    if (audio) {
+      st.muted = audio.muted;
+      st.ambience = audio.ambienceEnabled;
+    }
+    if (studioDialogue) {
+      st.voiceFxOverride = studioDialogue.voiceFxOverride || 'auto';
+      const dSnap = studioDialogue.exportState();
+      studioSave.state.dialogue = { ...studioSave.state.dialogue, ...dSnap };
+    }
+    studioSave.markDirty(reason);
+  };
 
   // Mount Studio UI synchronously before async WASM/GLB fetches so HUD targets exist immediately at load
   let switchSlice = () => {};
@@ -36,16 +77,24 @@ async function boot() {
     pipeline: renderer.pipeline,
     getBlood: () => blood,
     getAudio: () => audio,
+    getDialogue: () => studioDialogue,
+    systems: {
+      save: studioSave,
+      profiles: studioProfiles,
+      progression: studioProgression,
+    },
+    onPersistSettings: (reason) => persistStudioSettings(reason),
     onSelectSlice: (sliceIdx, seed) => switchSlice(sliceIdx, seed),
     onTriggerFx: (fx, atCursor) => triggerFxPreset(fx, atCursor),
     onTriggerDialogue: (item) => triggerDialogueItem(item),
     onSyncVfxTunables: () => syncVfxTunables(),
     onLayoutChange: () => renderer.invalidateSafeViewport(),
   });
+  notifySaveUi = (meta) => studioUI.pulseAutoSave(meta);
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=67bb4390fb');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=ca9c6a4b39');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {
@@ -58,14 +107,27 @@ async function boot() {
   await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
   if (loaderEl) loaderEl.hidden = true;
   audio.init('./assets/audio');
+  if (studioSave.state.settings.ambience === false) {
+    audio.setAmbienceEnabled(false);
+  }
+  if (studioSave.state.settings.muted) {
+    audio.setMuted(true);
+  }
 
   const viewportShell = document.getElementById('viewport-shell');
   const reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const studioDialogue = new ArteryDialogueDirector({
+  studioDialogue = new ArteryDialogueDirector({
     mountEl: viewportShell,
     pack: DIALOGUE_PACK,
     codecPcmBuffers: blood.codecPcm,
+    audioBaseUrl: './assets/audio',
+    isMuted: () => (audio ? audio.muted : false),
     reducedMotion: () => reducedMotionMq.matches,
+    onVoiceDuck: (isActive, kind) => {
+      if (!audio) return;
+      audio.combatGainScale = isActive ? (kind === 'scene' ? 0.26 : 0.48) : 1.0;
+      if (isActive) audio.duckAmbience(0.045, 8500);
+    },
     resolveSpeakerCamera: (speakerId) => {
       const live = units.filter((u) => u.alive);
       // Prefer camera-side (+Z) foreground units so no vehicle/unit stands between camera & speaker
@@ -112,10 +174,17 @@ async function boot() {
     onPauseSim: (isOpen) => {
       paused = isOpen;
       if (isOpen) viewportShell.dataset.dialogue = 'open';
-      else delete viewportShell.dataset.dialogue;
+      else {
+        delete viewportShell.dataset.dialogue;
+        persistStudioSettings('dialogue');
+      }
       renderer.setDialogueMode(isOpen);
     },
   });
+  studioDialogue.hydrateState(studioSave.state.dialogue);
+  if (studioSave.state.settings.voiceFxOverride) {
+    studioDialogue.setVoiceFxOverride(studioSave.state.settings.voiceFxOverride);
+  }
 
   triggerDialogueItem = (item) => {
     if (!item) return;
@@ -566,8 +635,15 @@ async function boot() {
   btnCam.addEventListener('click', () => applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup'));
   btnReset.addEventListener('click', () => switchSlice(blood.sliceId, blood.seed + 1));
 
+  let lastRecordedKills = 0;
   function updateHudDom() {
     const kills = blood.kills();
+    if (kills < lastRecordedKills) {
+      lastRecordedKills = kills;
+    } else if (kills > lastRecordedKills) {
+      studioProgression.recordEnemyKill(2, kills - lastRecordedKills);
+      lastRecordedKills = kills;
+    }
     const wave = blood.wave();
     statusScoreEl.textContent = `${kills} Kills · Wave ${wave}`;
 
@@ -628,8 +704,17 @@ async function boot() {
     pipeline: renderer.pipeline,
     studioUI,
     dialogue: studioDialogue,
+    systems: {
+      save: studioSave,
+      profiles: studioProfiles,
+      progression: studioProgression,
+    },
     playDialogue: (sceneId) => studioDialogue.playScene(sceneId, { force: true }),
     triggerBark: (barkId) => studioDialogue.triggerBark(barkId, { force: true }),
+    auditionVoice: (speakerId, dspOverride = null) => {
+      audio.unlock();
+      return studioDialogue.auditionSpeakerVoice(speakerId, dspOverride);
+    },
     setSlice: (idx) => switchSlice(idx),
     setShader: (id) => { renderer.pipeline.setShaderById(id); studioUI.render(); },
     setLighting: (id) => { renderer.pipeline.setLightingById(id); studioUI.render(); },

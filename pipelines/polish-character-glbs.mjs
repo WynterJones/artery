@@ -71,7 +71,47 @@ export function parseGlbMesh(glbPath) {
   const uvList = [];
   const tris = [];
 
-  for (const m of gltf.meshes || []) {
+  const m4MulLocal = (a, b) => {
+    const out = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  };
+  const nodeTrs = (n) => {
+    if (n.matrix) return n.matrix;
+    const [tx, ty, tz] = n.translation || [0, 0, 0];
+    const [x, y, z, w] = n.rotation || [0, 0, 0, 1];
+    const [sx, sy, sz] = n.scale || [1, 1, 1];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    return [
+      (1 - (yy + zz)) * sx, (xy + wz) * sx,       (xz - wy) * sx,       0,
+      (xy - wz) * sy,       (1 - (xx + zz)) * sy, (yz + wx) * sy,       0,
+      (xz + wy) * sz,       (yz - wx) * sz,       (1 - (xx + yy)) * sz, 0,
+      tx,                   ty,                   tz,                   1,
+    ];
+  };
+  const xfP = (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8]  * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9]  * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  ];
+  const xfN = (m, n) => {
+    const nx = m[0] * n[0] + m[4] * n[1] + m[8]  * n[2];
+    const ny = m[1] * n[0] + m[5] * n[1] + m[9]  * n[2];
+    const nz = m[2] * n[0] + m[6] * n[1] + m[10] * n[2];
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  };
+
+  const appendMesh = (m, worldMat) => {
     for (const p of m.primitives || []) {
       const pos = readAcc(p.attributes.POSITION);
       const nrm = readAcc(p.attributes.NORMAL) || pos.map(() => [0, 1, 0]);
@@ -79,14 +119,30 @@ export function parseGlbMesh(glbPath) {
       const idx = p.indices !== undefined ? readAcc(p.indices) : pos.map((_, i) => i);
       const base = posList.length;
       for (let i = 0; i < pos.length; i++) {
-        posList.push([pos[i][0], pos[i][1], pos[i][2]]);
-        nrmList.push([nrm[i][0], nrm[i][1], nrm[i][2]]);
+        posList.push(xfP(worldMat, pos[i]));
+        nrmList.push(xfN(worldMat, nrm[i]));
         uvList.push([uvs[i][0], uvs[i][1]]);
       }
       for (let t = 0; t + 2 < idx.length; t += 3) {
         tris.push([base + idx[t], base + idx[t + 1], base + idx[t + 2]]);
       }
     }
+  };
+
+  const idMat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  if (gltf.nodes && gltf.nodes.length > 0) {
+    const visit = (nIdx, parentMat) => {
+      const n = gltf.nodes[nIdx];
+      const wMat = m4MulLocal(parentMat, nodeTrs(n));
+      if (n.mesh !== undefined && gltf.meshes?.[n.mesh]) {
+        appendMesh(gltf.meshes[n.mesh], wMat);
+      }
+      for (const ch of n.children || []) visit(ch, wMat);
+    };
+    const roots = gltf.scenes?.[gltf.scene ?? 0]?.nodes || [0];
+    for (const r of roots) visit(r, idMat);
+  } else {
+    for (const m of gltf.meshes || []) appendMesh(m, idMat);
   }
 
   return { pos: posList, nrm: nrmList, uvs: uvList, tris };

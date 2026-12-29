@@ -1,7 +1,10 @@
-// Artery Studio — 7-Pipeline Interactive Engine Workbench UI (`studio-ui.js`)
+// Artery Studio — 8-Pipeline Interactive Engine Workbench UI (`studio-ui.js`)
 // Restyled from Snow foundations:
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
+
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=ca9c6a4b39';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=ca9c6a4b39';
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
@@ -13,6 +16,7 @@ const ICONS = {
   models:   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
   audio:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`,
   dialogue: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>`,
+  systems:  `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>`,
   slices:   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
 };
 
@@ -23,13 +27,26 @@ const TAB_DEFS = [
   { id: 'models',   label: 'Models',  icon: ICONS.models },
   { id: 'audio',    label: 'Audio',   icon: ICONS.audio },
   { id: 'dialogue', label: 'Dialog',  icon: ICONS.dialogue },
+  { id: 'systems',  label: 'Systems', icon: ICONS.systems },
   { id: 'slices',   label: 'Slices',  icon: ICONS.slices },
+];
+
+const DSP_PILLS = [
+  ['auto',          'Auto'],
+  ['field_radio',   'VHF'],
+  ['tank_intercom', 'Tank'],
+  ['abyssal_demon', 'Demon'],
+  ['occult_echo',   'Coven'],
+  ['clean_studio',  'Clean'],
 ];
 
 export function mountArteryStudioUI({
   pipeline,
   getBlood,
   getAudio,
+  getDialogue,
+  systems,
+  onPersistSettings,
   onSelectSlice,
   onTriggerFx,
   onTriggerDialogue,
@@ -105,6 +122,15 @@ export function mountArteryStudioUI({
         <span class="st-res" id="st-res">0.78x</span>
       </div>
     </aside>
+
+    <dialog id="sd-reset-save-dlg" class="sd-confirm-dlg" closedby="any" aria-labelledby="sd-reset-save-title">
+      <h1 id="sd-reset-save-title">Reset Artery Studio save?</h1>
+      <p>Clears Commander XP, Armory Tech Tiers, Combat Service Records, and Auto-Save flags back to factory defaults.</p>
+      <form method="dialog" class="sd-confirm-actions">
+        <button type="submit" value="cancel" autofocus>Cancel</button>
+        <button type="submit" value="reset" class="sd-danger-btn">Reset Save</button>
+      </form>
+    </dialog>
   `;
   document.body.appendChild(root);
 
@@ -112,6 +138,10 @@ export function mountArteryStudioUI({
   let drawerOpen = window.innerWidth >= 900;
   let activeAudioId = 'sfx_cannon';
   let activeDialogueId = 'dlg_overpass';
+  let activeSystemsView = 'profiles';
+  let activeProfileId = 'vance';
+  let activeUpgradeId = 'sabot_90mm';
+  let savePulseUntil = 0;
 
   const $ = (s) => root.querySelector(s);
   const subbarEl = $('#sd-subbar');
@@ -185,6 +215,15 @@ export function mountArteryStudioUI({
       const next = list[((cur + delta) % list.length + list.length) % list.length];
       activeDialogueId = next.id;
       if (onTriggerDialogue) onTriggerDialogue(next);
+    } else if (activeTab === 'systems') {
+      if (activeSystemsView === 'profiles' && systems?.profiles) {
+        const list = systems.profiles.listAll();
+        const cur = Math.max(0, list.findIndex((p) => p.id === activeProfileId));
+        activeProfileId = list[((cur + delta) % list.length + list.length) % list.length].id;
+      } else if (activeSystemsView === 'armory') {
+        const cur = Math.max(0, ARTERY_ARMORY_UPGRADES.findIndex((u) => u.id === activeUpgradeId));
+        activeUpgradeId = ARTERY_ARMORY_UPGRADES[((cur + delta) % ARTERY_ARMORY_UPGRADES.length + ARTERY_ARMORY_UPGRADES.length) % ARTERY_ARMORY_UPGRADES.length].id;
+      }
     } else if (activeTab === 'slices') {
       const curSlice = getBlood() ? getBlood().sliceId : 0;
       const nextIdx = (curSlice + 1) % pipeline.slices.length;
@@ -217,7 +256,12 @@ export function mountArteryStudioUI({
     }
     if (activeTab === 'dialogue') {
       const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
-      return ['CODEC & VOICE SYNTH', `${d.code} · ${d.name}`];
+      return ['VOICED CODEC & DSP', `${d.code} · ${d.name}`];
+    }
+    if (activeTab === 'systems') {
+      const rank = systems?.progression?.getCurrentRank();
+      const stars = systems?.progression?.getAvailableStars() ?? 0;
+      return ['PROFILES & AUTOSAVE', rank ? `${rank.code} · ${rank.title} · ★${stars}` : 'Roster · Ranks · Save'];
     }
     const curSlice = getBlood() ? getBlood().sliceId : 0;
     const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
@@ -313,7 +357,7 @@ export function mountArteryStudioUI({
       $('#sd-aud-play').addEventListener('click', () => playSelectedAudio());
     } else if (activeTab === 'dialogue') {
       subbarEl.innerHTML = `
-        <span class="sd-subnote">Console Codec &amp; Combat Barks</span>
+        <span class="sd-subnote">Actor VO + Real-Time WebAudio DSP</span>
         <button type="button" id="sd-play-dlg" class="active">Launch</button>
       `;
       $('#sd-play-dlg').addEventListener('click', () => {
@@ -324,6 +368,21 @@ export function mountArteryStudioUI({
           render();
         }
         if (onTriggerDialogue) onTriggerDialogue(d);
+      });
+    } else if (activeTab === 'systems') {
+      const views = [['profiles', 'Profiles'], ['armory', 'Armory'], ['save', 'Save']];
+      const pulsing = performance.now() < savePulseUntil;
+      subbarEl.innerHTML = `
+        <div class="sd-filters" role="group" aria-label="Game Systems">
+          ${views.map(([v, lbl]) => `<button type="button" data-sysv="${v}" class="${activeSystemsView === v ? 'active' : ''}">${lbl}</button>`).join('')}
+        </div>
+        <span id="sd-save-pill" class="sd-save-pill${pulsing ? ' is-saving' : ''}">${pulsing ? 'SAVED ●' : 'AUTOSAVE'}</span>
+      `;
+      subbarEl.querySelectorAll('[data-sysv]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeSystemsView = b.dataset.sysv;
+          render();
+        });
       });
     } else {
       const p = pipeline.simOpts.paused;
@@ -365,6 +424,7 @@ export function mountArteryStudioUI({
       pipeline.shaders.forEach((p, idx) => {
         makePresetButton(p.code, p.name, p.tag, p.id === cur.id, () => {
           pipeline.setShaderIndex(idx);
+          if (onPersistSettings) onPersistSettings('shader');
           render();
         });
       });
@@ -373,6 +433,7 @@ export function mountArteryStudioUI({
       pipeline.lightings.forEach((l, idx) => {
         makePresetButton(l.code, l.name, l.tag, l.id === cur.id, () => {
           pipeline.setLightingIndex(idx);
+          if (onPersistSettings) onPersistSettings('lighting');
           render();
         });
       });
@@ -426,6 +487,54 @@ export function mountArteryStudioUI({
           render();
         });
       });
+    } else if (activeTab === 'systems' && systems) {
+      if (activeSystemsView === 'profiles') {
+        systems.profiles.listAll().forEach((p) => {
+          const sr = systems.profiles.getServiceRecord(p);
+          makePresetButton(
+            p.code,
+            p.name,
+            `${p.factionLabel} · ${p.dspLabel} · ${sr.veterancy}`,
+            activeProfileId === p.id,
+            () => {
+              activeProfileId = p.id;
+              render();
+            },
+          );
+        });
+      } else if (activeSystemsView === 'armory') {
+        ARTERY_ARMORY_UPGRADES.forEach((up) => {
+          const tier = systems.progression.getUpgradeTier(up.id);
+          const nextCost = tier < up.maxTier ? `★${up.costs[tier]}` : 'MAX';
+          const tierTag = tier > 0 ? up.perTierLabel[tier - 1] : up.perTierLabel[0];
+          makePresetButton(
+            `${tier}/${up.maxTier}`,
+            up.name,
+            `${tierTag} · Next: ${nextCost}`,
+            activeUpgradeId === up.id,
+            () => {
+              activeUpgradeId = up.id;
+              render();
+            },
+          );
+        });
+      } else {
+        const rank = systems.progression.getCurrentRank();
+        const prog = systems.progression;
+        const rec = systems.save.state.records;
+        makePresetButton('V1', `${rank.code} · ${rank.title}`, `${prog.prog.xp} XP · ★${prog.getAvailableStars()} War Stars · ${prog.prog.medals.length}/${ARTERY_MEDALS.length} Medals`, true, () => {});
+        ARTERY_MEDALS.forEach((m) => {
+          const unlocked = prog.prog.medals.includes(m.id);
+          makePresetButton(
+            unlocked ? '★' : m.code,
+            m.name,
+            `${unlocked ? 'UNLOCKED' : 'LOCKED'} (+★${m.stars}) · ${m.desc}`,
+            unlocked,
+            () => {},
+          );
+        });
+        void rec;
+      }
     } else if (activeTab === 'slices') {
       const curSlice = getBlood() ? getBlood().sliceId : 0;
       pipeline.slices.forEach((s) => {
@@ -631,27 +740,173 @@ export function mountArteryStudioUI({
       drawLiveAudioOscilloscope();
     } else if (activeTab === 'dialogue') {
       const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
+      const dlg = getDialogue ? getDialogue() : null;
+      const curOvr = dlg ? dlg.voiceFxOverride : 'auto';
+      const gritVal = dlg ? dlg.voiceFx.grit : 1.0;
+      const spaceVal = dlg ? dlg.voiceFx.space : 1.0;
+      const activeProfId = curOvr !== 'auto' ? curOvr : (VOICE_FX_PROFILES[curOvr] ? curOvr : 'field_radio');
+      void activeProfId;
+
       detailEl.innerHTML = `
-        <div class="sd-wave-box">
-          <div class="sd-slider-head"><span>FORMANT SYNTH · <b>${d.name}</b></span><span>22.05 kHz</span></div>
-          <canvas id="sd-dlg-wave" width="268" height="42"></canvas>
+        <div class="sd-model-controls">
+          <div class="sd-ctrl-row">
+            <span class="sd-ctrl-lbl">DSP</span>
+            <div class="sd-filters" role="group" aria-label="Voice Audio FX Profile">
+              ${DSP_PILLS.map(([id, lbl]) => `
+                <button type="button" data-vfx="${id}" class="${curOvr === id ? 'active' : ''}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="sd-sliders">
+            <label for="sl-vgrit"><span>Radio Grit</span><input id="sl-vgrit" type="range" min="0.0" max="1.6" step="0.05" value="${gritVal}"><b>${Math.round(gritVal * 100)}%</b></label>
+            <label for="sl-vspace"><span>FX Space</span><input id="sl-vspace" type="range" min="0.0" max="1.6" step="0.05" value="${spaceVal}"><b>${Math.round(spaceVal * 100)}%</b></label>
+          </div>
+          <div class="sd-wave-box">
+            <div class="sd-slider-head"><span>VOICE FX BUS · <b>${d.name}</b></span><span>48 kHz Opus</span></div>
+            <canvas id="sd-dlg-wave" width="268" height="42"></canvas>
+          </div>
         </div>
       `;
-      const bl = getBlood();
-      const pcm = bl?.codecPcm?.[d.voiceId ?? 0] || new Float32Array(268);
-      const wctx = $('#sd-dlg-wave').getContext('2d');
-      wctx.fillStyle = '#090c0e';
-      wctx.fillRect(0, 0, 268, 42);
-      wctx.strokeStyle = d.voiceId === 2 ? '#f87171' : (d.voiceId === 3 ? '#e879f9' : '#a3e635');
-      wctx.lineWidth = 1.3;
-      wctx.beginPath();
-      for (let x = 0; x < 268; x++) {
-        const idx = Math.floor((x / 268) * pcm.length);
-        const y = 21 - pcm[idx] * 18;
-        if (x === 0) wctx.moveTo(x, y);
-        else wctx.lineTo(x, y);
+      detailEl.querySelectorAll('[data-vfx]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const curDlg = getDialogue ? getDialogue() : null;
+          const aud = getAudio ? getAudio() : null;
+          if (aud) aud.unlock();
+          if (curDlg) {
+            curDlg.setVoiceFxOverride(b.dataset.vfx);
+            if (onPersistSettings) onPersistSettings('voiceFx');
+            const spkMap = { 0: 'vance', 1: 'kowalski', 2: 'malakor', 3: 'vexia' };
+            curDlg.auditionSpeakerVoice(spkMap[d.voiceId ?? 0] || 'vance');
+          }
+          render();
+        });
+      });
+      $('#sl-vgrit').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        const curDlg = getDialogue ? getDialogue() : null;
+        if (curDlg) curDlg.voiceFx.setGrit(val);
+        e.target.nextElementSibling.textContent = `${Math.round(val * 100)}%`;
+      });
+      $('#sl-vspace').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        const curDlg = getDialogue ? getDialogue() : null;
+        if (curDlg) curDlg.voiceFx.setSpace(val);
+        e.target.nextElementSibling.textContent = `${Math.round(val * 100)}%`;
+      });
+      wireSliders(detailEl);
+      drawLiveDialogueOscilloscope();
+    } else if (activeTab === 'systems' && systems) {
+      if (activeSystemsView === 'profiles') {
+        const p = systems.profiles.get(activeProfileId);
+        const sr = systems.profiles.getServiceRecord(p);
+        detailEl.innerHTML = `
+          <div class="sd-model-controls">
+            <div class="sd-slider-head">
+              <span><b>${p.callsign}</b> · ${p.freq}</span>
+              <span>${sr.countLabel}: <b>${sr.countVal}</b></span>
+            </div>
+            <div class="sd-stat-grid">
+              <div><span>ARM</span><div class="sd-bar"><i style="width:${p.stats.armor}%"></i></div><b>${p.stats.armor}</b></div>
+              <div><span>FPW</span><div class="sd-bar"><i style="width:${p.stats.firepower}%"></i></div><b>${p.stats.firepower}</b></div>
+              <div><span>MOB</span><div class="sd-bar"><i style="width:${p.stats.mobility}%"></i></div><b>${p.stats.mobility}</b></div>
+              <div><span>CMD</span><div class="sd-bar"><i style="width:${p.stats.command}%"></i></div><b>${p.stats.command}</b></div>
+            </div>
+            <div class="sd-filters">
+              <button type="button" id="sd-prof-voice" class="active">Voice ▸ (${p.dspLabel})</button>
+              <button type="button" id="sd-prof-3d">3D Rig</button>
+            </div>
+          </div>
+        `;
+        $('#sd-prof-voice').addEventListener('click', () => {
+          const aud = getAudio ? getAudio() : null;
+          if (aud) aud.unlock();
+          const curDlg = getDialogue ? getDialogue() : null;
+          if (curDlg) curDlg.auditionSpeakerVoice(p.portraitSpeakerId, p.dspProfile);
+        });
+        $('#sd-prof-3d').addEventListener('click', () => {
+          const match = pipeline.models.find((m) => m.rigKey === p.rigKey) || pipeline.models[1];
+          pipeline.inspectedModelId = match.id;
+          activeTab = 'models';
+          notifyLayout();
+          render();
+        });
+      } else if (activeSystemsView === 'armory') {
+        const up = ARTERY_ARMORY_UPGRADES.find((u) => u.id === activeUpgradeId) || ARTERY_ARMORY_UPGRADES[0];
+        const prog = systems.progression;
+        const rank = prog.getCurrentRank();
+        const nxt = prog.getNextRank();
+        const pct = Math.round(prog.getRankProgress01() * 100);
+        const curTier = prog.getUpgradeTier(up.id);
+        const stars = prog.getAvailableStars();
+        const cost = curTier < up.maxTier ? up.costs[curTier] : 0;
+        const canBuy = curTier < up.maxTier && stars >= cost;
+        detailEl.innerHTML = `
+          <div class="sd-model-controls">
+            <div class="sd-slider-head">
+              <span>RANK · <b>${rank.code} ${rank.title}</b></span>
+              <span><b>★${stars}</b> War Stars</span>
+            </div>
+            <div class="sd-rank-bar" aria-label="Rank XP Progress">
+              <i style="width:${pct}%"></i>
+            </div>
+            <div class="sd-slider-head">
+              <span>${prog.prog.xp} XP${nxt ? ` / ${nxt.minXp} XP` : ' · MAX RANK'}</span>
+              <span>Medals: <b>${prog.prog.medals.length}/${ARTERY_MEDALS.length}</b></span>
+            </div>
+            <div class="sd-filters">
+              <button type="button" id="sd-buy-up" class="${canBuy ? 'active' : ''}" ${curTier >= up.maxTier ? 'disabled' : ''}>
+                ${curTier >= up.maxTier ? `${up.code} MAX TIER` : `Unlock ${up.code} (★${cost})`}
+              </button>
+              <button type="button" id="sd-grant-xp">+120 XP</button>
+            </div>
+          </div>
+        `;
+        $('#sd-buy-up').addEventListener('click', () => {
+          const aud = getAudio ? getAudio() : null;
+          if (aud) aud.unlock();
+          const res = prog.buyUpgrade(up.id);
+          if (res.ok && aud) aud.playUi('deploy_comms', { volume: 0.56 });
+          render();
+        });
+        $('#sd-grant-xp').addEventListener('click', () => {
+          const aud = getAudio ? getAudio() : null;
+          if (aud) { aud.unlock(); aud.playUi('deploy_comms', { volume: 0.50 }); }
+          prog.addXp(120, 'studio_sim');
+          render();
+        });
+      } else {
+        const sv = systems.save;
+        const rawStr = JSON.stringify(sv.state);
+        const hash = fnv1aHex(rawStr);
+        detailEl.innerHTML = `
+          <div class="sd-model-controls">
+            <dl class="sd-kv">
+              <dt>Schema</dt><dd>v${sv.state.schemaVersion} · FNV-1a <code>${hash}</code></dd>
+              <dt>Storage</dt><dd>${rawStr.length.toLocaleString()} B · ${sv.saveCount} writes (${sv.lastReason})</dd>
+            </dl>
+            <div class="sd-filters">
+              <button type="button" id="sd-copy-save" class="active">Copy Save JSON</button>
+              <button type="button" id="sd-reset-save">Reset Save…</button>
+            </div>
+          </div>
+        `;
+        $('#sd-copy-save').addEventListener('click', async (e) => {
+          const txt = sv.exportJson();
+          const btn = e.currentTarget;
+          try {
+            await navigator.clipboard.writeText(txt);
+            btn.textContent = 'Copied Save';
+            setTimeout(() => { btn.textContent = 'Copy Save JSON'; }, 1300);
+          } catch {
+            jsonTaEl.value = txt;
+            jsonBoxEl.hidden = false;
+          }
+        });
+        $('#sd-reset-save').addEventListener('click', () => {
+          const dlgEl = $('#sd-reset-save-dlg');
+          if (dlgEl && !dlgEl.open) dlgEl.showModal();
+        });
       }
-      wctx.stroke();
     } else if (activeTab === 'slices') {
       const curSlice = getBlood() ? getBlood().sliceId : 0;
       const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
@@ -707,6 +962,9 @@ export function mountArteryStudioUI({
       b.classList.toggle('active', isAct);
       b.setAttribute('aria-selected', isAct ? 'true' : 'false');
       b.setAttribute('tabindex', isAct ? '0' : '-1');
+      if (isAct && typeof b.scrollIntoView === 'function') {
+        b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     });
     const panelEl = $('#sd-tabpanel');
     if (panelEl) panelEl.setAttribute('aria-labelledby', `tab-${activeTab}`);
@@ -800,6 +1058,50 @@ export function mountArteryStudioUI({
     else if (e.code === 'Escape' && drawerOpen && window.innerWidth < 900) { drawerOpen = false; notifyLayout(); render(); }
   });
 
+  const resetSaveDlg = $('#sd-reset-save-dlg');
+  if (resetSaveDlg) {
+    resetSaveDlg.addEventListener('close', () => {
+      const choice = resetSaveDlg.returnValue;
+      resetSaveDlg.returnValue = '';
+      if (choice === 'reset' && systems?.save) {
+        systems.save.resetAll();
+        const curDlg = getDialogue ? getDialogue() : null;
+        if (curDlg) {
+          curDlg.resetCampaignProgress();
+          curDlg.setVoiceFxOverride('auto');
+        }
+        render();
+      }
+    });
+  }
+
+  function drawLiveDialogueOscilloscope() {
+    const cv = $('#sd-dlg-wave');
+    if (!cv) return;
+    const d = pipeline.dialogues.find((x) => x.id === activeDialogueId) || pipeline.dialogues[0];
+    const dlg = getDialogue ? getDialogue() : null;
+    const wctx = cv.getContext('2d');
+    wctx.fillStyle = '#090c0e';
+    wctx.fillRect(0, 0, 268, 42);
+    wctx.fillStyle = 'rgba(255,255,255,0.08)';
+    wctx.fillRect(0, 21, 268, 1);
+
+    const liveWave = dlg && dlg.voiceFx.isPlaying() ? dlg.voiceFx.readWaveform() : null;
+    const bl = getBlood();
+    const src = liveWave || bl?.codecPcm?.[d.voiceId ?? 0] || new Float32Array(268);
+    const gain = liveWave ? 2.15 : 1.0;
+    wctx.strokeStyle = d.voiceId === 2 ? '#f87171' : (d.voiceId === 3 ? '#e879f9' : '#a3e635');
+    wctx.lineWidth = 1.35;
+    wctx.beginPath();
+    for (let x = 0; x < 268; x++) {
+      const idx = Math.min(src.length - 1, Math.floor((x / 268) * src.length));
+      const y = 21 - Math.max(-0.96, Math.min(0.96, src[idx] * gain)) * 18;
+      if (x === 0) wctx.moveTo(x, y);
+      else wctx.lineTo(x, y);
+    }
+    wctx.stroke();
+  }
+
   function drawLiveAudioOscilloscope() {
     const cv = $('#sd-wave-cv');
     if (!cv) return;
@@ -825,8 +1127,15 @@ export function mountArteryStudioUI({
 
   let lastHud = 0;
   function updateTelemetry(nowMs) {
-    if (activeTab === 'audio' && drawerOpen) {
-      drawLiveAudioOscilloscope();
+    if (drawerOpen) {
+      if (activeTab === 'audio') drawLiveAudioOscilloscope();
+      else if (activeTab === 'dialogue') drawLiveDialogueOscilloscope();
+    }
+    const savePill = $('#sd-save-pill');
+    if (savePill) {
+      const pulsing = nowMs < savePulseUntil;
+      savePill.classList.toggle('is-saving', pulsing);
+      savePill.textContent = pulsing ? 'SAVED ●' : 'AUTOSAVE';
     }
     if (nowMs - lastHud < 160) return;
     lastHud = nowMs;
@@ -866,6 +1175,14 @@ export function mountArteryStudioUI({
   return {
     render,
     updateTelemetry,
+    pulseAutoSave: () => {
+      savePulseUntil = performance.now() + 1400;
+      const savePill = $('#sd-save-pill');
+      if (savePill) {
+        savePill.classList.add('is-saving');
+        savePill.textContent = 'SAVED ●';
+      }
+    },
     isDrawerOpen: () => drawerOpen,
     setTab: (t) => { activeTab = t; notifyLayout(); render(); },
     setDrawerOpen: (v) => { drawerOpen = Boolean(v); notifyLayout(); render(); },

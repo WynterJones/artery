@@ -4,7 +4,7 @@
 // (`joints` Uint16Array(V*4) + `weights` Float32Array(V*4)) so limbs, wings, robes & weapons
 // deform via hierarchical Dual-Quaternion Skinning with ZERO polygon tearing or candy-wrapper collapse.
 
-import { RIG_SPECS } from './artery-anim.js?v=67bb4390fb';
+import { RIG_SPECS } from './artery-anim.js?v=ca9c6a4b39';
 
 const RAW_READERS = {
   5120: (dv, o) => dv.getInt8(o),
@@ -257,22 +257,30 @@ export function assignTopologicalSkinWeights(groups, rigId) {
       const vc = g.vertexCount;
       const joints = new Uint16Array(vc * 4);
       const weights = new Float32Array(vc * 4);
-      const pos = g.positions;
-      for (let i = 0; i < vc; i++) {
-        const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-        const sstep = (lo, hi, v) => {
-          const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
-          return t * t * (3 - 2 * t);
-        };
-        const wTurret = Math.max(sstep(1.03, 1.13, y), sstep(1.64, 1.80, x));
-        const wBarrel = wTurret * sstep(0.58, 0.86, x) * sstep(1.06, 1.16, y) * (1.0 - sstep(0.22, 0.35, Math.abs(z)));
-        const wHull = Math.max(0, 1.0 - wTurret);
-        const wTurOnly = Math.max(0, wTurret - wBarrel);
-        const sum = wHull + wTurOnly + wBarrel || 1;
-        joints[i * 4] = 0;     weights[i * 4]     = wHull / sum;
-        joints[i * 4 + 1] = 1; weights[i * 4 + 1] = wTurOnly / sum;
-        joints[i * 4 + 2] = 2; weights[i * 4 + 2] = wBarrel / sum;
-        joints[i * 4 + 3] = 0; weights[i * 4 + 3] = 0;
+      if (g.bone === 'hull' || g.bone === 'turret' || g.bone === 'barrel') {
+        const jid = g.bone === 'barrel' ? 2 : (g.bone === 'turret' ? 1 : 0);
+        for (let i = 0; i < vc; i++) {
+          joints[i * 4] = jid;
+          weights[i * 4] = 1.0;
+        }
+      } else {
+        const pos = g.positions;
+        for (let i = 0; i < vc; i++) {
+          const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+          const sstep = (lo, hi, v) => {
+            const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+            return t * t * (3 - 2 * t);
+          };
+          const wTurret = Math.max(sstep(1.03, 1.13, y), sstep(1.64, 1.80, x));
+          const wBarrel = wTurret * sstep(0.58, 0.86, x) * sstep(1.06, 1.16, y) * (1.0 - sstep(0.22, 0.35, Math.abs(z)));
+          const wHull = Math.max(0, 1.0 - wTurret);
+          const wTurOnly = Math.max(0, wTurret - wBarrel);
+          const sum = wHull + wTurOnly + wBarrel || 1;
+          joints[i * 4] = 0;     weights[i * 4]     = wHull / sum;
+          joints[i * 4 + 1] = 1; weights[i * 4 + 1] = wTurOnly / sum;
+          joints[i * 4 + 2] = 2; weights[i * 4 + 2] = wBarrel / sum;
+          joints[i * 4 + 3] = 0; weights[i * 4 + 3] = 0;
+        }
       }
       g.joints = joints;
       g.weights = weights;
