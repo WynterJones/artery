@@ -37,7 +37,7 @@ target stage_preview #stage-img
 expect stage_preview.count == 1
 
 target game_cards #games .games-grid .proof-card
-expect game_cards.count == 2
+expect game_cards.count == 3
 
 target proof_cards #pipelines .proof-grid .proof-card
 expect proof_cards.count == 3
