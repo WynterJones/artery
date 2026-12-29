@@ -2,12 +2,12 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=c53a95b66a';
-import { ArteryAudioDirector } from './artery-audio.js?v=c53a95b66a';
-import { ArteryRenderer } from './renderer.js?v=c53a95b66a';
-import { mountArteryStudioUI } from './studio-ui.js?v=c53a95b66a';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=c53a95b66a';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=c53a95b66a';
+import { ArteryBloodEngine } from './blood-bridge.js?v=abb902dacc';
+import { ArteryAudioDirector } from './artery-audio.js?v=abb902dacc';
+import { ArteryRenderer } from './renderer.js?v=abb902dacc';
+import { mountArteryStudioUI } from './studio-ui.js?v=abb902dacc';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=abb902dacc';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=abb902dacc';
 
 const FIXED_DT = 1 / 60;
 
@@ -45,7 +45,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=c53a95b66a');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=abb902dacc');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {
