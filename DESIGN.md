@@ -54,6 +54,13 @@ target docs_heading .sub-hero .hero-title
 expect docs_heading.count == 1
 expect docs_heading.clipped == 0
 
+target docs_toc .docs-toc
+expect docs_toc.count == 1
+
+target docs_tables .docs-stack table.cmp-table
+expect docs_tables.count == 4
+expect docs_tables.crushed == 0
+
 target docs_sections .docs-stack article.card
 expect docs_sections.count == 8
 

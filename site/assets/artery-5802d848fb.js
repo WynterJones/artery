@@ -45,7 +45,7 @@ gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);`
   shaders: {
     tag: "10 Shaders + Blood 16x16x16 3D LUTs",
     title: "PS2 Post-Process & Hardware sampler3D LUTs",
-    body: "artery.wasm synthesizes five 16x16x16 .cube color-grading tables at boot for WebGL2 TEXTURE_3D, paired with draggable A/B split-wipe comparison and Like/Skip persistence.",
+    body: "artery.wasm synthesizes five 16x16x16 .cube color-grading tables at boot for WebGL2 TEXTURE_3D, paired with draggable A/B split-wipe comparison and JSON preset export.",
     img: "/img/proof/shot-canyon-nvg.webp",
     srcset: "/img/proof/shot-canyon-nvg-720.webp 720w, /img/proof/shot-canyon-nvg.webp 1280w",
     alt: "Slice 02 Iron Canyon Blitz running Military Phosphor NVG / Hot-FLIR Blood 3D LUT shader at 60 FPS",
@@ -221,7 +221,51 @@ function initLightbox() {
   }
 }
 
+function initDocsToc() {
+  const links = Array.from(document.querySelectorAll(".toc-list a[href^='#']"));
+  if (!links.length) return;
+  const byId = new Map();
+  links.forEach((link) => {
+    const id = (link.getAttribute("href") || "").slice(1);
+    if (id) byId.set(id, link);
+  });
+  const sections = Array.from(byId.keys())
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+  if (!sections.length) return;
+
+  function setActive(activeId) {
+    links.forEach((link) => {
+      const match = link.getAttribute("href") === `#${activeId}`;
+      link.classList.toggle("is-active", match);
+    });
+  }
+
+  links.forEach((link) => {
+    link.addEventListener("click", () => {
+      const id = (link.getAttribute("href") || "").slice(1);
+      if (id) setActive(id);
+    });
+  });
+
+  if (!("IntersectionObserver" in window)) return;
+  const visible = new Set();
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) visible.add(entry.target.id);
+        else visible.delete(entry.target.id);
+      });
+      const current = sections.find((sec) => visible.has(sec.id));
+      if (current) setActive(current.id);
+    },
+    { rootMargin: "-96px 0px -62% 0px", threshold: [0, 0.2] },
+  );
+  sections.forEach((sec) => io.observe(sec));
+}
+
 initCopyButtons();
 initTabs();
 initPipelineStage();
 initLightbox();
+initDocsToc();

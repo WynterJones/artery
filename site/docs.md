@@ -59,9 +59,9 @@ just studio   # serves Artery Studio locally on port 4888
 | Asset | Source Pipeline | Triangles | GLB Size | GPU Vertex Skinning Rig |
 | --- | --- | --- | --- | --- |
 | `tank.glb` (M41 Bulldog) | Hunyuan3D-2.1 -> Baku Weld + Box UV | 3,800 | 365.8 KB | `uRigType=3`: 360-deg independent turret yaw + 90mm barrel slide + suspension rock + 3-pass elliptical hull collision |
-| `marine.glb` (Armored Rifleman) | Hunyuan3D-2.1 -> Baku Silhouette UV | 3,643 | 224.2 KB | `uRigType=1`: 2-joint hip + trailing-knee sprint, crouched burst-fire stance, crumpled death, victory rifle-raise cheer |
-| `assault_rifle.glb` (SCAR-H/M203) | Baku Blender 5.3 Hard-Surface | 1,952 | 260.6 KB | `uRigType=4`: Locked to Marine crouch/lean/recoil/victory + EOTech lens & AN/PEQ red laser |
-| `hellbrute.glb` (Armored Minotaur) | Hunyuan3D-2.1 -> Baku Silhouette UV | 4,198 | 244.4 KB | `uRigType=2`: Heavy 2-joint stomp, waist twist, overhead 2-stage great-axe cleave, pulsing magma veins |
+| `marine.glb` (Armored Rifleman) | Hunyuan3D-2.1 -> `artery-rig-bake` | 3,643 | 224.2 KB | `uRigType=1`: Topological Dual-Quaternion leg/spine weights, 2-joint hip + trailing-knee sprint, crouched burst-fire stance, and 2-Bone Analytical Arm IK |
+| `assault_rifle.glb` (SCAR-H/M203) | Baku Blender 5.3 Hard-Surface | 1,952 | 260.6 KB | `uRigType=4`: Locked to Marine right-hand grip socket with two-handed off-hand foregrip IK, bolt recoil, and AN/PEQ red laser |
+| `hellbrute.glb` (Armored Minotaur) | Hunyuan3D-2.1 -> `artery-rig-bake` | 4,198 | 244.4 KB | `uRigType=2`: Topological Dual-Quaternion torso twist, heavy cloven stomp, overhead 2-stage great-axe cleave, pulsing magma veins |
 | `gore_stalker.glb` (Hellhound Beast) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,200 | 118.0 KB | `uRigType=6`: Predatory bounding gallop, spine coil/extension, ferocious aerial pounce-bite lunge |
 | `demon_warlock.glb` (Abyssal Caster) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,500 | 125.0 KB | `uRigType=7`: Levitating occult hover, sinusoidal billowing dark robes, dual-arm Hellfire Bolt cast |
 | `arch_demon.glb` (Winged Overlord) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 4,400 | 160.0 KB | `uRigType=8`: True 3D beating dorsal bat-wings (`3.62m` span), cloven boss stride, dual-arm shockwave slam |
