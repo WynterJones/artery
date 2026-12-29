@@ -1,0 +1,376 @@
+namespace artery_core;
+
+// Artery Engine v0.5.0 — Deterministic 3D Elevation Ramps, 64x32 BFS Flow-Field NavMesh & 3D Trigger/Cover Zones
+// Zero floating-point drift (pure Q16.16 fixed-point), bit-identical across native arm64 and wasm32-unknown-unknown.
+
+pub const NAV_COLS: u32 = 64u32
+pub const NAV_ROWS: u32 = 32u32
+pub const NAV_ORIGIN_X_Q: i32 = -32 * ONE
+pub const NAV_ORIGIN_Z_Q: i32 = -16 * ONE
+
+pub const ZONE_KIND_COVER: u8      = 0u8
+pub const ZONE_KIND_CHECKPOINT: u8 = 1u8
+pub const ZONE_KIND_HAZARD: u8     = 2u8
+pub const ZONE_KIND_DIALOGUE: u8   = 3u8
+
+@derive(Copy)
+pub struct HeightRamp3D {
+    pub x0_q: i32      // Start X (ramp foot)
+    pub x1_q: i32      // Plateau start X
+    pub x2_q: i32      // Plateau end X
+    pub x3_q: i32      // End X (ramp down foot)
+    pub z_min_q: i32
+    pub z_max_q: i32
+    pub y_top_q: i32   // Peak plateau height in Q16.16 meters
+}
+
+pub struct HeightField3D {
+    pub base_y_q: i32
+    pub max_grade_q: i32 // Max walkable vertical rise per 1m horizontal run (default ~0.85 = 55705)
+    pub ramps: Vec<HeightRamp3D>
+}
+
+@derive(Copy)
+pub struct NavObstacleBox {
+    pub min_x_q: i32
+    pub min_z_q: i32
+    pub max_x_q: i32
+    pub max_z_q: i32
+}
+
+pub struct NavFlowField {
+    pub cols: u32
+    pub rows: u32
+    pub blocked: Vec<u8>
+    pub dist: Vec<i32>
+    pub flow_x_q: Vec<i32>
+    pub flow_z_q: Vec<i32>
+    pub queue: Vec<u32>
+    pub obstacles: Vec<NavObstacleBox>
+    pub last_goal_cell: i32
+}
+
+@derive(Copy)
+pub struct TriggerZone3D {
+    pub kind: u8
+    pub tag: i32
+    pub min_x_q: i32
+    pub min_y_q: i32
+    pub min_z_q: i32
+    pub max_x_q: i32
+    pub max_y_q: i32
+    pub max_z_q: i32
+    pub value_pct: i32 // e.g., 35 = 35% cover damage reduction
+}
+
+pub fn nav_heightfield_new() -> HeightField3D {
+    HeightField3D {
+        base_y_q: 0,
+        max_grade_q: milli_to_q(850),
+        ramps: Vec.new<HeightRamp3D>(),
+    }
+}
+
+pub fn nav_add_ramp(mut hf: HeightField3D, x0_m: i32, x1_m: i32, x2_m: i32, x3_m: i32, z_min_m: i32, z_max_m: i32, y_top_m: i32) {
+    hf.ramps.push(HeightRamp3D {
+        x0_q: milli_to_q(x0_m),
+        x1_q: milli_to_q(x1_m),
+        x2_q: milli_to_q(x2_m),
+        x3_q: milli_to_q(x3_m),
+        z_min_q: milli_to_q(z_min_m),
+        z_max_q: milli_to_q(z_max_m),
+        y_top_q: milli_to_q(y_top_m),
+    })
+}
+
+pub fn nav_sample_height_q(hf: HeightField3D, x_q: i32, z_q: i32) -> i32 {
+    let best_y = hf.base_y_q
+    let i: u64 = 0u64
+    while i < hf.ramps.len() {
+        let r = hf.ramps[i]
+        if z_q >= r.z_min_q && z_q <= r.z_max_q && x_q >= r.x0_q && x_q <= r.x3_q {
+            let h = if x_q < r.x1_q {
+                let span = qmax(64, r.x1_q - r.x0_q)
+                let t_q = qdiv(x_q - r.x0_q, span)
+                hf.base_y_q + qmul(r.y_top_q - hf.base_y_q, qclamp(t_q, 0, ONE))
+            } else if x_q <= r.x2_q {
+                r.y_top_q
+            } else {
+                let span = qmax(64, r.x3_q - r.x2_q)
+                let t_q = qdiv(r.x3_q - x_q, span)
+                hf.base_y_q + qmul(r.y_top_q - hf.base_y_q, qclamp(t_q, 0, ONE))
+            }
+            if h > best_y { best_y = h }
+        }
+        i = i + 1u64
+    }
+    best_y
+}
+
+pub fn nav_slope_walkable(hf: HeightField3D, x0_q: i32, z0_q: i32, x1_q: i32, z1_q: i32) -> bool {
+    let horiz = qdist(x0_q, z0_q, x1_q, z1_q)
+    if horiz <= 64 { return true }
+    let y0 = nav_sample_height_q(hf, x0_q, z0_q)
+    let y1 = nav_sample_height_q(hf, x1_q, z1_q)
+    let climb = y1 - y0
+    if climb <= 0 { return true } // stepping down or flat is always allowed
+    qdiv(climb, horiz) <= hf.max_grade_q
+}
+
+pub fn nav_flowfield_new() -> NavFlowField {
+    let n = (NAV_COLS * NAV_ROWS).to_u64()
+    NavFlowField {
+        cols: NAV_COLS,
+        rows: NAV_ROWS,
+        blocked: Vec.filled<u8>(n, 0u8),
+        dist: Vec.filled<i32>(n, 999999),
+        flow_x_q: Vec.filled<i32>(n, 0),
+        flow_z_q: Vec.filled<i32>(n, 0),
+        queue: Vec.filled<u32>(n, 0u32),
+        obstacles: Vec.new<NavObstacleBox>(),
+        last_goal_cell: -1,
+    }
+}
+
+pub fn nav_clear_obstacles(mut ff: NavFlowField) {
+    ff.obstacles.clear()
+    ff.last_goal_cell = -1
+    let i: u64 = 0u64
+    while i < ff.blocked.len() {
+        ff.blocked[i] = 0u8
+        ff.flow_x_q[i] = 0
+        ff.flow_z_q[i] = 0
+        ff.dist[i] = 999999
+        i = i + 1u64
+    }
+}
+
+fn nav_world_to_cell(x_q: i32, z_q: i32) -> (i32, i32) {
+    let cx = (x_q - NAV_ORIGIN_X_Q) / ONE
+    let cz = (z_q - NAV_ORIGIN_Z_Q) / ONE
+    (qclamp(cx, 0, NAV_COLS.to_i32() - 1), qclamp(cz, 0, NAV_ROWS.to_i32() - 1))
+}
+
+pub fn nav_add_obstacle_milli(mut ff: NavFlowField, min_x_m: i32, min_z_m: i32, max_x_m: i32, max_z_m: i32) {
+    let bx = NavObstacleBox {
+        min_x_q: milli_to_q(min_x_m),
+        min_z_q: milli_to_q(min_z_m),
+        max_x_q: milli_to_q(max_x_m),
+        max_z_q: milli_to_q(max_z_m),
+    }
+    ff.obstacles.push(bx)
+    ff.last_goal_cell = -1
+
+    let (c0, r0) = nav_world_to_cell(bx.min_x_q, bx.min_z_q)
+    let (c1, r1) = nav_world_to_cell(bx.max_x_q, bx.max_z_q)
+    let r = r0
+    while r <= r1 {
+        let c = c0
+        while c <= c1 {
+            let idx = (r.to_u32() * ff.cols + c.to_u32()).to_u64()
+            ff.blocked[idx] = 1u8
+            c = c + 1
+        }
+        r = r + 1
+    }
+}
+
+pub fn nav_build_flow_field(mut ff: NavFlowField, goal_x_q: i32, goal_z_q: i32) {
+    let (gc, gr) = nav_world_to_cell(goal_x_q, goal_z_q)
+    let goal_idx = (gr.to_u32() * ff.cols + gc.to_u32()).to_i32()
+    if goal_idx == ff.last_goal_cell { return }
+    ff.last_goal_cell = goal_idx
+
+    let total = (ff.cols * ff.rows).to_u64()
+    let i: u64 = 0u64
+    while i < total {
+        ff.dist[i] = 999999
+        ff.flow_x_q[i] = 0
+        ff.flow_z_q[i] = 0
+        i = i + 1u64
+    }
+
+    // If goal cell sits inside an obstacle, snap BFS seed to nearest open neighbor
+    let seed_c = gc
+    let seed_r = gr
+    if ff.blocked[goal_idx.to_u64()] != 0u8 {
+        let rad: i32 = 1
+        let found = false
+        while rad <= 4 && !found {
+            let dr = -rad
+            while dr <= rad && !found {
+                let dc = -rad
+                while dc <= rad && !found {
+                    let nc = qclamp(gc + dc, 0, ff.cols.to_i32() - 1)
+                    let nr = qclamp(gr + dr, 0, ff.rows.to_i32() - 1)
+                    let nidx = (nr.to_u32() * ff.cols + nc.to_u32()).to_u64()
+                    if ff.blocked[nidx] == 0u8 {
+                        seed_c = nc
+                        seed_r = nr
+                        found = true
+                    }
+                    dc = dc + 1
+                }
+                dr = dr + 1
+            }
+            rad = rad + 1
+        }
+    }
+
+    let seed_u = seed_r.to_u32() * ff.cols + seed_c.to_u32()
+    ff.dist[seed_u.to_u64()] = 0
+    let head: u64 = 0u64
+    let tail: u64 = 0u64
+    ff.queue[tail] = seed_u
+    tail = tail + 1u64
+
+    // 4-neighbor integer BFS wavefront (< 2048 cells, zero allocations!)
+    while head < tail {
+        let cur = ff.queue[head]
+        head = head + 1u64
+        let cr = (cur / ff.cols).to_i32()
+        let cc = (cur % ff.cols).to_i32()
+        let next_d = ff.dist[cur.to_u64()] + 1
+
+        let dir: i32 = 0
+        while dir < 4 {
+            let nc = if dir == 0 { cc + 1 } else if dir == 1 { cc - 1 } else { cc }
+            let nr = if dir == 2 { cr + 1 } else if dir == 3 { cr - 1 } else { cr }
+            if nc >= 0 && nc < ff.cols.to_i32() && nr >= 0 && nr < ff.rows.to_i32() {
+                let ni = (nr.to_u32() * ff.cols + nc.to_u32()).to_u64()
+                if ff.blocked[ni] == 0u8 && ff.dist[ni] > next_d {
+                    ff.dist[ni] = next_d
+                    ff.queue[tail] = ni.to_u32()
+                    tail = tail + 1u64
+                }
+            }
+            dir = dir + 1
+        }
+    }
+
+    // Derive smooth 8-direction steepest-descent Q16.16 unit flow vectors
+    let r: i32 = 0
+    while r < ff.rows.to_i32() {
+        let c: i32 = 0
+        while c < ff.cols.to_i32() {
+            let idx = (r.to_u32() * ff.cols + c.to_u32()).to_u64()
+            let best_d = ff.dist[idx]
+            let best_dx: i32 = 0
+            let best_dz: i32 = 0
+
+            let dr: i32 = -1
+            while dr <= 1 {
+                let dc: i32 = -1
+                while dc <= 1 {
+                    if dc != 0 || dr != 0 {
+                        let nc = c + dc
+                        let nr = r + dr
+                        if nc >= 0 && nc < ff.cols.to_i32() && nr >= 0 && nr < ff.rows.to_i32() {
+                            let ni = (nr.to_u32() * ff.cols + nc.to_u32()).to_u64()
+                            // Prevent diagonal corner cutting across blocked cells
+                            let diag_ok = if dc != 0 && dr != 0 {
+                                let adj1 = (r.to_u32() * ff.cols + nc.to_u32()).to_u64()
+                                let adj2 = (nr.to_u32() * ff.cols + c.to_u32()).to_u64()
+                                ff.blocked[adj1] == 0u8 && ff.blocked[adj2] == 0u8
+                            } else {
+                                true
+                            }
+                            if diag_ok && ff.dist[ni] < best_d {
+                                best_d = ff.dist[ni]
+                                best_dx = dc
+                                best_dz = dr
+                            }
+                        }
+                    }
+                    dc = dc + 1
+                }
+                dr = dr + 1
+            }
+
+            if best_dx != 0 && best_dz != 0 {
+                // 1 / sqrt(2) in Q16.16 = 46341
+                ff.flow_x_q[idx] = best_dx * 46341
+                ff.flow_z_q[idx] = best_dz * 46341
+            } else {
+                ff.flow_x_q[idx] = best_dx * ONE
+                ff.flow_z_q[idx] = best_dz * ONE
+            }
+            c = c + 1
+        }
+        r = r + 1
+    }
+}
+
+pub fn nav_sample_flow_q(ff: NavFlowField, x_q: i32, z_q: i32) -> (i32, i32) {
+    let (c, r) = nav_world_to_cell(x_q, z_q)
+    let idx = (r.to_u32() * ff.cols + c.to_u32()).to_u64()
+    (ff.flow_x_q[idx], ff.flow_z_q[idx])
+}
+
+/// Pushes a circular unit capsule `(x_q, z_q, radius_q)` smoothly outside all `NavObstacleBox` AABBs.
+pub fn nav_slide_obstacles_q(ff: NavFlowField, x_q: i32, z_q: i32, radius_q: i32) -> (i32, i32) {
+    let px = x_q
+    let pz = z_q
+    let i: u64 = 0u64
+    while i < ff.obstacles.len() {
+        let b = ff.obstacles[i]
+        let cx = qclamp(px, b.min_x_q, b.max_x_q)
+        let cz = qclamp(pz, b.min_z_q, b.max_z_q)
+        let dx = px - cx
+        let dz = pz - cz
+        let d = qdist(dx, dz, 0, 0)
+        if d < radius_q {
+            if d > 64 {
+                let push = radius_q - d
+                px = px + qdiv(qmul(dx, push), d)
+                pz = pz + qdiv(qmul(dz, push), d)
+            } else {
+                // Center inside box: eject along shallowest axis penetration
+                let pen_l = (px - b.min_x_q) + radius_q
+                let pen_r = (b.max_x_q - px) + radius_q
+                let pen_t = (pz - b.min_z_q) + radius_q
+                let pen_b = (b.max_z_q - pz) + radius_q
+                let min_x_pen = qmin(pen_l, pen_r)
+                let min_z_pen = qmin(pen_t, pen_b)
+                if min_x_pen <= min_z_pen {
+                    px = if pen_l <= pen_r { b.min_x_q - radius_q } else { b.max_x_q + radius_q }
+                } else {
+                    pz = if pen_t <= pen_b { b.min_z_q - radius_q } else { b.max_z_q + radius_q }
+                }
+            }
+        }
+        i = i + 1u64
+    }
+    (px, pz)
+}
+
+pub fn nav_cover_reduction_pct(zones: [TriggerZone3D], x_q: i32, y_q: i32, z_q: i32) -> i32 {
+    let best: i32 = 0
+    let i: u64 = 0u64
+    while i < zones.len() {
+        let z = zones[i]
+        if z.kind == ZONE_KIND_COVER
+            && x_q >= z.min_x_q && x_q <= z.max_x_q
+            && y_q >= z.min_y_q && y_q <= z.max_y_q
+            && z_q >= z.min_z_q && z_q <= z.max_z_q {
+            if z.value_pct > best { best = z.value_pct }
+        }
+        i = i + 1u64
+    }
+    qclamp(best, 0, 75)
+}
+
+pub fn nav_query_trigger_tag(zones: [TriggerZone3D], kind: u8, x_q: i32, y_q: i32, z_q: i32) -> i32 {
+    let i: u64 = 0u64
+    while i < zones.len() {
+        let z = zones[i]
+        if z.kind == kind
+            && x_q >= z.min_x_q && x_q <= z.max_x_q
+            && y_q >= z.min_y_q && y_q <= z.max_y_q
+            && z_q >= z.min_z_q && z_q <= z.max_z_q {
+            return z.tag
+        }
+        i = i + 1u64
+    }
+    -1
+}

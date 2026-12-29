@@ -302,3 +302,12 @@ pub fn artery_vfx_pack(h: u64, cam_x: f32, cam_y: f32, cam_z: f32, mut out: [f32
     std.hot.box_put<artery_core.EngineWorld>(h, move w)
     n
 }
+
+@export("artery_sample_height")
+pub fn artery_sample_height(h: u64, wx: f32, wz: f32) -> f32 {
+    if h == 0u64 { return 0.0f32 }
+    let w = std.hot.box_take<artery_core.EngineWorld>(h)
+    let y_q = artery_core.nav_sample_height_q(w.level_hf, artery_core.f32_to_q(wx), artery_core.f32_to_q(wz))
+    std.hot.box_put<artery_core.EngineWorld>(h, move w)
+    artery_core.q_to_f32(y_q)
+}

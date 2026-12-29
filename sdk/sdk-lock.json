@@ -1,0 +1,17 @@
+{
+  "engineVersion": "0.5.0",
+  "modules": {
+    "artery-anim.js": "88674aa32000",
+    "artery-audio.js": "4543c1399e27",
+    "artery-clips.js": "d51c32cbb668",
+    "artery-cull.js": "2d703e427fd6",
+    "artery-dialogue.js": "1ed75b30e0f4",
+    "artery-input.js": "d31f4f0845ce",
+    "artery-music.js": "01c3ef39f2ba",
+    "artery-net.js": "db744d2b69ff",
+    "artery-systems.js": "adf4e0da2768",
+    "glb-rig.js": "b9a00a4023bb",
+    "howler.js": "b5962c6ae174",
+    "index.js": "1d2420e235c3"
+  }
+}

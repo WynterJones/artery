@@ -1,13 +1,7 @@
-// Artery Engine — Studio-Foley Spatial Game Audio Director (`artery-audio.js`)
+// Artery Engine SDK v0.5.0 — Studio-Foley Spatial Game Audio & Voice Cutscene Director (`artery-audio.js`)
+// Unified single-source SDK module shared across Artery Studio & every Artery game (`artery-sdk sync`).
 // Powered by vendored Howler.js v2.2.4 + `artery-sfx-pack` dual-codec studio-foley sprite sheets
-// (`sfx-atlas.webm` Opus + `sfx-atlas.mp3` Safari/iOS fallback) & `ambience-loop`.
-//
-// Features:
-//   - Round-robin multi-variant foley pools (zero robotic machine-gun repetition)
-//   - Camera-relative 3D spatial stereo panning + off-screen distance rolloff
-//   - Per-category polyphony & voice-rate throttling for clean mix clarity
-//   - WebAudio Master Bus DynamicsCompressorNode (-14 dB, 5:1) + real-time AnalyserNode waveform tap
-//   - Seamless war-zone ambience bed with explosion ducking, toggle & tab-visibility auto-pause
+// (`sfx-atlas.webm` Opus + `sfx-atlas.mp3` Safari/iOS fallback), `ambience-loop`, and streamed cutscene VO.
 
 import { Howl, Howler } from './howler.js';
 import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js';
@@ -27,11 +21,26 @@ const MIN_GAP_MS = {
   airstrike: 165,
   melee: 64,
   roar: 240,
+  siege: 220,
+  reel_tick: 42,
+  reel_stop: 50,
+  slot: 35,
   ui: 26,
   preview: 0,
 };
 
 const BASE_AMBIENCE_VOL = 0.14;
+
+let _fallbackAudioCtx = null;
+export function getAudioContext() {
+  if (Howler && Howler.ctx) return Howler.ctx;
+  if (_fallbackAudioCtx) return _fallbackAudioCtx;
+  if (typeof window !== 'undefined') {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) _fallbackAudioCtx = new AC();
+  }
+  return _fallbackAudioCtx;
+}
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -44,7 +53,11 @@ export class ArteryAudioDirector {
     this.sfxHowl = null;
     this.ambienceHowl = null;
     this.ambienceId = null;
+    this.voHowls = new Map();
+    this.activeVoHowl = null;
+    this.activeVoId = null;
     this.combatGainScale = 1.0;
+    this._basePath = './assets/audio';
     this._compressorWired = false;
     this._analyser = null;
     this._waveBuf = new Float32Array(256);
@@ -55,21 +68,24 @@ export class ArteryAudioDirector {
     this._previewLoopTimer = null;
     this._activePreviewId = null;
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.stopPreviewLoop();
-        if (this.ambienceHowl && this.ambienceId !== null && this.ambienceHowl.playing(this.ambienceId)) {
-          this.ambienceHowl.pause(this.ambienceId);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          this.stopPreviewLoop();
+          if (this.ambienceHowl && this.ambienceId !== null && this.ambienceHowl.playing(this.ambienceId)) {
+            this.ambienceHowl.pause(this.ambienceId);
+          }
+        } else if (this._unlockedByUser && !this.muted && this.ambienceEnabled && this.ambienceHowl) {
+          if (this.ambienceId !== null && !this.ambienceHowl.playing(this.ambienceId)) {
+            this.ambienceHowl.play(this.ambienceId);
+          }
         }
-      } else if (this._unlockedByUser && !this.muted && this.ambienceEnabled && this.ambienceHowl) {
-        if (this.ambienceId !== null && !this.ambienceHowl.playing(this.ambienceId)) {
-          this.ambienceHowl.play(this.ambienceId);
-        }
-      }
-    });
+      });
+    }
   }
 
   init(basePath = './assets/audio') {
+    this._basePath = basePath;
     if (this.sfxHowl) return;
 
     this.sfxHowl = new Howl({
@@ -97,6 +113,10 @@ export class ArteryAudioDirector {
     }
 
     this._wireMasterBus();
+  }
+
+  getAudioContext() {
+    return Howler.ctx || null;
   }
 
   _wireMasterBus() {
@@ -129,7 +149,7 @@ export class ArteryAudioDirector {
 
   unlock() {
     this._unlockedByUser = true;
-    if (!this.sfxHowl) this.init();
+    if (!this.sfxHowl) this.init(this._basePath);
     if (Howler.ctx && Howler.ctx.state === 'suspended') {
       Howler.ctx.resume().catch(() => {});
     }
@@ -139,7 +159,8 @@ export class ArteryAudioDirector {
 
   _syncAmbiencePlayback() {
     if (!this.ambienceHowl) return;
-    const shouldPlay = this._unlockedByUser && !this.muted && this.ambienceEnabled && !document.hidden;
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    const shouldPlay = this._unlockedByUser && !this.muted && this.ambienceEnabled && !hidden;
     if (shouldPlay) {
       if (this.ambienceId === null) {
         this.ambienceId = this.ambienceHowl.play();
@@ -190,7 +211,7 @@ export class ArteryAudioDirector {
 
   playUi(poolOrCue, opts = {}) {
     if (this.muted) return null;
-    if (!this.sfxHowl) this.init();
+    if (!this.sfxHowl) this.init(this._basePath);
     const throttleKey = opts.category || (typeof poolOrCue === 'string' ? poolOrCue : 'ui');
     if (!this._allowThrottle(throttleKey, opts.minGapMs)) return null;
 
@@ -213,14 +234,14 @@ export class ArteryAudioDirector {
 
   playSpatial(poolOrCue, worldX, camCenterX = 0, visibleHalfSpanX = 13.0, opts = {}) {
     if (this.muted) return null;
-    if (!this.sfxHowl) this.init();
+    if (!this.sfxHowl) this.init(this._basePath);
     const throttleKey = opts.category || (typeof poolOrCue === 'string' ? poolOrCue : 'rifle');
     if (!this._allowThrottle(throttleKey, opts.minGapMs)) return null;
 
     const cue = this._pickCue(poolOrCue);
     if (!SFX_SPRITES[cue]) return null;
 
-    const halfSpan = Math.max(6.5, (visibleHalfSpanX || 13.0) * 1.15);
+    const halfSpan = Math.max(5.5, (visibleHalfSpanX || 11.5) * 1.15);
     const rel = (worldX - (camCenterX || 0)) / halfSpan;
     const absRel = Math.abs(rel);
     const distGain = absRel <= 1.0 ? 1.0 : Math.max(0.24, 1.0 / (1.0 + (absRel - 1.0) * 0.85));
@@ -240,7 +261,7 @@ export class ArteryAudioDirector {
     return id;
   }
 
-  duckAmbience(duckVol = 0.045, holdMs = 1200) {
+  duckAmbience(duckVol = 0.045, holdMs = 1250) {
     if (!this.ambienceHowl || this.ambienceId === null || this.muted || !this.ambienceEnabled) return;
     if (this._duckTimer) clearTimeout(this._duckTimer);
     this.ambienceHowl.fade(this.ambienceHowl.volume(), duckVol, 85, this.ambienceId);
@@ -250,6 +271,70 @@ export class ArteryAudioDirector {
         this.ambienceHowl.fade(duckVol, BASE_AMBIENCE_VOL, 620, this.ambienceId);
       }
     }, holdMs);
+  }
+
+  playVoiceScene(sceneId, version = '1', onEnded = null) {
+    this.unlock();
+    this.stopVoiceScene();
+
+    let howl = this.voHowls.get(sceneId);
+    if (!howl) {
+      howl = new Howl({
+        src: [
+          `${this._basePath}/vo/${sceneId}.webm?v=${version}`,
+          `${this._basePath}/vo/${sceneId}.mp3?v=${version}`,
+        ],
+        volume: 1.0,
+        preload: true,
+      });
+      this.voHowls.set(sceneId, howl);
+    }
+
+    this.combatGainScale = 0.28;
+    this.duckAmbience(0.045, 22000);
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (this.activeVoHowl === howl) {
+        this.activeVoHowl = null;
+        this.activeVoId = null;
+        this.combatGainScale = 1.0;
+        this.duckAmbience(0.12, 200);
+      }
+      if (typeof onEnded === 'function') onEnded();
+    };
+
+    howl.off('end');
+    howl.off('loaderror');
+    howl.off('playerror');
+    howl.once('end', finish);
+    howl.once('loaderror', finish);
+    howl.once('playerror', finish);
+
+    this.activeVoHowl = howl;
+    this.activeVoId = howl.play();
+    return howl;
+  }
+
+  getVoiceSeekMs() {
+    if (!this.activeVoHowl || this.activeVoId === null) return null;
+    if (!this.activeVoHowl.playing(this.activeVoId)) return null;
+    const sec = this.activeVoHowl.seek(this.activeVoId);
+    return typeof sec === 'number' && !Number.isNaN(sec) ? sec * 1000 : null;
+  }
+
+  stopVoiceScene() {
+    if (this.activeVoHowl) {
+      try {
+        this.activeVoHowl.off('end');
+        this.activeVoHowl.stop();
+      } catch (_) {}
+      this.activeVoHowl = null;
+      this.activeVoId = null;
+    }
+    this.combatGainScale = 1.0;
   }
 
   stopPreviewLoop() {

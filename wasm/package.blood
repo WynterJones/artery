@@ -39,7 +39,8 @@ Package {
             "artery_vfx_set_tunables",
             "artery_vfx_spawn_preset",
             "artery_vfx_step",
-            "artery_vfx_pack"
+            "artery_vfx_pack",
+            "artery_sample_height"
         ]
     }
     deps: [

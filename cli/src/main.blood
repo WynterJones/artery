@@ -3,10 +3,11 @@ namespace artery_cli;
 // Artery Native Systems CLI (`~/.local/bin/artery`)
 // Commands:
 //   artery status                  -> Engine overview, pipelines & registered vertical slices
-//   artery verify                  -> Run deterministic Blood sim hashes, BVH/earcut & LUT/SFX checks
+//   artery verify                  -> Run deterministic Blood sim hashes, BVH/earcut, NavMesh & LUT/SFX checks
 //   artery lut <0..4> <out.cube>   -> Generate industry-standard 16x16x16 3D .cube LUT file
 //   artery sfx <0..5> <out.wav>    -> Synthesize procedural 16-bit PCM .wav game SFX
 //   artery new <slug> [Title]      -> Scaffold a new Artery vertical slice manifest under slices/<slug>/
+//   artery init <dir> [Name]       -> Scaffold a standalone Bloodlang + WebGL2 + @artery/sdk v0.5.0 game workspace
 
 pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
     provide { std.sys.Host } {
@@ -14,10 +15,10 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
         let cmd = if args.len() > 0u64 { args[0u64] } else { "status" }
 
         if cmd == "status" {
-            std.sys.Stdio.write_out("ARTERY v0.4.0 — Bloodlang 3D Game Engine & 9-Pipeline Polish Stack\n")?
-            std.sys.Stdio.write_out("  Core Crates : artery_core (Q16.16 + HandlePool + BVH + Earcut + Elliptical Tank-Hull Physics + 8K Curl-VFX + 3D LUT + PCM SFX + Dialogue & Codec Synth) · artery_wasm\n")?
-            std.sys.Stdio.write_out("  Pipelines   : [1] artery-tex-prep + artery-sculpt-3d + Baku PS2 GLB  [2] 9-Rig GPU Skeletal Skinning (artery-anim.js)  [3] 10 Shaders + 3D .cube LUTs  [4] 5 Lighting Rigs  [5] Spark-Free 8K Fire/Smoke  [6] Zero-Web-UI Console Chrome (artery-ui-pack --audit)  [7] Dual-Portrait Branching Dialogue & Codec Synth (artery-dialogue-pack + artery-dialogue.js)  [8] Spatial Howler + ElevenLabs VO  [9] Multi-Slice Host\n")?
-            std.sys.Stdio.write_out("  Slices      : 01 overpass-rts (72m 4-Lane War Bridge + 4 Monster Species) · 02 canyon-blitz (Iron Canyon Tank Blitz)\n")?
+            std.sys.Stdio.write_out("ARTERY v0.5.0 — Bloodlang 3D Game Engine, @artery/sdk & 12-Pipeline Stack\n")?
+            std.sys.Stdio.write_out("  Core Crates : artery_core (Q16.16 + HandlePool + BVH + Earcut + 3D HeightRamps & 64x32 BFS Flow-Field NavMesh + Elliptical Hull Physics + 8K Curl-VFX + 3D LUT + PCM SFX + Dialogue & Codec Synth) · artery_wasm\n")?
+            std.sys.Stdio.write_out("  Pipelines   : [1] artery-sdk (sync/check/init)  [2] artery-tex-prep (Albedo+Normal+ORM) + artery-sculpt-3d  [3] artery-rig-pack + 9-Clip DQ Mixer  [4] 10 Shaders + .cube LUTs  [5] 8-Point Warzone Lighting  [6] 8K Fire/Smoke  [7] Zero-Web-UI Console Chrome  [8] Voiced Codec Dialogue  [9] artery-music-pack 3-Stem Adaptive Music  [10] ArteryInput (Gamepad/Rumble/Twin-Stick/Glyphs)  [11] ArteryNetRoom (QR P2P + 4KB Replays)  [12] Frustum Culling + 256-Unit Hardware-Instanced Skinned Crowds\n")?
+            std.sys.Stdio.write_out("  Slices      : 01 overpass-rts (72m 4-Lane War Bridge + Cover Zones) · 02 canyon-blitz (Iron Canyon Tank Blitz + 3D Gunnery Ramp & Flow-Field)\n")?
             return 0u8
         }
 
@@ -111,7 +112,34 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
             return 0u8
         }
 
-        std.sys.Stdio.write_out("Usage: artery <status | verify | lut | sfx | new>\n")?
+        if cmd == "init" {
+            if args.len() < 2u64 {
+                std.sys.Stdio.eprintln("Usage: artery init <target-dir> [Game Name]")
+                return 2u8
+            }
+            let target = args[1u64]
+            let gname = if args.len() >= 3u64 { args[2u64] } else { "My Artery Game" }
+            let proc = std.sys.command("dist/artery-sdk")
+            proc.args.push("init")
+            proc.args.push("--dir")
+            proc.args.push(target.clone())
+            proc.args.push("--title")
+            proc.args.push(gname.clone())
+            let res = std.sys.Process.run(proc) catch {
+                std.sys.IoError { .. } => {
+                    std.sys.Stdio.eprintln("Run `just pipelines` first so dist/artery-sdk is built")
+                    return 1u8
+                }
+                std.sys.Nonzero { .. } => {
+                    std.sys.Stdio.eprintln("artery-sdk init returned non-zero")
+                    return 1u8
+                }
+            }
+            std.sys.Stdio.write_out(res.stdout)?
+            return 0u8
+        }
+
+        std.sys.Stdio.write_out("Usage: artery <status | verify | lut | sfx | new | init>\n")?
         0u8
     }
 }

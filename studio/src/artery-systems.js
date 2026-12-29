@@ -433,6 +433,20 @@ export class ArterySaveManager {
     }
   }
 
+  getSettings() {
+    if (!this.state.settings || typeof this.state.settings !== 'object') {
+      this.state.settings = {};
+    }
+    return this.state.settings;
+  }
+
+  updateSettings(patch = {}, reason = 'settings') {
+    const s = this.getSettings();
+    Object.assign(s, patch);
+    this.markDirty(reason);
+    return s;
+  }
+
   exportJson() {
     const payloadStr = JSON.stringify(this.state);
     return JSON.stringify({

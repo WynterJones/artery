@@ -8,9 +8,13 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build all 6 Artery Go asset/UI/audio/dialogue/3D-sculpt pipeline binaries into dist/
+# Build all 11 Artery Go SDK/asset/UI/audio/music/rig/level/dialogue/3D-sculpt pipeline binaries into dist/
 pipelines:
     mkdir -p dist
+    go build -o dist/artery-sdk ./pipelines/sdk-pack/main.go
+    go build -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
+    go build -o dist/artery-music-pack ./pipelines/music-pack/main.go
+    go build -o dist/artery-level-pack ./pipelines/level-pack/main.go
     go build -o dist/artery-tex-prep ./pipelines/tex-prep/main.go
     go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
     (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
@@ -36,9 +40,10 @@ test:
     blood lint
     blood test
 
-# Run deterministic native <-> WASM simulation checksum, pipeline & 3D coplanar/UV geometry verification
+# Run deterministic native <-> WASM simulation checksum, pipeline, SDK lock & 3D coplanar/UV geometry verification
 verify: test
     ./dist/artery verify
+    ./dist/artery-sdk check --sdk sdk --target studio/src
     node pipelines/check-geometry.mjs
 
 # Serve Artery Studio locally on http://localhost:4888

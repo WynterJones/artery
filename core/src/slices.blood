@@ -35,7 +35,7 @@ pub const EVT_AIRSTRIKE: u8 = 5u8
 pub const EVT_NITRO: u8 = 6u8
 
 // Flat snapshot strides across WASM TypedArray boundary (zero GC!)
-pub const UNIT_STRIDE: u64 = 16u64
+pub const UNIT_STRIDE: u64 = 18u64
 pub const PROJ_STRIDE: u64 = 8u64
 pub const EVT_STRIDE: u64  = 8u64
 
@@ -46,6 +46,7 @@ pub struct SimUnit {
     pub team: u8
     pub kind: u8
     pub x: i32          // Q16.16 meters
+    pub y: i32          // Q16.16 3D terrain/ramp elevation meters
     pub z: i32          // Q16.16 meters
     pub vx: i32         // Q16.16 m/s (vehicle momentum in Slice 02)
     pub vz: i32
@@ -74,6 +75,7 @@ pub struct SimUnit {
     pub target_idx: i32 // -1 = none
     pub hit_pending: bool
     pub scale_q: i32
+    pub cover_pct: i32  // 0..75 tactical cover damage mitigation
 }
 
 @derive(Copy)
@@ -130,6 +132,9 @@ pub struct EngineWorld {
     pub wave_num: u32
     pub veh_in: VehicleInput
     pub vfx: ParticleSystem
+    pub level_hf: HeightField3D
+    pub level_nav: NavFlowField
+    pub level_zones: Vec<TriggerZone3D>
 }
 
 fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_4096: i32, scale_milli: i32) -> SimUnit {
@@ -169,6 +174,7 @@ fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_40
         team: team,
         kind: kind,
         x: milli_to_q(xm_milli),
+        y: 0,
         z: milli_to_q(zm_milli),
         vx: 0,
         vz: 0,
@@ -197,6 +203,7 @@ fn make_unit(h: Handle, team: u8, kind: u8, xm_milli: i32, zm_milli: i32, yaw_40
         target_idx: -1,
         hit_pending: false,
         scale_q: milli_to_q(scale_milli),
+        cover_pct: 0,
     }
 }
 
@@ -216,6 +223,9 @@ pub fn world_new(seed: u32, slice_id: u32) -> EngineWorld {
         wave_num: 1u32,
         veh_in: VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 },
         vfx: vfx_new(seed),
+        level_hf: nav_heightfield_new(),
+        level_nav: nav_flowfield_new(),
+        level_zones: Vec.new<TriggerZone3D>(),
     }
     world_reset(mut w, seed, slice_id)
     w
@@ -251,8 +261,23 @@ pub fn world_reset(mut w: EngineWorld, seed: u32, slice_id: u32) {
     w.wave_num = 1u32
     w.veh_in = VehicleInput { throttle: 0, steer: 0, boost: false, fire: false, aim_x_q: 8 * ONE, aim_z_q: 0 }
     vfx_reset_for_slice(mut w.vfx, slice_id)
+    w.level_hf = nav_heightfield_new()
+    nav_clear_obstacles(mut w.level_nav)
+    w.level_zones.clear()
 
     if slice_id == SLICE_OVERPASS_RTS {
+        // Slice 01 tactical sandbag/barricade vanguard cover zone (-15.5m..-11.0m, 25% damage mitigation)
+        w.level_zones.push(TriggerZone3D {
+            kind: ZONE_KIND_COVER,
+            tag: 101,
+            min_x_q: milli_to_q(-15500),
+            min_y_q: milli_to_q(-500),
+            min_z_q: milli_to_q(-5800),
+            max_x_q: milli_to_q(-11000),
+            max_y_q: milli_to_q(2500),
+            max_z_q: milli_to_q(5800),
+            value_pct: 25,
+        })
         // Slice 01: Monumental 72m x 20.4m 4-Lane Overpass — 1 M41 Bulldog Tank + 3 SCAR-H Marines vs All 4 Demon Species!
         let _t0 = spawn_world_unit(mut w, 0u8, KIND_TANK,   -9500,     0,    0,  980)
         let _m1 = spawn_world_unit(mut w, 0u8, KIND_MARINE,-12400, -3400,    0, 1040)
@@ -267,6 +292,11 @@ pub fn world_reset(mut w: EngineWorld, seed: u32, slice_id: u32) {
         let _d3 = spawn_world_unit(mut w, 1u8, KIND_WARLOCK,  12800, -2200, 2048, 1040)
         let _d4 = spawn_world_unit(mut w, 1u8, KIND_OVERLORD, 14600,   200, 2048, 1140)
     } else {
+        // Slice 02 3D Elevation Causeway Ramp (z = +3.3m..+6.6m, x = -9.5m..+2.5m, y = 0.72m) & Volcanic Fumarole NavMesh Obstacles!
+        nav_add_ramp(mut w.level_hf, -9500, -6200, -800, 2500, 3300, 6600, 720)
+        nav_add_obstacle_milli(mut w.level_nav, -3550, -4050, -1250, -1750)
+        nav_add_obstacle_milli(mut w.level_nav,  4250,  1550,  6550,  3850)
+
         // Slice 02: Iron Canyon Tank Blitz — Heavy Hero M41 Interceptor Tank vs 4-Species Canyon Demon Pack!
         let t0 = spawn_world_unit(mut w, 0u8, KIND_TANK, -11500, 0, 0, 1040)
         w.units[t0.to_u64()].hp = 1200
@@ -450,7 +480,9 @@ fn fire_marine_round(mut w: EngineWorld, u_idx: u64, t_idx: u64) {
     vfx_spawn_muzzle_blast(mut w.vfx, q_to_f32(mx), 1.26f32, q_to_f32(mz), q_to_f32(dir_x), q_to_f32(dir_z), 0.55f32)
 
     if w.units[t_idx].alive {
-        w.units[t_idx].hp = qmax(0, w.units[t_idx].hp - u.dmg)
+        let cov = w.units[t_idx].cover_pct
+        let eff_dmg = qmax(1, (u.dmg * (100 - cov)) / 100)
+        w.units[t_idx].hp = qmax(0, w.units[t_idx].hp - eff_dmg)
         w.units[t_idx].flash_q = milli_to_q(480)
         if w.units[t_idx].hp <= 0 {
             w.units[t_idx].alive = false
@@ -602,9 +634,12 @@ pub fn world_step(mut w: EngineWorld) {
             // Smooth traction drift blend
             w.units[0u64].vx = (w.units[0u64].vx * 7 + des_vx * 3) / 10
             w.units[0u64].vz = (w.units[0u64].vz * 7 + des_vz * 3) / 10
-            let (nx, nz) = clamp_arena(w.slice_id, KIND_TANK, w.units[0u64].x + w.units[0u64].vx, w.units[0u64].z + w.units[0u64].vz)
+            let (cx0, cz0) = clamp_arena(w.slice_id, KIND_TANK, w.units[0u64].x + w.units[0u64].vx, w.units[0u64].z + w.units[0u64].vz)
+            let (nx, nz) = nav_slide_obstacles_q(w.level_nav, cx0, cz0, w.units[0u64].radius_q)
             w.units[0u64].x = nx
             w.units[0u64].z = nz
+            w.units[0u64].y = nav_sample_height_q(w.level_hf, nx, nz)
+            nav_build_flow_field(mut w.level_nav, nx, nz)
 
             if inp.boost && (w.tick % 4u32 == 0u32) {
                 vfx_spawn_nitro_jet(mut w.vfx, q_to_f32(nx), 0.55f32, q_to_f32(nz), q_to_f32(-fwd_x), q_to_f32(-fwd_z))
@@ -703,8 +738,8 @@ pub fn world_step(mut w: EngineWorld) {
                     let tu = tgt_i.to_u64()
                     let reach = w.units[i].range_q + w.units[tu].radius_q + milli_to_q(850)
                     if qdist(w.units[i].x, w.units[i].z, w.units[tu].x, w.units[tu].z) <= reach {
-                        let raw_d = w.units[i].dmg
-                        let fdmg = if w.units[tu].kind == KIND_TANK { (raw_d * 65) / 100 } else { raw_d }
+                        let raw_d = (w.units[i].dmg * (100 - w.units[tu].cover_pct)) / 100
+                        let fdmg = if w.units[tu].kind == KIND_TANK { (raw_d * 65) / 100 } else { qmax(1, raw_d) }
                         w.units[tu].hp = qmax(0, w.units[tu].hp - fdmg)
                         w.units[tu].flash_q = ONE
                         push_evt(mut w, EVT_AXE_CLEAVE, q_to_f32(w.units[i].x), q_to_f32(w.units[tu].x), q_to_f32(w.units[i].z), q_to_f32(w.units[tu].z), ang_4096_to_rad(w.units[i].yaw), fdmg.to_f32(), 0.0f32)
@@ -803,13 +838,26 @@ pub fn world_step(mut w: EngineWorld) {
                 continue
             }
 
-            // Chase into range
+            // Chase into range (blend BFS flow-field direction around obstacles when obstacles exist!)
+            let chase_yaw = if w.level_nav.obstacles.len() > 0u64 && tu == 0u64 && d > milli_to_q(3200) {
+                let (fx_q, fz_q) = nav_sample_flow_q(w.level_nav, w.units[i].x, w.units[i].z)
+                if fx_q != 0 || fz_q != 0 {
+                    qatan2_4096(fz_q, fx_q)
+                } else {
+                    aim
+                }
+            } else {
+                aim
+            }
             let turn_step = if w.units[i].kind == KIND_TANK { 34 } else { 95 }
-            w.units[i].yaw = ang_turn_toward(w.units[i].yaw, aim, turn_step)
+            w.units[i].yaw = ang_turn_toward(w.units[i].yaw, chase_yaw, turn_step)
             let step = w.units[i].spd / 60
-            let (nx, nz) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(aim), step), w.units[i].z + qmul(qsin_4096(aim), step))
-            w.units[i].x = nx
-            w.units[i].z = nz
+            let (cx1, cz1) = clamp_arena(w.slice_id, w.units[i].kind, w.units[i].x + qmul(qcos_4096(chase_yaw), step), w.units[i].z + qmul(qsin_4096(chase_yaw), step))
+            let (nx, nz) = nav_slide_obstacles_q(w.level_nav, cx1, cz1, w.units[i].radius_q)
+            if nav_slope_walkable(w.level_hf, w.units[i].x, w.units[i].z, nx, nz) {
+                w.units[i].x = nx
+                w.units[i].z = nz
+            }
             w.units[i].anim_state = ANIM_RUN
             i = i + 1u64
             continue
@@ -899,6 +947,15 @@ pub fn resolve_artery_hull_collisions(mut w: EngineWorld) {
         }
         pass = pass + 1
     }
+    let k_elev: u64 = 0u64
+    while k_elev < w.units.len() {
+        let (sx, sz) = nav_slide_obstacles_q(w.level_nav, w.units[k_elev].x, w.units[k_elev].z, w.units[k_elev].radius_q)
+        w.units[k_elev].x = sx
+        w.units[k_elev].z = sz
+        w.units[k_elev].y = nav_sample_height_q(w.level_hf, sx, sz)
+        w.units[k_elev].cover_pct = nav_cover_reduction_pct(w.level_zones.view_of(), sx, w.units[k_elev].y, sz)
+        k_elev = k_elev + 1u64
+    }
 }
 
 pub fn world_checksum(w: EngineWorld) -> u32 {
@@ -911,6 +968,7 @@ pub fn world_checksum(w: EngineWorld) -> u32 {
         let u = w.units[i]
         h = hash_mix(h, if u.alive { 1u32 } else { 0u32 })
         h = hash_i32(h, u.x)
+        h = hash_i32(h, u.y)
         h = hash_i32(h, u.z)
         h = hash_i32(h, u.hp)
         h = hash_i32(h, u.yaw)
@@ -944,6 +1002,8 @@ pub fn world_copy_units(w: EngineWorld, mut out: [f32]) -> u32 {
         out[base + 13u64] = q_to_f32(u.flash_q)
         out[base + 14u64] = if u.selected { 1.0f32 } else { 0.0f32 }
         out[base + 15u64] = u.target_idx.to_f32()
+        out[base + 16u64] = q_to_f32(u.y)
+        out[base + 17u64] = u.cover_pct.to_f32()
         written = written + 1u32
         i = i + 1u64
     }

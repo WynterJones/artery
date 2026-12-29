@@ -3,8 +3,10 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=cdd77fabb8';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=cdd77fabb8';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=b74068edf1';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=b74068edf1';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=b74068edf1';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=b74068edf1';
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
@@ -44,7 +46,11 @@ export function mountArteryStudioUI({
   pipeline,
   getBlood,
   getAudio,
+  getMusic,
   getDialogue,
+  getInput,
+  getNet,
+  getReplay,
   systems,
   onPersistSettings,
   onSelectSlice,
@@ -309,21 +315,35 @@ export function mountArteryStudioUI({
         <div class="sd-filters" role="group" aria-label="Mesh Shading Mode">
           ${modes.map(([m, lbl]) => `<button type="button" data-md="${m}" class="${pipeline.meshDebugMode === Number(m) ? 'active' : ''}">${lbl}</button>`).join('')}
         </div>
-        <button type="button" id="sd-exit-tt" class="${pipeline.inspectedModelId ? 'active' : ''}">${pipeline.inspectedModelId ? 'Exit Stage' : 'In Slice'}</button>
+        <div class="sd-filters">
+          <button type="button" id="sd-crowd-btn" class="${pipeline.crowdBenchmarkEnabled ? 'active' : ''}" title="200-Unit Hardware-Instanced Skinned Crowd Benchmark">200x</button>
+          <button type="button" id="sd-exit-tt" class="${pipeline.inspectedModelId ? 'active' : ''}">${pipeline.inspectedModelId ? 'Slice' : 'Stage'}</button>
+        </div>
       `;
       subbarEl.querySelectorAll('[data-md]').forEach((b) => {
         b.addEventListener('click', () => {
           if (!pipeline.inspectedModelId) pipeline.inspectedModelId = pipeline.models[1].id;
+          pipeline.crowdBenchmarkEnabled = false;
           pipeline.meshDebugMode = Number(b.dataset.md);
           notifyLayout();
           render();
         });
+      });
+      $('#sd-crowd-btn').addEventListener('click', () => {
+        pipeline.crowdBenchmarkEnabled = !pipeline.crowdBenchmarkEnabled;
+        if (pipeline.crowdBenchmarkEnabled) {
+          pipeline.inspectedModelId = null;
+          pipeline.meshDebugMode = 0;
+        }
+        notifyLayout();
+        render();
       });
       $('#sd-exit-tt').addEventListener('click', () => {
         if (pipeline.inspectedModelId) {
           pipeline.inspectedModelId = null;
           pipeline.meshDebugMode = 0;
         } else {
+          pipeline.crowdBenchmarkEnabled = false;
           pipeline.inspectedModelId = pipeline.models[1].id;
         }
         notifyLayout();
@@ -331,14 +351,24 @@ export function mountArteryStudioUI({
       });
     } else if (activeTab === 'audio') {
       const aud = getAudio();
+      const mus = getMusic ? getMusic() : null;
       const ambOn = aud ? aud.ambienceEnabled : true;
+      const musOn = mus ? mus.enabled : true;
       subbarEl.innerHTML = `
         <div class="sd-filters">
-          <button type="button" id="sd-aud-amb" class="${ambOn ? 'active' : ''}">${ambOn ? 'Ambience On' : 'Ambience Off'}</button>
+          <button type="button" id="sd-aud-mus" class="${musOn ? 'active' : ''}">${musOn ? '3-Stem On' : '3-Stem Off'}</button>
+          <button type="button" id="sd-aud-amb" class="${ambOn ? 'active' : ''}">${ambOn ? 'Amb On' : 'Amb Off'}</button>
           <button type="button" id="sd-aud-loop" class="${pipeline.audioOpts.loop ? 'active' : ''}">Loop</button>
         </div>
         <button type="button" id="sd-aud-play" class="active">Play</button>
       `;
+      $('#sd-aud-mus').addEventListener('click', () => {
+        const curAud = getAudio();
+        if (curAud) curAud.unlock();
+        const m = getMusic ? getMusic() : null;
+        if (m) m.toggle();
+        render();
+      });
       $('#sd-aud-amb').addEventListener('click', () => {
         const curAud = getAudio();
         if (curAud) {
@@ -370,13 +400,13 @@ export function mountArteryStudioUI({
         if (onTriggerDialogue) onTriggerDialogue(d);
       });
     } else if (activeTab === 'systems') {
-      const views = [['profiles', 'Profiles'], ['armory', 'Armory'], ['save', 'Save']];
+      const views = [['profiles', 'Profiles'], ['armory', 'Armory'], ['input', 'Input'], ['net', 'Net/QR'], ['save', 'Save']];
       const pulsing = performance.now() < savePulseUntil;
       subbarEl.innerHTML = `
         <div class="sd-filters" role="group" aria-label="Game Systems">
           ${views.map(([v, lbl]) => `<button type="button" data-sysv="${v}" class="${activeSystemsView === v ? 'active' : ''}">${lbl}</button>`).join('')}
         </div>
-        <span id="sd-save-pill" class="sd-save-pill${pulsing ? ' is-saving' : ''}">${pulsing ? 'SAVED ●' : 'AUTOSAVE'}</span>
+        <span id="sd-save-pill" class="sd-save-pill${pulsing ? ' is-saving' : ''}">${pulsing ? 'SAVED ●' : 'SAVE'}</span>
       `;
       subbarEl.querySelectorAll('[data-sysv]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -518,6 +548,34 @@ export function mountArteryStudioUI({
             },
           );
         });
+      } else if (activeSystemsView === 'input') {
+        const inp = getInput ? getInput() : null;
+        const dev = inp ? inp.device.toUpperCase() : 'KEYBOARD';
+        const gpTitle = inp && inp.gamepadConnected ? inp.gamepadName : 'Keyboard & Mouse Ready';
+        makePresetButton('IN', `Active: ${dev}`, gpTitle, true, () => {});
+        for (const [act, label] of [['confirm', 'Confirm / Fire'], ['ability', 'Airstrike / Salvo'], ['boost', 'Nitro / Attack-Move'], ['camera', 'Camera Toggle']]) {
+          const glyph = inp ? inp.getGlyph(act) : act.toUpperCase();
+          makePresetButton(glyph, label, 'Click to rebind key', false, () => {
+            if (!inp) return;
+            inp.beginRebind(act, () => render());
+            render();
+          });
+        }
+      } else if (activeSystemsView === 'net') {
+        const net = getNet ? getNet() : null;
+        const rep = getReplay ? getReplay() : null;
+        const code = net && net.roomCode ? net.roomCode : 'OFFLINE';
+        const peers = net ? net.peerCount : 1;
+        makePresetButton('P2P', `Room: ${code}`, net && net.connected ? `${peers} Peer(s) · ${net.transport} · Desync ${net.desyncCount}` : 'Host or join a 4-letter lockstep room', Boolean(net && net.connected), () => {
+          if (!net) return;
+          if (net.connected) net.leave();
+          else net.join(generateRoomCode(4));
+          render();
+        });
+        const evCnt = rep ? rep.events.length : 0;
+        const repLabel = rep && rep.recording ? 'RECORDING…' : (rep && rep.playing ? 'PLAYING REPLAY…' : `Replay Buffer (${evCnt} cmds)`);
+        const chkTxt = rep && rep.checksumOk === true ? ' · HASH VERIFIED' : (rep && rep.checksumOk === false ? ' · MISMATCH' : '');
+        makePresetButton('RPL', repLabel, `Deterministic Base64URL input log${chkTxt}`, Boolean(rep && (rep.recording || rep.playing)), () => {});
       } else {
         const rank = systems.progression.getCurrentRank();
         const prog = systems.progression;
@@ -712,18 +770,48 @@ export function mountArteryStudioUI({
     } else if (activeTab === 'audio') {
       const a = pipeline.audios.find((x) => x.id === activeAudioId) || pipeline.audios[1];
       const ao = pipeline.audioOpts;
+      const mus = getMusic ? getMusic() : null;
+      const mMode = mus ? mus.mode : 'auto';
+      const mTension = mus ? mus.tension : 0.25;
       const panFmt = (v) => (Math.abs(v) < 0.03 ? 'Center' : (v < 0 ? `${Math.round(Math.abs(v)*100)}% L` : `${Math.round(v*100)}% R`));
       detailEl.innerHTML = `
-        <div class="sd-sliders">
-          <label for="sl-apitch"><span>Pitch Rate</span><input id="sl-apitch" type="range" min="0.60" max="1.45" step="0.05" value="${ao.pitch}"><b>${ao.pitch.toFixed(2)}x</b></label>
-          <label for="sl-avol"><span>Gain Level</span><input id="sl-avol" type="range" min="0.10" max="1.00" step="0.05" value="${ao.volume}"><b>${Math.round(ao.volume*100)}%</b></label>
-          <label for="sl-apan"><span>Stereo Pan</span><input id="sl-apan" type="range" min="-0.85" max="0.85" step="0.05" value="${ao.pan}"><b>${panFmt(ao.pan)}</b></label>
+        <div class="sd-model-controls">
+          <div class="sd-ctrl-row">
+            <span class="sd-ctrl-lbl">Music</span>
+            <div class="sd-filters" role="group" aria-label="Adaptive 3-Stem Music Mode">
+              ${ARTERY_MUSIC_MODES.map((mm) => `<button type="button" data-mm="${mm.id}" class="${mMode === mm.id ? 'active' : ''}">${mm.id === 'auto' ? 'Auto' : mm.id.charAt(0).toUpperCase() + mm.id.slice(1)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="sd-sliders">
+            <label for="sl-mtens"><span>War Tension</span><input id="sl-mtens" type="range" min="0" max="1" step="0.05" value="${mTension}"><b>${Math.round(mTension*100)}%</b></label>
+            <label for="sl-apitch"><span>Foley Pitch</span><input id="sl-apitch" type="range" min="0.60" max="1.45" step="0.05" value="${ao.pitch}"><b>${ao.pitch.toFixed(2)}x</b></label>
+            <label for="sl-avol"><span>Foley Gain</span><input id="sl-avol" type="range" min="0.10" max="1.00" step="0.05" value="${ao.volume}"><b>${Math.round(ao.volume*100)}%</b></label>
+            <label for="sl-apan"><span>Stereo Pan</span><input id="sl-apan" type="range" min="-0.85" max="0.85" step="0.05" value="${ao.pan}"><b>${panFmt(ao.pan)}</b></label>
+          </div>
         </div>
         <div class="sd-wave-box">
           <div class="sd-slider-head"><span>MASTER BUS · <b>${a.name}</b></span><span>48 kHz Opus</span></div>
           <canvas id="sd-wave-cv" width="268" height="44"></canvas>
         </div>
       `;
+      detailEl.querySelectorAll('[data-mm]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const curAud = getAudio();
+          if (curAud) curAud.unlock();
+          const m = getMusic ? getMusic() : null;
+          if (m) {
+            m.setEnabled(true);
+            m.setMode(b.dataset.mm);
+          }
+          render();
+        });
+      });
+      $('#sl-mtens').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        const m = getMusic ? getMusic() : null;
+        if (m) { m.setMode('auto'); m.setTension(val); }
+        e.target.nextElementSibling.textContent = `${Math.round(val*100)}%`;
+      });
       $('#sl-apitch').addEventListener('input', (e) => {
         ao.pitch = parseFloat(e.target.value);
         e.target.nextElementSibling.textContent = `${ao.pitch.toFixed(2)}x`;
@@ -872,6 +960,69 @@ export function mountArteryStudioUI({
           const aud = getAudio ? getAudio() : null;
           if (aud) { aud.unlock(); aud.playUi('deploy_comms', { volume: 0.50 }); }
           prog.addXp(120, 'studio_sim');
+          render();
+        });
+      } else if (activeSystemsView === 'input') {
+        const inp = getInput ? getInput() : null;
+        const rumbleOn = inp ? inp.rumbleEnabled : true;
+        const tsOn = inp ? inp._touchForceShow : false;
+        detailEl.innerHTML = `
+          <div class="sd-model-controls">
+            <div class="sd-filters">
+              <button type="button" id="sd-inp-rumble" class="${rumbleOn ? 'active' : ''}">${rumbleOn ? 'Rumble On' : 'Rumble Off'}</button>
+              <button type="button" id="sd-inp-ts" class="${tsOn ? 'active' : ''}">${tsOn ? 'Twin-Stick On' : 'Twin-Stick HUD'}</button>
+              <button type="button" id="sd-inp-rst">Default Keys</button>
+            </div>
+          </div>
+        `;
+        $('#sd-inp-rumble').addEventListener('click', () => {
+          if (inp) inp.setRumbleEnabled(!inp.rumbleEnabled);
+          render();
+        });
+        $('#sd-inp-ts').addEventListener('click', () => {
+          if (inp) inp.setTouchTwinStickVisible(!inp._touchForceShow);
+          render();
+        });
+        $('#sd-inp-rst').addEventListener('click', () => {
+          if (inp) inp.resetKeyBindings();
+          render();
+        });
+      } else if (activeSystemsView === 'net') {
+        const net = getNet ? getNet() : null;
+        const rep = getReplay ? getReplay() : null;
+        const bl = getBlood();
+        const isConn = Boolean(net && net.connected);
+        const shareUrl = net && isConn ? net.getShareUrl() : window.location.href;
+        const qrHtml = isConn ? `<div style="display:flex;align-items:center;gap:10px;margin:4px 0;">${renderQrSvg(shareUrl, 84)}<dl class="sd-kv" style="margin:0;flex:1;"><dt>Room Code</dt><dd><code>${net.roomCode}</code> (${net.peerCount}P)</dd><dt>Checksum</dt><dd><code>0x${(bl ? bl.checksum() : 0).toString(16).toUpperCase()}</code></dd></dl></div>` : '';
+        detailEl.innerHTML = `
+          <div class="sd-model-controls">
+            ${qrHtml}
+            <div class="sd-filters">
+              <button type="button" id="sd-net-host" class="${isConn ? 'active' : ''}">${isConn ? `Leave ${net.roomCode}` : 'Open Co-Op Room'}</button>
+              <button type="button" id="sd-rep-rec" class="${rep && rep.recording ? 'active' : ''}">${rep && rep.recording ? 'Stop Rec' : 'Rec Replay'}</button>
+              <button type="button" id="sd-rep-play" class="${rep && rep.playing ? 'active' : ''}" ${rep && rep.events.length ? '' : 'disabled'}>Play Replay</button>
+            </div>
+          </div>
+        `;
+        $('#sd-net-host').addEventListener('click', () => {
+          if (!net) return;
+          if (net.connected) net.leave();
+          else net.join(generateRoomCode(4));
+          render();
+        });
+        $('#sd-rep-rec').addEventListener('click', () => {
+          if (!rep || !bl) return;
+          if (rep.recording) {
+            rep.stopRecording(bl.tick(), bl.checksum());
+          } else {
+            bl.reset(bl.sliceId, bl.seed);
+            rep.startRecording(bl.seed, bl.sliceId);
+          }
+          render();
+        });
+        $('#sd-rep-play').addEventListener('click', () => {
+          if (!rep || !bl) return;
+          rep.startPlayback((seed, sliceId) => onSelectSlice(sliceId, seed));
           render();
         });
       } else {
@@ -1144,8 +1295,8 @@ export function mountArteryStudioUI({
     fpsEl.style.color = pipeline.fps >= 55 ? '#4ade80' : pipeline.fps >= 35 ? '#fbbf24' : '#f87171';
     $('#fps-ms').textContent = `${pipeline.avgMs.toFixed(1)} ms`;
     const st = pipeline.frameStats;
-    $('#st-pts').textContent = `${st.particles.toLocaleString()} pts`;
-    $('#st-drw').textContent = `${st.draws} draws`;
+    $('#st-pts').textContent = st.instancedUnits > 0 ? `${st.instancedUnits} crowd` : `${st.particles.toLocaleString()} pts`;
+    $('#st-drw').textContent = `${st.draws} draws${st.culled > 0 ? ` (${st.culled} cull)` : ''}`;
     $('#st-tri').textContent = `${(st.tris / 1000).toFixed(1)}k tris`;
     $('#st-res').textContent = `${st.resScale.toFixed(2)}x`;
     const fxCountEl = $('#sd-fx-count');

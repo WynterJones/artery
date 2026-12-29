@@ -240,3 +240,41 @@ test "artery_dialogue_branching_flags_barks_and_codec_blips" {
         vid = vid + 1u32
     }
 }
+
+test "artery_3d_elevation_ramps_bfs_flow_field_and_cover_zones" {
+    let hf = nav_heightfield_new()
+    nav_add_ramp(mut hf, -8000, -4000, 2000, 6000, 2000, 6000, 1000)
+    // Flat floor outside ramp
+    assert(nav_sample_height_q(hf, 0, 0) == 0)
+    // Halfway up western ramp (-6.0m -> 0.50m)
+    let mid_y = nav_sample_height_q(hf, milli_to_q(-6000), milli_to_q(4000))
+    assert(mid_y >= milli_to_q(495) && mid_y <= milli_to_q(505))
+    // Peak plateau (0.0m -> 1.00m)
+    assert(nav_sample_height_q(hf, 0, milli_to_q(4000)) == ONE)
+    // Walkable gentle 1:4 grade vs unwalkable vertical cliff step
+    assert(nav_slope_walkable(hf, milli_to_q(-8000), milli_to_q(4000), milli_to_q(-7500), milli_to_q(4000)))
+
+    // 64x32 BFS flow-field routes cleanly around a central wall blocking (-1m..+1m, -4m..+4m)
+    let ff = nav_flowfield_new()
+    nav_add_obstacle_milli(mut ff, -1000, -4000, 1000, 4000)
+    nav_build_flow_field(mut ff, milli_to_q(-8000), 0)
+    // An agent East of the wall at (+3m, 0m) must receive a non-zero lateral Z deflection to go around the wall!
+    let (fx, fz) = nav_sample_flow_q(ff, milli_to_q(3000), 0)
+    assert(fx != 0 || fz != 0)
+    // Obstacle capsule sliding pushes a unit at (0, 0) cleanly outside the wall
+    let (sx, _sz) = nav_slide_obstacles_q(ff, milli_to_q(900), 0, milli_to_q(600))
+    assert(sx >= milli_to_q(1590))
+
+    // 3D Tactical Cover Zone query
+    let zones = Vec.new<TriggerZone3D>()
+    zones.push(TriggerZone3D {
+        kind: ZONE_KIND_COVER,
+        tag: 7,
+        min_x_q: -4 * ONE, min_y_q: -ONE, min_z_q: -4 * ONE,
+        max_x_q:  4 * ONE, max_y_q:  2 * ONE, max_z_q:  4 * ONE,
+        value_pct: 35,
+    })
+    assert(nav_cover_reduction_pct(zones.view_of(), 0, 0, 0) == 35)
+    assert(nav_cover_reduction_pct(zones.view_of(), 10 * ONE, 0, 0) == 0)
+    assert(nav_query_trigger_tag(zones.view_of(), ZONE_KIND_COVER, 0, 0, 0) == 7)
+}

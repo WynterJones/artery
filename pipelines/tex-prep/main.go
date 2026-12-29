@@ -1,8 +1,9 @@
-// artery-tex-prep — Artery 3D Character Albedo Edge-Bleed, Normal-Map & Auto-UV Calibrator (Go CLI)
+// artery-tex-prep — Artery 3D Character Albedo Edge-Bleed, Normal-Map, ORM PBR & Auto-UV Calibrator (Go CLI)
 // Converts a white-background (#FFFFFF) character reference render into:
-//   1. <out>/<name>_uv.jpg   — 512x512 border-flood-masked Voronoi-dilated UV albedo (zero white seam halo!)
-//   2. <out>/<name>_uv_n.jpg — 512x512 multi-scale Sobel tangent-space normal map for gritty PS2 surface relief
-//   3. <out>/<name>_uv.json  — Exact normalized silhouette bbox [uMin, uMax, yTop, yBot] for Baku Pixel-Match UVs
+//   1. <out>/<name>_uv.jpg     — 512x512 border-flood-masked Voronoi-dilated UV albedo (zero white seam halo!)
+//   2. <out>/<name>_uv_n.jpg   — 512x512 multi-scale Sobel tangent-space normal map for gritty PS2 surface relief
+//   3. <out>/<name>_uv_orm.jpg — 512x512 channel-packed glTF PBR ORM map (R=Cavity AO, G=Roughness, B=Metallic)
+//   4. <out>/<name>_uv.json    — Exact normalized silhouette bbox [uMin, uMax, yTop, yBot] for Baku Pixel-Match UVs
 package main
 
 import (
@@ -45,7 +46,16 @@ func main() {
 	outDir := flag.String("out", ".", "Output texture directory")
 	size := flag.Int("size", 512, "Output square texture resolution")
 	uvSheet := flag.Bool("uv-sheet", false, "Input is already a full 360 UV texture sheet (skip white-border flood mask)")
+	batchOrmDir := flag.String("batch-orm", "", "Generate <base>_orm.jpg maps for all *_uv.jpg / base textures in directory")
 	flag.Parse()
+
+	if *batchOrmDir != "" {
+		if err := generateBatchOrm(*batchOrmDir); err != nil {
+			fmt.Fprintf(os.Stderr, "batch-orm failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *inPath == "" || *name == "" {
 		fmt.Fprintln(os.Stderr, "usage: artery-tex-prep --in <ref.jpg> --name <asset> --out <texDir>")
@@ -288,6 +298,16 @@ func main() {
 	_ = jpeg.Encode(nf, normImg, &jpeg.Options{Quality: 88})
 	nf.Close()
 
+	ormImg := buildOrmFromRgba(albedoImg, luma, w, h)
+	ormOut := filepath.Join(*outDir, *name+"_uv_orm.jpg")
+	of, err := os.Create(ormOut)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "write orm: %v\n", err)
+		os.Exit(1)
+	}
+	_ = jpeg.Encode(of, ormImg, &jpeg.Options{Quality: 88})
+	of.Close()
+
 	meta := UvMeta{
 		Name: *name,
 		BBox: [4]float64{
@@ -299,6 +319,123 @@ func main() {
 	}
 	mb, _ := json.MarshalIndent(meta, "", "  ")
 	_ = os.WriteFile(filepath.Join(*outDir, *name+"_uv.json"), append(mb, '\n'), 0o644)
-	fmt.Printf("OK artery-tex-prep · %s -> bbox=[%.4f, %.4f, %.4f, %.4f]\n",
+	fmt.Printf("OK artery-tex-prep · %s -> uv+normal+orm · bbox=[%.4f, %.4f, %.4f, %.4f]\n",
 		*name, meta.BBox[0], meta.BBox[1], meta.BBox[2], meta.BBox[3])
+}
+
+func buildOrmFromRgba(img image.Image, optLuma []float64, w, h int) *image.RGBA {
+	luma := optLuma
+	if len(luma) != w*h {
+		luma = make([]float64, w*h)
+		b := img.Bounds()
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				r16, g16, b16, _ := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
+				luma[y*w+x] = (0.299*float64(r16>>8) + 0.587*float64(g16>>8) + 0.114*float64(b16>>8)) / 255.0
+			}
+		}
+	}
+	at := func(x, y int) float64 {
+		if x < 0 {
+			x = 0
+		} else if x >= w {
+			x = w - 1
+		}
+		if y < 0 {
+			y = 0
+		} else if y >= h {
+			y = h - 1
+		}
+		return luma[y*w+x]
+	}
+
+	orm := image.NewRGBA(image.Rect(0, 0, w, h))
+	b := img.Bounds()
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			r16, g16, b16, _ := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
+			rf, gf, bf := float64(r16>>8)/255.0, float64(g16>>8)/255.0, float64(b16>>8)/255.0
+			cL := at(x, y)
+			// Multi-radius neighborhood average for cavity Ambient Occlusion (R channel)
+			avg := (at(x-2, y) + at(x+2, y) + at(x, y-2) + at(x, y+2) +
+				at(x-4, y-4) + at(x+4, y-4) + at(x-4, y+4) + at(x+4, y+4)) / 8.0
+			cavity := math.Max(0, avg-cL)
+			ao := math.Max(0.28, math.Min(1.0, 1.0-cavity*2.6-math.Max(0, 0.22-cL)*0.9))
+
+			// Chroma saturation distinguishes painted steel/brass/gunmetal vs matte dirt/cloth/stone
+			maxC := math.Max(rf, math.Max(gf, bf))
+			minC := math.Min(rf, math.Min(gf, bf))
+			sat := 0.0
+			if maxC > 1e-4 {
+				sat = (maxC - minC) / maxC
+			}
+			// Cool low-saturation bright armor or warm gold/brass -> elevated metallic & lower roughness
+			isGold := rf > 0.55 && gf > 0.40 && bf < 0.32 && sat > 0.35
+			isSteel := sat < 0.22 && cL > 0.26 && cL < 0.82
+			metal := 0.06
+			if isGold {
+				metal = 0.78
+			} else if isSteel {
+				metal = 0.42
+			}
+			rough := math.Max(0.22, math.Min(0.94, 0.76-cL*0.24+cavity*0.65-metal*0.28))
+
+			orm.SetRGBA(x, y, color.RGBA{
+				R: clampU8(ao * 255.0),
+				G: clampU8(rough * 255.0),
+				B: clampU8(metal * 255.0),
+				A: 255,
+			})
+		}
+	}
+	return orm
+}
+
+func generateBatchOrm(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	count := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		fn := e.Name()
+		if filepath.Ext(fn) != ".jpg" {
+			continue
+		}
+		base := fn[:len(fn)-4]
+		if len(base) > 2 && base[len(base)-2:] == "_n" {
+			continue
+		}
+		if len(base) > 4 && base[len(base)-4:] == "_orm" {
+			continue
+		}
+		srcPath := filepath.Join(dir, fn)
+		f, err := os.Open(srcPath)
+		if err != nil {
+			return err
+		}
+		img, _, err := image.Decode(f)
+		f.Close()
+		if err != nil {
+			return fmt.Errorf("decode %s: %w", srcPath, err)
+		}
+		bd := img.Bounds()
+		orm := buildOrmFromRgba(img, nil, bd.Dx(), bd.Dy())
+		outPath := filepath.Join(dir, base+"_orm.jpg")
+		of, err := os.Create(outPath)
+		if err != nil {
+			return err
+		}
+		if err := jpeg.Encode(of, orm, &jpeg.Options{Quality: 86}); err != nil {
+			of.Close()
+			return err
+		}
+		of.Close()
+		count++
+	}
+	fmt.Printf("OK artery-tex-prep --batch-orm · generated %d *_orm.jpg maps in %s\n", count, dir)
+	return nil
 }

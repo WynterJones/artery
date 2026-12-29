@@ -46,11 +46,11 @@ export const LIGHTING_RIGS = [
 
 export const MODEL_CATALOG = [
   { id: 'tank',          code: 'M1', name: 'M41 Bulldog Light Tank',       tag: '360° Independent Turret + 90mm Breech Recoil + Hull Rock', tris: '7,320',  size: '595 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'tank',         animModes: [[0,'Idle'],[1,'Drive'],[2,'Fire']] },
-  { id: 'marine',        code: 'M2', name: 'Armored Marine + SCAR-H',      tag: 'Rodin Gen-2 Quad + 1024px UV Bake + 2-Bone Arm IK Grip',   tris: '11,024', size: '531 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'marine',       animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
-  { id: 'hellbrute',     code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Rodin Gen-2 Quad + 1024px UV Bake + 1:1 Fist Cleave',      tris: '9,507',  size: '530 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'hellbrute',    animModes: [[0,'Idle'],[1,'Run'],[2,'Attack'],[7,'Cheer']] },
-  { id: 'gore_stalker',  code: 'M4', name: 'Gore-Stalker Hellhound',       tag: 'Rodin Gen-2 Quad · 4 Articulated Limbs + Whipping Tail',   tris: '6,799',  size: '200 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'goreStalker',  animModes: [[0,'Idle'],[1,'Run'],[2,'Pounce'],[7,'Howl']] },
-  { id: 'demon_warlock', code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Rodin Gen-2 Quad · Levitating Caster + 2-Tier Robe Chain', tris: '7,590',  size: '210 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'demonWarlock', animModes: [[0,'Idle'],[1,'Glide'],[2,'Cast'],[7,'Chant']] },
-  { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Rodin Gen-2 Quad · Colossal Boss + 3D Beating Bat-Wings',  tris: '8,761',  size: '246 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[2,'Slam'],[7,'Roar']] },
+  { id: 'marine',        code: 'M2', name: 'Armored Marine + SCAR-H',      tag: 'Rodin Gen-2 Quad + 1024px UV/ORM + 2-Bone Arm IK + 9 Clips',tris: '11,024', size: '531 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'marine',       animModes: [[0,'Idle'],[1,'Run'],[3,'Strafe'],[2,'Attack'],[4,'Combo'],[5,'Dodge'],[8,'Stagger'],[7,'Cheer']] },
+  { id: 'hellbrute',     code: 'M3', name: 'Hellbrute + Molten Great-Axe', tag: 'Rodin Gen-2 Quad + 1024px UV/ORM + 1:1 Fist Cleave + 9 Clips',tris: '9,507', size: '530 KB', source: 'Rodin Gen-2 Quad + Artery Bake', rigKey: 'hellbrute',    animModes: [[0,'Idle'],[1,'Run'],[3,'Strafe'],[2,'Attack'],[4,'Combo'],[5,'Dodge'],[8,'Stagger'],[7,'Cheer']] },
+  { id: 'gore_stalker',  code: 'M4', name: 'Gore-Stalker Hellhound',       tag: 'Rodin Gen-2 Quad · 4 Articulated Limbs + Whipping Tail',   tris: '6,799',  size: '200 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'goreStalker',  animModes: [[0,'Idle'],[1,'Run'],[3,'Strafe'],[2,'Pounce'],[4,'Combo'],[5,'Dodge'],[8,'Stagger'],[7,'Howl']] },
+  { id: 'demon_warlock', code: 'M5', name: 'Abyssal Demon Warlock',        tag: 'Rodin Gen-2 Quad · Levitating Caster + 2-Tier Robe Chain', tris: '7,590',  size: '210 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'demonWarlock', animModes: [[0,'Idle'],[1,'Glide'],[3,'Strafe'],[2,'Cast'],[4,'Combo'],[5,'Dodge'],[8,'Stagger'],[7,'Chant']] },
+  { id: 'arch_demon',    code: 'M6', name: 'Winged Arch-Demon Overlord',   tag: 'Rodin Gen-2 Quad · Colossal Boss + 3D Beating Bat-Wings',  tris: '8,761',  size: '246 KB', source: 'Rodin Gen-2 Quad + Artery Bake',  rigKey: 'archDemon',    animModes: [[0,'Idle'],[1,'March'],[3,'Strafe'],[2,'Slam'],[4,'Combo'],[5,'Dodge'],[8,'Stagger'],[7,'Roar']] },
   { id: 'rifle_only',    code: 'M7', name: 'SCAR-H / M203 Assault Carbine',tag: 'CNC Receiver + EOTech Sight + AN/PEQ Laser + M203 Tube',   tris: '2,824',  size: '324 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'rifleOnly',    animModes: [] },
   { id: 'axe_only',      code: 'M8', name: 'Molten Obsidian Hell-Cleaver', tag: '2.05m Forged Demon Great-Axe + Brass Collar + Magma Edge', tris: '1,108',  size: '313 KB', source: 'Baku Blender 5.3 Profile Slab',   rigKey: 'axeOnly',      animModes: [] },
   { id: 'slot_machine',  code: 'M9', name: '1997 Lucky Brigadier War-Slot',tag: 'Backlit Vegas Marquee + 3 Emblem Drums + Lever + Radio',   tris: '10,276', size: '832 KB', source: 'Baku Blender 5.3 Hard-Surface',   rigKey: 'slotFull',     animModes: [] },
@@ -472,7 +472,8 @@ export class ArteryPipelineManager {
     this.historyMs = new Float32Array(72);
     this.histCursor = 0;
     this.histFilled = 0;
-    this.frameStats = { draws: 0, tris: 0, particles: 0, internalW: 0, internalH: 0, resScale: 1, checksum: 0 };
+    this.crowdBenchmarkEnabled = false;
+    this.frameStats = { draws: 0, tris: 0, particles: 0, culled: 0, instancedUnits: 0, internalW: 0, internalH: 0, resScale: 1, checksum: 0 };
 
     this._initGL();
   }

@@ -5,6 +5,7 @@
 // deform via hierarchical Dual-Quaternion Skinning with ZERO polygon tearing or candy-wrapper collapse.
 
 import { RIG_SPECS } from './artery-anim.js';
+import { resolveArteryBoneId } from './artery-clips.js';
 
 const RAW_READERS = {
   5120: (dv, o) => dv.getInt8(o),
@@ -102,6 +103,16 @@ export function parseGlbBuffer(buf, opts = {}) {
   }
 
   const groups = new Map();
+  let anyNativeSkin = false;
+
+  // Build skin joint -> Artery 16-bone slot remap table when glTF `skins` are present
+  const skinBoneMaps = (gltf.skins || []).map((skin) => {
+    const joints = skin.joints || [];
+    return joints.map((nodeIdx, slotIdx) => {
+      const jn = gltf.nodes && gltf.nodes[nodeIdx] ? (gltf.nodes[nodeIdx].name || '') : '';
+      return resolveArteryBoneId(jn, slotIdx);
+    });
+  });
 
   const visit = (idx, parent) => {
     const node = gltf.nodes[idx];
@@ -112,6 +123,7 @@ export function parseGlbBuffer(buf, opts = {}) {
       return;
     }
     const bone = nname.includes('__') ? nname.split('__')[0] : 'root';
+    const skinMap = (node.skin !== undefined && skinBoneMaps[node.skin]) ? skinBoneMaps[node.skin] : null;
 
     if (node.mesh !== undefined) {
       const mesh = gltf.meshes[node.mesh];
@@ -122,13 +134,25 @@ export function parseGlbBuffer(buf, opts = {}) {
         const matName = (matDef && matDef.name) ? matDef.name : 'mat_steel';
         const baseCol = (matDef && matDef.pbrMetallicRoughness && matDef.pbrMetallicRoughness.baseColorFactor)
           ? matDef.pbrMetallicRoughness.baseColorFactor : [0.75, 0.75, 0.75, 1];
-        const key = `${bone}|${matName}`;
-        if (!groups.has(key)) groups.set(key, { bone, mat: matName, baseCol, pos: [], norm: [], uv: [] });
+        const hasNativeWeights = a.JOINTS_0 !== undefined && a.WEIGHTS_0 !== undefined;
+        const key = `${bone}|${matName}|${hasNativeWeights ? 'sk' : 'raw'}`;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            bone, mat: matName, baseCol,
+            pos: [], norm: [], uv: [],
+            rawJoints: hasNativeWeights ? [] : null,
+            rawWeights: hasNativeWeights ? [] : null,
+          });
+        }
         const g = groups.get(key);
 
         const pos = readAcc(gltf, dv, binStart, a.POSITION);
         const norm = a.NORMAL !== undefined ? readAcc(gltf, dv, binStart, a.NORMAL, true) : null;
         const uv = a.TEXCOORD_0 !== undefined ? readAcc(gltf, dv, binStart, a.TEXCOORD_0, true) : null;
+        const jAcc = hasNativeWeights ? readAcc(gltf, dv, binStart, a.JOINTS_0, false) : null;
+        const wAcc = hasNativeWeights ? readAcc(gltf, dv, binStart, a.WEIGHTS_0, true) : null;
+        if (hasNativeWeights) anyNativeSkin = true;
+
         const idxs = prim.indices !== undefined ? readAcc(gltf, dv, binStart, prim.indices, false) : null;
         const n = idxs ? idxs.count : pos.count;
         const getI = (k) => idxs ? idxs.data[k] : k;
@@ -156,6 +180,25 @@ export function parseGlbBuffer(buf, opts = {}) {
             }
             if (uv) g.uv.push(uv.data[vi*2], uv.data[vi*2+1]);
             else g.uv.push(p[0]*0.5, p[2]*0.5);
+
+            if (hasNativeWeights && g.rawJoints && g.rawWeights) {
+              const jBase = vi * 4;
+              const j0 = jAcc.data[jBase], j1 = jAcc.data[jBase+1], j2 = jAcc.data[jBase+2], j3 = jAcc.data[jBase+3];
+              let w0 = wAcc.data[jBase], w1 = wAcc.data[jBase+1], w2 = wAcc.data[jBase+2], w3 = wAcc.data[jBase+3];
+              const wSum = w0 + w1 + w2 + w3;
+              if (wSum > 1e-6) {
+                w0 /= wSum; w1 /= wSum; w2 /= wSum; w3 /= wSum;
+              } else {
+                w0 = 1.0; w1 = 0; w2 = 0; w3 = 0;
+              }
+              g.rawJoints.push(
+                skinMap ? (skinMap[j0] ?? Math.min(15, j0)) : Math.min(15, j0),
+                skinMap ? (skinMap[j1] ?? Math.min(15, j1)) : Math.min(15, j1),
+                skinMap ? (skinMap[j2] ?? Math.min(15, j2)) : Math.min(15, j2),
+                skinMap ? (skinMap[j3] ?? Math.min(15, j3)) : Math.min(15, j3),
+              );
+              g.rawWeights.push(w0, w1, w2, w3);
+            }
           }
         }
       }
@@ -166,19 +209,64 @@ export function parseGlbBuffer(buf, opts = {}) {
   const scene = gltf.scenes ? gltf.scenes[gltf.scene || 0] : { nodes: [0] };
   for (const r of scene.nodes || []) visit(r, mat4Id());
 
-  const outGroups = Array.from(groups.values()).map((g) => ({
-    bone: g.bone,
-    mat: g.mat,
-    baseCol: g.baseCol,
-    positions: new Float32Array(g.pos),
-    normals: new Float32Array(g.norm),
-    uvs: new Float32Array(g.uv),
-    vertexCount: g.pos.length / 3,
-    triangles: g.pos.length / 9,
-  }));
+  // Parse embedded glTF skeletal animation clips (`STEP`, `LINEAR`, `CUBICSPLINE`) when present
+  const parsedClips = (gltf.animations || []).map((anim, animIdx) => {
+    let duration = 0;
+    const tracks = [];
+    for (const ch of anim.channels || []) {
+      const samp = anim.samplers && anim.samplers[ch.sampler];
+      if (!samp || !ch.target || ch.target.node === undefined) continue;
+      const tNode = gltf.nodes && gltf.nodes[ch.target.node];
+      const boneSlot = resolveArteryBoneId(tNode ? tNode.name : '', ch.target.node);
+      const inAcc = readAcc(gltf, dv, binStart, samp.input, false);
+      const outAcc = readAcc(gltf, dv, binStart, samp.output, true);
+      if (inAcc.count > 0) {
+        const lastT = inAcc.data[inAcc.count - 1];
+        if (lastT > duration) duration = lastT;
+      }
+      tracks.push({
+        boneSlot,
+        nodeName: tNode ? (tNode.name || '') : '',
+        path: ch.target.path,
+        interpolation: samp.interpolation || 'LINEAR',
+        times: inAcc.data,
+        values: outAcc.data,
+      });
+    }
+    return {
+      name: anim.name || `clip_${animIdx}`,
+      duration,
+      tracks,
+    };
+  });
 
-  if (rigId) {
-    assignTopologicalSkinWeights(outGroups, rigId);
+  const unriggedGroups = [];
+  const outGroups = Array.from(groups.values()).map((g) => {
+    const grp = {
+      bone: g.bone,
+      mat: g.mat,
+      baseCol: g.baseCol,
+      positions: new Float32Array(g.pos),
+      normals: new Float32Array(g.norm),
+      uvs: new Float32Array(g.uv),
+      vertexCount: g.pos.length / 3,
+      triangles: g.pos.length / 9,
+      hasNativeSkin: Boolean(g.rawJoints && g.rawWeights),
+    };
+    if (g.rawJoints && g.rawWeights) {
+      grp.joints = new Uint16Array(g.rawJoints);
+      grp.weights = new Float32Array(g.rawWeights);
+    } else {
+      unriggedGroups.push(grp);
+    }
+    return grp;
+  });
+
+  outGroups.animations = parsedClips;
+  outGroups.hasNativeSkin = anyNativeSkin;
+
+  if (rigId && unriggedGroups.length > 0) {
+    assignTopologicalSkinWeights(unriggedGroups, rigId);
   }
   return outGroups;
 }

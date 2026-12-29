@@ -1,0 +1,15 @@
+// @artery/sdk v0.5.0 — Unified Browser Runtime Barrel (`sdk/index.js`)
+// Synchronized across Artery Studio & shipping games via `artery-sdk sync` (`sdk-lock.json` SHA-256 verified).
+
+export const ARTERY_SDK_VERSION = '0.5.0';
+
+export * from './artery-audio.js';
+export * from './artery-music.js';
+export * from './artery-dialogue.js';
+export * from './artery-systems.js';
+export * from './artery-input.js';
+export * from './artery-net.js';
+export * from './artery-clips.js';
+export * from './artery-anim.js';
+export * from './artery-cull.js';
+export * from './glb-rig.js';

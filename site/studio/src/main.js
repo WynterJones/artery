@@ -2,17 +2,20 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=cdd77fabb8';
-import { ArteryAudioDirector } from './artery-audio.js?v=cdd77fabb8';
-import { ArteryRenderer } from './renderer.js?v=cdd77fabb8';
-import { mountArteryStudioUI } from './studio-ui.js?v=cdd77fabb8';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=cdd77fabb8';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=cdd77fabb8';
+import { ArteryBloodEngine } from './blood-bridge.js?v=b74068edf1';
+import { ArteryAudioDirector } from './artery-audio.js?v=b74068edf1';
+import { ArteryRenderer } from './renderer.js?v=b74068edf1';
+import { mountArteryStudioUI } from './studio-ui.js?v=b74068edf1';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=b74068edf1';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=b74068edf1';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=cdd77fabb8';
+} from './artery-systems.js?v=b74068edf1';
+import { ArteryMusicDirector } from './artery-music.js?v=b74068edf1';
+import { ArteryInput } from './artery-input.js?v=b74068edf1';
+import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=b74068edf1';
 
 const FIXED_DT = 1 / 60;
 
@@ -42,6 +45,26 @@ async function boot() {
   const studioProfiles = new ArteryCharacterRegistry(undefined, studioSave);
   const studioProgression = new ArteryProgressionSystem({
     saveManager: studioSave,
+  });
+  const studioMusic = new ArteryMusicDirector({
+    basePath: './assets/audio',
+    saveManager: studioSave,
+    volume: 0.38,
+  });
+  const studioInput = new ArteryInput({
+    saveManager: studioSave,
+  });
+  studioInput.mountTouchTwinStick(document.body);
+  const studioReplay = new ArteryReplayRecorder({ gameId: 'artery-studio' });
+  const studioNet = new ArteryNetRoom({
+    namespace: 'artery-studio',
+    onCommand: (cmd, args) => {
+      if (!blood) return;
+      if (cmd === 'move') blood.cmdMove(args[0], args[1], Boolean(args[2]));
+      else if (cmd === 'focus') blood.cmdFocus(args[0]);
+      else if (cmd === 'strike') blood.cmdAirstrike(args[0], args[1]);
+    },
+    onStatusChange: () => { if (studioUI) studioUI.render(); },
   });
 
   // Restore persisted shader & lighting defaults before URL query overrides
@@ -77,7 +100,11 @@ async function boot() {
     pipeline: renderer.pipeline,
     getBlood: () => blood,
     getAudio: () => audio,
+    getMusic: () => studioMusic,
     getDialogue: () => studioDialogue,
+    getInput: () => studioInput,
+    getNet: () => studioNet,
+    getReplay: () => studioReplay,
     systems: {
       save: studioSave,
       profiles: studioProfiles,
@@ -94,7 +121,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=cdd77fabb8');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=b74068edf1');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {
@@ -173,6 +200,7 @@ async function boot() {
     },
     onPauseSim: (isOpen) => {
       paused = isOpen;
+      studioMusic.setDucked(isOpen);
       if (isOpen) viewportShell.dataset.dialogue = 'open';
       else {
         delete viewportShell.dataset.dialogue;
@@ -298,9 +326,10 @@ async function boot() {
 
   function syncSnapshotFromWasm() {
     const { count, buf } = blood.readUnits();
+    const stride = blood.unitStride || 18;
     units.length = count;
     for (let i = 0; i < count; i++) {
-      const o = i * 16;
+      const o = i * stride;
       const prev = units[i] || {};
       prev.id = Math.round(buf[o]);
       prev.team = Math.round(buf[o + 1]);
@@ -318,6 +347,8 @@ async function boot() {
       prev.flash = buf[o + 13];
       prev.selected = buf[o + 14] > 0.5;
       prev.targetIdx = Math.round(buf[o + 15]);
+      prev.y = stride > 16 ? buf[o + 16] : 0;
+      prev.coverPct = stride > 17 ? buf[o + 17] : 0;
       units[i] = prev;
     }
 
@@ -453,6 +484,9 @@ async function boot() {
       if (aliveEnemy) { tx = aliveEnemy.x; tz = aliveEnemy.z; }
     }
     blood.cmdAirstrike(tx, tz);
+    studioReplay.recordCommand(blood.tick(), 'strike', [tx, tz]);
+    studioNet.broadcastCommand(blood.tick(), 'strike', [tx, tz]);
+    studioInput.rumble(0.75, 160);
   }
 
   // Pointer & Tactical / Vehicle Controls on WebGL2 Canvas
@@ -460,6 +494,7 @@ async function boot() {
 
   glCanvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
+    studioMusic.start();
     mouseCssX = e.clientX;
     mouseCssY = e.clientY;
 
@@ -488,12 +523,16 @@ async function boot() {
       const clickedEnemy = renderer.screenToWorldUnit(e.clientX, e.clientY, units, 1);
       if (clickedEnemy && !attackMoveArmed) {
         blood.cmdFocus(clickedEnemy.id);
+        studioReplay.recordCommand(blood.tick(), 'focus', [clickedEnemy.id]);
+        studioNet.broadcastCommand(blood.tick(), 'focus', [clickedEnemy.id]);
         orderPings.push({ x: clickedEnemy.x, z: clickedEnemy.z, col: [1.0, 0.26, 0.18], life: 0.48, maxLife: 0.48 });
         audio.playUi('deploy_comms', { category: 'ui', volume: 0.46 });
       } else {
         const g = renderer.pickGround(e.clientX, e.clientY);
         if (g) {
           blood.cmdMove(g.x, g.z, attackMoveArmed);
+          studioReplay.recordCommand(blood.tick(), 'move', [g.x, g.z, attackMoveArmed ? 1 : 0]);
+          studioNet.broadcastCommand(blood.tick(), 'move', [g.x, g.z, attackMoveArmed ? 1 : 0]);
           orderPings.push({
             x: g.x,
             z: g.z,
@@ -678,20 +717,29 @@ async function boot() {
   }
 
   function feedVehicleInputToBlood() {
+    studioInput.setVehicleModeActive(blood.sliceId === 1 && !renderer.pipeline.inspectedModelId);
     if (blood.sliceId !== 1) return;
-    const throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const fire = mouseFireDown || keys.has('Space');
-    const g = renderer.pickGround(mouseCssX, mouseCssY);
+    const ms = studioInput.moveStick;
+    const throttle = ms.y < -0.22 ? 1 : (ms.y > 0.22 ? -1 : 0);
+    const steer = ms.x > 0.22 ? 1 : (ms.x < -0.22 ? -1 : 0);
+    const boost = studioInput.isDown('boost') || keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const fire = mouseFireDown || studioInput.isDown('confirm') || keys.has('Space');
     const hero = units[0];
-    const aimX = g ? g.x : (hero ? hero.x + 9.0 : 8.0);
-    const aimZ = g ? g.z : (hero ? hero.z : 0.0);
+    let aimX, aimZ;
+    if (studioInput.aimStick.mag > 0.22 && hero) {
+      aimX = hero.x + studioInput.aimStick.x * 11.0;
+      aimZ = hero.z + studioInput.aimStick.y * 11.0;
+    } else {
+      const g = renderer.pickGround(mouseCssX, mouseCssY);
+      aimX = g ? g.x : (hero ? hero.x + 9.0 : 8.0);
+      aimZ = g ? g.z : (hero ? hero.z : 0.0);
+    }
     blood.setVehicleInput(throttle, steer, boost, fire, aimX, aimZ);
 
     // Smooth chase camera tracks the player M41 Interceptor Tank in Slice 02
     if (hero && hero.alive && !renderer.pipeline.inspectedModelId) {
       renderer.camTarget[0] += (hero.x * 0.72 - renderer.camTarget[0]) * 0.10;
+      renderer.camTarget[1] += ((hero.y || 0) + 1.0 - renderer.camTarget[1]) * 0.12;
       renderer.camTarget[2] += (hero.z * 0.65 - renderer.camTarget[2]) * 0.10;
     }
   }
@@ -700,10 +748,20 @@ async function boot() {
   window.__artery = {
     blood,
     audio,
+    music: studioMusic,
+    input: studioInput,
+    net: studioNet,
+    replay: studioReplay,
     renderer,
     pipeline: renderer.pipeline,
     studioUI,
     dialogue: studioDialogue,
+    setCrowdBenchmark: (on) => {
+      renderer.pipeline.crowdBenchmarkEnabled = Boolean(on);
+      if (on) renderer.pipeline.inspectedModelId = null;
+      studioUI.render();
+      return renderer.pipeline.crowdBenchmarkEnabled;
+    },
     systems: {
       save: studioSave,
       profiles: studioProfiles,
@@ -754,6 +812,16 @@ async function boot() {
 
   // Initial snapshot, URL deep-link state (?slice=1&tab=fx&shader=...&model=...&wire=1&fx=...), & Main 60 Hz Loop
   const qp = new URLSearchParams(window.location.search);
+  if (qp.get('room')) {
+    studioNet.join(qp.get('room'));
+  }
+  if (qp.get('replay') && studioReplay.importToken(qp.get('replay'))) {
+    studioReplay.startPlayback((seed, sl) => switchSlice(sl, seed));
+  }
+  if (qp.get('crowd') === '1') {
+    renderer.pipeline.crowdBenchmarkEnabled = true;
+    renderer.pipeline.inspectedModelId = null;
+  }
   if (qp.get('slice') === '1') {
     switchSlice(1);
   }
@@ -799,6 +867,13 @@ async function boot() {
     const dt = Math.min(0.1, rawDtMs / 1000);
     lastTs = now;
 
+    studioInput.poll();
+    if (studioInput.gamepadConnected) {
+      if (studioInput.justPressed('ability')) triggerStrikeAtCursor();
+      if (studioInput.justPressed('camera')) applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup');
+      if (studioInput.justPressed('reset')) switchSlice(blood.sliceId, blood.seed + 1);
+    }
+
     studioDialogue.update(dt);
 
     const simOpts = renderer.pipeline.simOpts;
@@ -826,13 +901,37 @@ async function boot() {
         acc += dt * (simOpts.speed || 1.0);
         let steps = 0;
         while (acc >= FIXED_DT && steps < 4) {
+          studioReplay.stepPlayback(
+            blood.tick(),
+            (cmd, args) => {
+              if (cmd === 'move') blood.cmdMove(args[0], args[1], Boolean(args[2]));
+              else if (cmd === 'focus') blood.cmdFocus(args[0]);
+              else if (cmd === 'strike') blood.cmdAirstrike(args[0], args[1]);
+            },
+            () => blood.checksum(),
+          );
           feedVehicleInputToBlood();
           blood.step();
+          if (blood.tick() % 60 === 0) {
+            studioNet.reportChecksum(blood.tick(), blood.checksum());
+          }
           processSimEvents(now);
           acc -= FIXED_DT;
           steps++;
         }
         syncSnapshotFromWasm();
+
+        // Update 3-stem dynamic battle music tension from active combat engagement & low HP!
+        if (studioMusic.mode === 'auto') {
+          let fighting = 0, totalLive = 0;
+          for (const u of units) {
+            if (!u.alive) continue;
+            totalLive++;
+            if (u.animState === 2 || u.flash > 0.05) fighting++;
+          }
+          const tension = Math.min(1, 0.18 + (fighting / Math.max(1, totalLive)) * 0.68 + (blood.sliceId === 1 ? 0.18 : 0));
+          studioMusic.setTension(tension);
+        }
 
         // Auto-advance skirmish wave in Slice 01 if one side clears the bridge so look-dev stays alive
         let alliesAlive = 0, demonsAlive = 0;
@@ -883,6 +982,7 @@ async function boot() {
 
     studioUI.updateTelemetry(now);
     updateHudDom();
+    studioInput.endFrame();
     requestAnimationFrame(frame);
   }
 

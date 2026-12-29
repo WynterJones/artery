@@ -442,7 +442,51 @@ export function buildCanyonEnv(blood) {
     groups.push(blood.extrudePolygonGroup(rectPoly(dx - 2.4, dz - 0.35 * sgn, dx - 0.7, dz + 0.42 * sgn), 0.0, 0.92, 0.32, 'env_concrete', [0.54, 0.55, 0.58, 1], { castShadow: true }));
   }
 
+  // 7. 3D Elevated Tactical Gunnery Causeway Ramp matching `nav_add_ramp(-9.5, -6.2, -0.8, 2.5, 3.3, 6.6, 0.72)`!
+  groups.push(buildCausewayRampGroup(-9.5, -6.2, -0.8, 2.5, 3.3, 6.6, -0.12, 0.72, 'env_concrete', [0.50, 0.52, 0.56, 1]));
+
   return mergeByMaterial(groups);
+}
+
+function buildCausewayRampGroup(x0, x1, x2, x3, z0, z1, yBot, yTop, mat, baseCol) {
+  const pos = [];
+  const nrm = [];
+  const uvs = [];
+  const addQuad = (a, b, c, d, uvS = 0.22) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    for (const p of [a, b, c, a, c, d]) {
+      pos.push(p[0], p[1], p[2]);
+      nrm.push(nx, ny, nz);
+      if (Math.abs(ny) > 0.65) uvs.push(p[0] * uvS, p[2] * uvS);
+      else uvs.push((p[0] + p[2]) * uvS, p[1] * uvS);
+    }
+  };
+  // Top deck + west/east driveable slopes (+Y outward CCW)
+  addQuad([x0, 0.0, z1], [x1, yTop, z1], [x1, yTop, z0], [x0, 0.0, z0]);
+  addQuad([x1, yTop, z1], [x2, yTop, z1], [x2, yTop, z0], [x1, yTop, z0]);
+  addQuad([x2, yTop, z1], [x3, 0.0, z1], [x3, 0.0, z0], [x2, yTop, z0]);
+  // South (+Z) and North (-Z) retaining walls (submerged yBot = -0.12 -> zero coplanar floor overlap!)
+  const prof = [[x0, 0.0], [x1, yTop], [x2, yTop], [x3, 0.0]];
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [xa, ya] = prof[i], [xb, yb] = prof[i + 1];
+    addQuad([xa, yBot, z1], [xb, yBot, z1], [xb, yb, z1], [xa, ya, z1]);
+    addQuad([xb, yBot, z0], [xa, yBot, z0], [xa, ya, z0], [xb, yb, z0]);
+  }
+  return {
+    bone: 'root',
+    mat,
+    baseCol,
+    castShadow: true,
+    positions: new Float32Array(pos),
+    normals: new Float32Array(nrm),
+    uvs: new Float32Array(uvs),
+    vertexCount: pos.length / 3,
+    triangles: pos.length / 9,
+  };
 }
 
 /**
