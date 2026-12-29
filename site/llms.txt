@@ -4,13 +4,19 @@
 
 ## Key URLs
 
-- [Overview & Interactive 6-Pipeline Stage](https://artery.wynter.ai/)
+- [Overview & Games Showcase](https://artery.wynter.ai/)
+- [League of Light — Live PS2 3D Tactical Slot Auto-Battler](https://leagueoflight.wynter.ai/)
 - [Live 60 FPS 3D Engine Workbench (`Artery Studio`)](https://artery.wynter.ai/studio/)
+- [200-Unit Instanced Skinned Crowd Benchmark](https://artery.wynter.ai/studio/?crowd=1)
 - [Full Engine & WASM ABI Documentation](https://artery.wynter.ai/docs/)
 - [Markdown Overview (`index.md`)](https://artery.wynter.ai/index.md)
-- [Markdown Technical Reference (`docs.md`)](https://artery.wynter.ai/docs.md)
 - [Terms of Use](https://artery.wynter.ai/terms/)
 - [Privacy Policy](https://artery.wynter.ai/privacy/)
+
+## Games Built & In Production on Artery
+
+1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign (Sector 04 Overpass, Shattered Gorge Bailey Bridge Weld, Abyssal Citadel). Uses 9-clip Dual-Quaternion IK skinning, 8-shot 3D story cinema, 3-stem adaptive music, gamepad haptics, and 4-letter QR Co-Op rooms.
+2. **Dead Reckoning (In Development):** Turn-based occult tactical mini-game on an `8x8` floating pixel-diorama island. Honest enemy attack telegraphs, void-edge shoves, a wrecked sedan's 2-lane blinding headlight beam, Survivor & Echo duo abilities, and Plan-and-Execute timelines.
 
 ## Six Integrated Engine Pipelines
 

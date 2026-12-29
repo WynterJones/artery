@@ -1,10 +1,23 @@
-# Artery — Bloodlang 3D Game Engine & 6-Pipeline Look-Dev Studio
+# Artery v0.5 — Bloodlang 3D Game Engine & 12-Pipeline Look-Dev Studio
 
-Artery is a deterministic 60 FPS 3D browser and native game engine written in Bloodlang (`0.0.23`). Most browser 3D stacks ship a 1.5 MB JavaScript bundle, allocate garbage every frame, and separate look-development from gameplay. Artery compiles Q16.16 fixed-point simulation, BVH raycasting, 2D-to-3D polygon extrusion, an 8,192-particle fire and volumetric smoke solver, `16x16x16` `.cube` 3D LUTs, and 22.05 kHz procedural PCM sound effects into one **93.0 KB zero-import WebAssembly binary** (`artery.wasm`) and a native CLI (`artery`) with bit-identical simulation frame hashes.
+Artery is a deterministic 60 FPS 3D browser and native game engine written in Bloodlang (`0.0.23`). Artery compiles Q16.16 fixed-point simulation, 3D elevation ramps, `64x32` BFS flow-field navigation, BVH raycasting, 2D-to-3D polygon extrusion, an 8,192-particle fire and volumetric smoke solver, `16x16x16` `.cube` 3D LUTs, and 22.05 kHz procedural PCM sound effects into one zero-import WebAssembly binary (`artery.wasm`) and a native CLI (`artery`) paired with the 12-module `@artery/sdk` runtime.
 
 - **Live 3D Studio:** https://artery.wynter.ai/studio/
+- **Games Showcase:** https://artery.wynter.ai/#games
 - **Full Technical Docs:** https://artery.wynter.ai/docs/
 - **LLM Summary:** https://artery.wynter.ai/llms.txt
+
+## Games Showcase
+
+1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign. Spin a surplus 1997 Vegas war-slot machine to deploy M41 Bulldog tanks, SCAR-H marines, Bailey bridge welds, and napalm strikes against four demon species with 3-stem adaptive music, gamepad rumble, and 4-letter QR Co-Op rooms.
+2. **Dead Reckoning (In Development):** Turn-based occult tactical mini-game on an `8x8` floating pixel-diorama island. Zero-hidden-info enemy attack telegraphs, void-cliff shoves, a wrecked sedan's 2-lane blinding headlight beam, and Plan-and-Execute tactical turns across 4 rotting act palettes.
+
+## Best-Fit Genres for Artery
+
+- **Lane RTS, Tug-of-War & Auto-Battlers:** 256-unit hardware-instanced Dual-Quaternion skinned crowds, `64x32` BFS flow-fields, and deterministic lockstep P2P rooms.
+- **Turn-Based Tactics & Grid Mini-Games:** Exact deterministic outcome previews, instant undo / Plan-Execute timelines, and `<4 KB` shareable Base64URL match replays.
+- **PS2 Vehicular, Mech & Twin-Stick Action:** `2048x2048` PCF shadows, 8K curl-vortex fire and smoke, 10 `.cube` LUT shaders, dual-motor controller rumble, and floating mobile twin-stick HUDs.
+- **Arcade Hybrids & Voiced Story Tactics:** Diegetic zero-web-UI brass/iron housings, Dual-Portrait CRT radio codecs with live WebAudio voice DSP, and 3-stem adaptive battle music.
 
 ## Verified Benchmarks
 

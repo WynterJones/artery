@@ -36,7 +36,10 @@ expect hero_cta.height >= 44px
 target stage_preview #stage-img
 expect stage_preview.count == 1
 
-target proof_cards .proof-grid .proof-card
+target game_cards #games .games-grid .proof-card
+expect game_cards.count == 2
+
+target proof_cards #pipelines .proof-grid .proof-card
 expect proof_cards.count == 3
 
 target ecosystem_band wynter-ecosystem

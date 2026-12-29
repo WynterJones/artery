@@ -123,6 +123,10 @@ dd {
   text-wrap: pretty;
 }
 
+.nw {
+  white-space: nowrap;
+}
+
 p {
   margin: 0;
 }
@@ -1257,8 +1261,119 @@ p {
   color: var(--ink);
 }
 
+/* Games Showcase & Best-Fit Genre Grid */
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.game-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.game-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game-status.is-live {
+  background: rgba(163, 230, 53, 0.14);
+  border: 1px solid rgba(163, 230, 53, 0.48);
+  color: var(--cta-bright);
+}
+
+.game-status.is-wip {
+  background: rgba(251, 191, 36, 0.13);
+  border: 1px solid rgba(251, 191, 36, 0.46);
+  color: #fde68a;
+}
+
+.game-actions-row {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.game-wip-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.genre-subhead {
+  margin: 34px 0 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.genre-subhead h3 {
+  font-size: 1.18rem;
+}
+
+.genre-subhead span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.genre-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.genre-card {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.genre-card h4 {
+  font-size: 1.02rem;
+}
+
+.genre-card p {
+  font-size: 0.88rem;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1080px) {
+  .genre-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .docs-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
@@ -1288,10 +1403,17 @@ p {
 
 @media (max-width: 960px) {
   .hero-grid,
+  .games-grid,
   .proof-grid,
   .slice-grid,
   .faq-grid,
   .docs-subgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .genre-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Artery — Bloodlang 3D Game Engine &amp; 6-Pipeline Look-Dev Studio</title>
-  <meta name="description" content="Deterministic 60 FPS 3D browser and native game engine written in Bloodlang: 93 KB zero-import WASM, 8K fire and smoke particles, PS2 3D LUT shaders, and playable vertical slices." />
+  <title>Artery — Bloodlang 3D Game Engine &amp; 12-Pipeline Look-Dev Studio</title>
+  <meta name="description" content="Deterministic 60 FPS 3D browser and native game engine written in Bloodlang: 93 KB zero-import WASM, 256-unit GPU instanced crowds, 8K fire and smoke, 3-stem adaptive music, and games showcase." />
   <meta name="theme-color" content="#0a0c0e" />
   <link rel="canonical" href="https://artery.wynter.ai/" />
   <link rel="alternate" type="text/markdown" href="/index.md" />
@@ -26,9 +26,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-13eb5a20f3.css" />
+  <link rel="stylesheet" href="/assets/artery-870aa0b41c.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.2.0","url":"https://artery.wynter.ai/","description":"Bloodlang 3D browser and native game engine with a 93 KB zero-import WebAssembly core, 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model pipeline, 10 post-process shaders with 16x16x16 3D .cube LUTs, 22.05 kHz procedural PCM audio, and multi-slice host.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.5.0","url":"https://artery.wynter.ai/","description":"Bloodlang 3D browser and native game engine with a zero-import WebAssembly core, 256-unit hardware-instanced Dual-Quaternion skinned crowds, 8,192-particle curl-vortex fire and volumetric smoke solver, 3-stem adaptive music, QR P2P lockstep rooms, and 10 post-process shaders with 16x16x16 3D .cube LUTs.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -40,8 +40,9 @@
       <nav aria-label="Primary">
         <ul class="nav-links">
           <li><a href="/" aria-current="page">Overview</a></li>
-          <li><a href="/#pipelines">6 Pipelines</a></li>
-          <li><a href="/#slices">Vertical Slices</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/#pipelines">Pipelines</a></li>
+          <li><a href="/#slices">Slices</a></li>
           <li><a href="/docs/">Engine Docs</a></li>
         </ul>
       </nav>
@@ -59,7 +60,8 @@
     <nav id="mobile-nav" popover aria-label="Mobile navigation">
       <ul class="mobile-nav-list">
         <li><a href="/" aria-current="page">Overview</a></li>
-        <li><a href="/#pipelines">6 Pipelines</a></li>
+        <li><a href="/#games">Games Showcase</a></li>
+        <li><a href="/#pipelines">Pipelines</a></li>
         <li><a href="/#slices">Vertical Slices</a></li>
         <li><a href="/docs/">Engine Docs</a></li>
         <li><a href="/studio/">Open 3D Studio</a></li>
@@ -148,8 +150,104 @@ gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);</code></pre>
       </div>
     </section>
 
+    <!-- salesfunnels:proof/case-study-cards (restyled to Artery Games Showcase & Best-Fit Genre Matrix) -->
+    <section id="games" class="section-band alt" aria-labelledby="games-h2">
+      <div class="wrap">
+        <div class="centered-head">
+          <h2 id="games-h2" class="section-title">Games built and in production on&nbsp;Artery.</h2>
+          <p class="lead">
+            Artery targets fast-booting console and tactical browser games with deterministic simulation, diegetic arcade chrome, and zero per-frame garbage&nbsp;collection.
+          </p>
+        </div>
+
+        <div class="games-grid">
+          <article class="proof-card">
+            <button
+              type="button"
+              class="proof-thumb-btn"
+              data-lightbox-src="/img/games/league-of-light.webp"
+              data-lightbox-title="League of Light — PS2 3D Tactical Slot Auto-Battler (Live at leagueoflight.wynter.ai)"
+              data-lightbox-alt="League of Light in-game overpass battle showing an M41 Bulldog Light Tank clashing with an Arch-Demon Overlord, Hellbrutes, Gore-Stalker, and Warlock above the cast-iron and brass Vegas war-slot console"
+              title="Open full-size League of Light gameplay capture"
+            >
+              <img src="/img/games/league-of-light-720.webp" alt="League of Light 3D overpass battle and Vegas war-slot cabinet" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <div class="game-head-row">
+                <h3>League of Light</h3>
+                <span class="game-status is-live"><span class="status-dot" aria-hidden="true"></span>Live</span>
+              </div>
+              <p>PS2 3D tactical slot auto-battler across a 3-stage voiced campaign. Spin a surplus 1997 Vegas war-slot machine to deploy M41 Bulldog tanks, SCAR-H marines, Bailey bridge welds, and napalm strikes against four demon&nbsp;species.</p>
+              <dl class="kv-dl">
+                <dt>Genre</dt><dd>3D Lane RTS &amp; <span class="nw">Tactical Auto-Battler</span></dd>
+                <dt>Engine Tech</dt><dd><code>lol.wasm</code> &middot; 9-Clip DQ IK &middot; 3-Stem Music &middot; <span class="nw">QR Co-Op</span></dd>
+                <dt>Campaign</dt><dd>3 voiced stages &middot; 8-shot 3D cinema &middot; <span class="nw">60 FPS</span></dd>
+              </dl>
+              <div class="game-actions-row">
+                <a class="btn btn-primary btn-sm" href="https://leagueoflight.wynter.ai/" target="_blank" rel="noopener noreferrer">Play League of Light &rarr;</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <button
+              type="button"
+              class="proof-thumb-btn"
+              data-lightbox-src="/img/games/dead-reckoning.webp"
+              data-lightbox-title="Dead Reckoning — Turn-Based Occult Tactical Mini-Game (In Development)"
+              data-lightbox-alt="Dead Reckoning 8x8 floating rainy pine island diorama with a wrecked red sedan casting a 2-lane headlight beam across walkable tiles, wolves, and a charging stag"
+              title="Open full-size Dead Reckoning tactical board capture"
+            >
+              <img src="/img/games/dead-reckoning-720.webp" alt="Dead Reckoning 8x8 floating island diorama with wrecked sedan headlight beam" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <div class="game-head-row">
+                <h3>Dead Reckoning</h3>
+                <span class="game-status is-wip">In Development</span>
+              </div>
+              <p>Turn-based occult tactical mini-game on an 8&times;8 floating pixel-diorama island. Read honest enemy attack telegraphs, shove wolves and charging stags off void cliffs, and swing a wrecked sedan's headlight beam to blind the&nbsp;pack.</p>
+              <dl class="kv-dl">
+                <dt>Genre</dt><dd>Turn-Based Tactical Mini-Game &amp; Plan-Execute&nbsp;RPG</dd>
+                <dt>Mechanics</dt><dd>Zero hidden info &middot; 2-lane headlight blind &middot; Plan&nbsp;Mode</dd>
+                <dt>Structure</dt><dd>Survivor &amp; Echo duo &middot; 4 rotting occult act&nbsp;palettes</dd>
+              </dl>
+              <div class="game-actions-row">
+                <span class="game-wip-pill">Vertical slice in active build</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="genre-subhead">
+          <h3>What types of games fit Artery best</h3>
+          <span>Where deterministic Q16.16 WASM + 60&nbsp;FPS WebGL2 beat <span class="nw">heavy engines</span></span>
+        </div>
+
+        <div class="genre-grid">
+          <article class="genre-card">
+            <h4>Lane RTS &amp; Auto-Battlers</h4>
+            <p><code>256</code>-unit hardware-instanced Dual-Quaternion crowds, <code>64&times;32</code> BFS flow-fields, and 4-letter QR lockstep rooms keep dense <span class="nw">skirmishes deterministic.</span></p>
+          </article>
+          <article class="genre-card">
+            <h4>Turn-Based Tactics &amp; Grid Puzzles</h4>
+            <p>Exact deterministic outcome previews, instant undo and Plan-Execute timelines, and <code>&lt;4 KB</code> URL replays fit tight 8&times;8 diorama boards like <span class="nw"><em>Dead Reckoning</em>.</span></p>
+          </article>
+          <article class="genre-card">
+            <h4>PS2 Vehicular &amp; Twin-Stick Action</h4>
+            <p><code>2048&times;2048</code> PCF shadows, 8K curl-vortex fire and smoke, 10 <code>.cube</code> LUT grades, controller rumble, and floating mobile <span class="nw">twin-stick HUDs.</span></p>
+          </article>
+          <article class="genre-card">
+            <h4>Arcade Hybrids &amp; Voiced Story Tactics</h4>
+            <p>Zero-web-UI brass and iron cabinets, Dual-Portrait CRT radio codecs with live WebAudio voice DSP, and 3-stem adaptive <span class="nw">battle music.</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- salesfunnels:content/feature-bento (restyled to 6-Pipeline Visual Inspection Cards) -->
-    <section id="pipelines" class="section-band alt" aria-labelledby="pipe-h2">
+    <section id="pipelines" class="section-band" aria-labelledby="pipe-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="pipe-h2" class="section-title">Test shaders, models, fire, and audio in one live&nbsp;drawer.</h2>
@@ -232,7 +330,7 @@ gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);</code></pre>
     </section>
 
     <!-- salesfunnels:proof/metrics-narrative-split (restyled to Two Playable Vertical Slices) -->
-    <section id="slices" class="section-band" aria-labelledby="slices-h2">
+    <section id="slices" class="section-band alt" aria-labelledby="slices-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="slices-h2" class="section-title">Two playable vertical slices on one Blood&nbsp;core.</h2>
@@ -248,8 +346,8 @@ gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);</code></pre>
               <h3>01 &middot; Sector 04 Overpass (C&amp;C Lane RTS)</h3>
               <p>Command &amp; Conquer style squad micro across a burning military highway bridge: 1 M41 Bulldog Light Tank plus 3 SCAR-H Armored Marines with AN/PEQ red targeting lasers holding off 4 Molten-Axe&nbsp;Hellbrutes.</p>
               <ul class="proof-asks">
-                <li><code>1/2/3</code> squad groups, drag box-select, right-click kite or&nbsp;focus-fire</li>
-                <li><code>Q</code> calls in a 3-shell HE artillery strike with knockback and&nbsp;suppression</li>
+                <li><code>1/2/3</code> squad groups, drag box-select, right-click kite <span class="nw">or focus-fire</span></li>
+                <li><code>Q</code> calls in a 3-shell HE artillery strike with knockback <span class="nw">and suppression</span></li>
               </ul>
               <div style="margin-top: 10px;">
                 <a class="btn btn-primary btn-sm" href="/studio/?slice=0">Play Overpass RTS &rarr;</a>
@@ -276,7 +374,7 @@ gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pCount);</code></pre>
     </section>
 
     <!-- Tabbed Source Code & CLI Walkthrough -->
-    <section id="code" class="section-band alt" aria-labelledby="code-h2">
+    <section id="code" class="section-band" aria-labelledby="code-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="code-h2" class="section-title">How the Bloodlang and WebGL2 layers&nbsp;connect.</h2>
@@ -359,11 +457,11 @@ node pipelines/model-ps2.mjs \
               <span>Native Blood CLI commands (cli/src/main.blood)</span>
               <button type="button" class="copy-btn" data-copy-target="#snip-cli">Copy</button>
             </div>
-            <pre class="code-block"><code id="snip-cli">artery status                         # List crates, 6 pipelines, and registered slices
-artery verify                         # Verify RTS &amp; Blitz checksums, 8K VFX, BVH, LUT &amp; WAV
+            <pre class="code-block"><code id="snip-cli">artery status                         # List crates, 12 pipelines, and registered slices
+artery init ./my-game "Iron Strike"   # Scaffold a full Bloodlang + WebGL2 + @artery/sdk workspace
+artery verify                         # Verify RTS &amp; Blitz checksums, 8K VFX, NavMesh, LUT &amp; WAV
 artery lut 0 dist/ps2-golden.cube     # Export 16x16x16 3D .cube color-grading LUT
-artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .wav SFX
-artery new mech-bridge "Mech Bridge"  # Scaffold a new vertical slice manifest</code></pre>
+artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .wav SFX</code></pre>
           </div>
         </div>
 
