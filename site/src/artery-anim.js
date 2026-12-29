@@ -1,6 +1,6 @@
 // Artery Engine — Hierarchical Skeletal Pose, 2-Bone Arm IK & Dual-Quaternion GPU Skinning (`artery-anim.js`)
 // Replaces spatial AABB vertex heuristics with:
-//   1. Connected-mesh topological bone weights (`layout(location=5) in uvec4 aJoints; layout(location=6) in vec4 aWeights;`)
+//   1. Connected-mesh topological bone weights (`layout(location=5) in vec4 aJoints; layout(location=6) in vec4 aWeights;`)
 //   2. Per-instance CPU hierarchical skeleton + 2-Bone Analytical Arm IK (evaluated ONCE per unit, zero heap allocations)
 //   3. Branchless 16-bone Dual-Quaternion GPU vertex skinning (`uBoneQr[16]`, `uBoneQd[16]`) — volume-preserving elbows/knees,
 //      zero shin/boot polygon tearing, zero candy-wrapper forearm pinching, and 1:1 kinematically welded hand weapons!
@@ -59,6 +59,7 @@ export const RIG_SPECS = {
       [BONE_FORE_L]:  [ 0.06, 1.14, -0.44],
       [BONE_ARM_R]:   [-0.01, 1.40,  0.21],
       [BONE_FORE_R]:  [ 0.06, 1.14,  0.44],
+      [BONE_WEAPON]:  [ 0.24, 1.15,  0.14],
       handL:          [ 0.17, 0.91, -0.60],
       handR:          [ 0.17, 0.91,  0.60],
     },
@@ -70,10 +71,10 @@ export const RIG_SPECS = {
       { id: BONE_SHIN_L,  segA: [0.05, 0.44, -0.17], segB: [0.06, 0.04, -0.20], seedRadius: 0.13, filter: (x,y,z) => z < -0.03 && Math.abs(z) < 0.36 && y < 0.45 },
       { id: BONE_THIGH_R, segA: [0.02, 0.82,  0.16], segB: [0.04, 0.52,  0.17], seedRadius: 0.11, filter: (x,y,z) => z >  0.02 && Math.abs(z) < 0.34 && y >= 0.50 && y <= 0.84 },
       { id: BONE_SHIN_R,  segA: [0.05, 0.44,  0.17], segB: [0.06, 0.04,  0.20], seedRadius: 0.13, filter: (x,y,z) => z >  0.03 && Math.abs(z) < 0.36 && y < 0.45 },
-      { id: BONE_ARM_L,   segA: [-0.01,1.38, -0.24], segB: [0.05, 1.17, -0.42], seedRadius: 0.09, filter: (x,y,z) => z < -0.22 && y > 1.12 && y < 1.50 },
-      { id: BONE_FORE_L,  segA: [0.07, 1.11, -0.46], segB: [0.18, 0.88, -0.62], seedRadius: 0.10, filter: (x,y,z) => z < -0.40 && y > 0.72 && y < 1.14 },
-      { id: BONE_ARM_R,   segA: [-0.01,1.38,  0.24], segB: [0.05, 1.17,  0.42], seedRadius: 0.09, filter: (x,y,z) => z >  0.22 && y > 1.12 && y < 1.50 },
-      { id: BONE_FORE_R,  segA: [0.07, 1.11,  0.46], segB: [0.18, 0.88,  0.62], seedRadius: 0.10, filter: (x,y,z) => z >  0.40 && y > 0.72 && y < 1.14 },
+      { id: BONE_ARM_L,   segA: [-0.01,1.38, -0.24], segB: [0.05, 1.17, -0.42], seedRadius: 0.09, filter: (x,y,z) => z < -0.22 && x > -0.12 && y > 1.12 && y < 1.50 },
+      { id: BONE_FORE_L,  segA: [0.07, 1.11, -0.46], segB: [0.18, 0.88, -0.62], seedRadius: 0.10, filter: (x,y,z) => z < -0.40 && x > -0.09 && y > 0.72 && y < 1.14 },
+      { id: BONE_ARM_R,   segA: [-0.01,1.38,  0.24], segB: [0.05, 1.17,  0.42], seedRadius: 0.09, filter: (x,y,z) => z >  0.22 && x > -0.12 && y > 1.12 && y < 1.50 },
+      { id: BONE_FORE_R,  segA: [0.07, 1.11,  0.46], segB: [0.18, 0.88,  0.62], seedRadius: 0.10, filter: (x,y,z) => z >  0.40 && x > -0.09 && y > 0.72 && y < 1.14 },
     ],
   },
 
@@ -91,6 +92,7 @@ export const RIG_SPECS = {
       [BONE_FORE_L]:  [ 0.04, 1.36, -0.78],
       [BONE_ARM_R]:   [-0.06, 1.72,  0.44],
       [BONE_FORE_R]:  [ 0.04, 1.36,  0.78],
+      [BONE_WEAPON]:  [ 0.04, 1.36,  0.78],
       handL:          [ 0.14, 0.96, -0.98],
       handR:          [ 0.14, 0.96,  0.98],
     },
@@ -211,8 +213,8 @@ export const RIG_SPECS = {
 // Branchless 4-Bone Dual-Quaternion Vertex Skinning GLSL!
 // Note: Static props/environments (`uRigType == 0`) bypass skinning in 1 branch so static VAOs don't need joint buffers enabled.
 export const ARTERY_SKIN_GLSL = `
-layout(location=5) in uvec4 aJoints;
-layout(location=6) in vec4  aWeights;
+layout(location=5) in vec4 aJoints;
+layout(location=6) in vec4 aWeights;
 
 uniform int uRigType; // 0 = static prop/world, >0 = 16-bone Dual-Quaternion skinned rig
 uniform vec4 uBoneQr[16];
@@ -236,10 +238,10 @@ void skinVertex(vec3 inP, vec3 inN, out vec3 p, out vec3 n) {
     return;
   }
 
-  uint j0 = aJoints.x & 15u;
-  uint j1 = aJoints.y & 15u;
-  uint j2 = aJoints.z & 15u;
-  uint j3 = aJoints.w & 15u;
+  int j0 = clamp(int(aJoints.x + 0.5), 0, 15);
+  int j1 = clamp(int(aJoints.y + 0.5), 0, 15);
+  int j2 = clamp(int(aJoints.z + 0.5), 0, 15);
+  int j3 = clamp(int(aJoints.w + 0.5), 0, 15);
 
   vec4 qRef = uBoneQr[j0];
   float s1 = (dot(uBoneQr[j1], qRef) < 0.0) ? -1.0 : 1.0;
@@ -483,10 +485,20 @@ function evalBipedLegsHierarchy(pivs, state, animT, phase, strideAmp, kneeBendAm
   let hipL = 0, hipR = 0, kneeL = 0, kneeR = 0;
   const phaseR = phase + Math.PI;
   if (state === 1) {
-    hipL = Math.sin(phase) * strideAmp;
-    hipR = Math.sin(phaseR) * strideAmp;
-    kneeL = -Math.max(0, -Math.cos(phase + 0.35)) * kneeBendAmp - Math.max(0, hipL) * 0.32;
-    kneeR = -Math.max(0, -Math.cos(phaseR + 0.35)) * kneeBendAmp - Math.max(0, hipR) * 0.32;
+    // Forward gait kinematics (+X = forward, hip > 0 = thigh forward, knee < 0 = shin flexed backward):
+    // When cos(phase) > 0, d(hip)/dt > 0 -> leg is swinging FORWARD (-X -> +X): lift heel/knee high off ground!
+    // When cos(phase) < 0, d(hip)/dt < 0 -> leg is planted in STANCE pushing ground BACKWARD (+X -> -X): stay extended on ground!
+    const sL = Math.sin(phase), cL = Math.cos(phase);
+    const sR = -sL, cR = -cL;
+    const fwdBias = 0.08 * strideAmp;
+    hipL = sL * strideAmp + fwdBias;
+    hipR = sR * strideAmp + fwdBias;
+    const swingBellL = Math.max(0, Math.cos(phase + 0.14));
+    const swingBellR = Math.max(0, Math.cos(phaseR + 0.14));
+    const stanceCushionL = Math.max(0, -cL) * 0.15;
+    const stanceCushionR = Math.max(0, -cR) * 0.15;
+    kneeL = -(Math.pow(swingBellL, 1.25) * (kneeBendAmp * 1.16) + stanceCushionL + 0.05);
+    kneeR = -(Math.pow(swingBellR, 1.25) * (kneeBendAmp * 1.16) + stanceCushionR + 0.05);
   } else if (state === 2 && crouchKnee > 0.01) {
     hipL = crouchKnee * 0.85;
     hipR = -crouchKnee * 0.45;
@@ -500,6 +512,34 @@ function evalBipedLegsHierarchy(pivs, state, animT, phase, strideAmp, kneeBendAm
     const cheer = Math.abs(Math.sin(phase * 0.65));
     hipL = 0.16 * cheer; hipR = 0.16 * cheer;
     kneeL = -0.32 * cheer; kneeR = -0.32 * cheer;
+  }
+
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, hipL);
+  setChildBone(BONE_THIGH_L, BONE_PELVIS, pivs[BONE_THIGH_L], pivs[BONE_PELVIS], _qTmpC);
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, kneeL);
+  setChildBone(BONE_SHIN_L, BONE_THIGH_L, pivs[BONE_SHIN_L], pivs[BONE_THIGH_L], _qTmpC);
+
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, hipR);
+  setChildBone(BONE_THIGH_R, BONE_PELVIS, pivs[BONE_THIGH_R], pivs[BONE_PELVIS], _qTmpC);
+  qFromAxisAngle(_qTmpC, 0, 0, 0, 1, kneeR);
+  setChildBone(BONE_SHIN_R, BONE_THIGH_R, pivs[BONE_SHIN_R], pivs[BONE_THIGH_R], _qTmpC);
+}
+
+function evalQuadrupedHindLegsHierarchy(pivs, state, animT, phase, strideAmp, kneeBendAmp) {
+  let hipL = 0, hipR = 0, kneeL = 0, kneeR = 0;
+  if (state === 1) {
+    // Rotary bounding quadruped hind-drive (0.48 rad lead-leg offset rather than pi biped walk)
+    const pL = phase;
+    const pR = phase + 0.48;
+    hipL = Math.sin(pL) * strideAmp + 0.06 * strideAmp;
+    hipR = Math.sin(pR) * strideAmp + 0.06 * strideAmp;
+    const swingL = Math.max(0, Math.cos(pL + 0.12));
+    const swingR = Math.max(0, Math.cos(pR + 0.12));
+    kneeL = -(Math.pow(swingL, 1.2) * kneeBendAmp + Math.max(0, -Math.cos(pL)) * 0.14 + 0.06);
+    kneeR = -(Math.pow(swingR, 1.2) * kneeBendAmp + Math.max(0, -Math.cos(pR)) * 0.14 + 0.06);
+  } else {
+    evalBipedLegsHierarchy(pivs, state, animT, phase, strideAmp, kneeBendAmp, 0.20);
+    return;
   }
 
   qFromAxisAngle(_qTmpC, 0, 0, 0, 1, hipL);
@@ -562,7 +602,9 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
     const pivs = RIG_SPECS.marine.pivots;
     let pelvisDy = 0, pelvisPitch = 0, pelvisRoll = 0;
     if (state === 1) {
-      pelvisDy = Math.abs(Math.sin(phase)) * 0.055 - 0.025;
+      pelvisDy = -Math.cos(phase * 2.0) * 0.036 - 0.016;
+      pelvisPitch = -0.05;
+      pelvisRoll = Math.cos(phase) * 0.035;
     } else if (state === 2) {
       pelvisDy = -0.095;
     } else if (state === 6) {
@@ -577,10 +619,10 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
 
     qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
     setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, pelvisDy, 0);
-    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.62, 0.86, 0.30);
+    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.64, 0.90, 0.30);
 
-    let torsoLean = (state === 1 ? -0.14 : (state === 2 ? -0.12 : (state === 4 ? 0.24 * (1 - animT) : -0.04))) + recoil * 0.08;
-    let torsoTwist = state === 1 ? Math.sin(phase) * 0.11 : (state === 2 ? -0.08 : -0.05);
+    let torsoLean = (state === 1 ? -0.19 : (state === 2 ? -0.12 : (state === 4 ? 0.24 * (1 - animT) : -0.04))) + recoil * 0.08;
+    let torsoTwist = state === 1 ? -Math.sin(phase) * 0.13 : (state === 2 ? -0.08 : -0.05);
     if (state === 6) { torsoLean = -0.18; torsoTwist = 0.14; }
     else if (state === 7) { torsoLean = 0.08 * Math.abs(Math.sin(phase * 0.65)); torsoTwist = 0; }
 
@@ -616,10 +658,11 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
       solveTwoBoneArmIK(BONE_ARM_L, BONE_FORE_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_FORE_L], pivs.handL, pivs[BONE_SPINE], _ikTarget, _ikPole);
     } else {
       const breath = Math.sin(phase * 0.35) * 0.022;
-      const runPitch = state === 1 ? (-0.08 + Math.sin(phase * 2.0) * 0.045) : 0.0;
+      const runPitch = state === 1 ? (-0.09 - Math.cos(phase * 2.0) * 0.042) : 0.0;
+      const runYaw = state === 1 ? (-Math.sin(phase) * 0.055) : 0.0;
       const throwPitch = state === 3 ? 0.32 * Math.sin(animT * Math.PI) : 0.0;
       const riflePitch = breath + runPitch + recoil * 0.12 + throwPitch;
-      qFromZPitchYTwistXRoll(_qTmpC, 0, riflePitch, 0, 0);
+      qFromZPitchYTwistXRoll(_qTmpC, 0, riflePitch, runYaw, 0);
       setChildBone(BONE_WEAPON, BONE_SPINE, wRest, pivs[BONE_SPINE], _qTmpC, -recoil * 0.11, 0, 0);
 
       // Right Hand IK -> Rifle Pistol Grip (`wRest` transformed by `BONE_WEAPON`)
@@ -651,8 +694,7 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
       solveTwoBoneArmIK(BONE_ARM_L, BONE_FORE_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_FORE_L], pivs.handL, pivs[BONE_SPINE], _ikTarget, _ikPole);
     }
 
-    const marinePivotsWithWeapon = { ...pivs, [BONE_WEAPON]: wRest };
-    packDualQuaternions(marinePivotsWithWeapon, outQr, outQd);
+    packDualQuaternions(pivs, outQr, outQd);
     return 1;
   }
 
@@ -669,10 +711,12 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
     let elbowBendR = 0.28, elbowBendL = 0.24;
 
     if (state === 1) {
-      torsoPitch = -0.20;
-      swingR = 0.68 - Math.sin(phase) * 0.32;
-      swingL = 0.38 + Math.sin(phase) * 0.48;
-      torsoTwist = Math.sin(phase) * 0.18;
+      torsoPitch = -0.22;
+      // Contralateral power stride: right axe-arm swings forward (+X) opposite left leg (+sin(phase))
+      swingR = 0.58 + Math.sin(phase) * 0.36;
+      swingL = 0.34 - Math.sin(phase) * 0.48;
+      elbowBendL = 0.28 + Math.max(0, -Math.sin(phase)) * 0.24;
+      torsoTwist = -Math.sin(phase) * 0.18;
     } else if (state === 2) {
       if (animT < 0.34) {
         const e = animT / 0.34;
@@ -709,8 +753,9 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
       yawIn = 0.10;
     }
 
-    let pelvisDy = state === 1 ? Math.abs(Math.sin(phase)) * 0.07 : 0;
-    let pelvisPitch = 0, pelvisRoll = 0;
+    let pelvisDy = state === 1 ? (-Math.cos(phase * 2.0) * 0.045 - 0.012) : 0;
+    let pelvisPitch = state === 1 ? -0.04 : 0;
+    let pelvisRoll = state === 1 ? Math.cos(phase) * 0.048 : 0;
     if (state === 6) {
       let d = Math.min(1, Math.max(0, animT * 1.6));
       d = d * d * (3 - 2 * d);
@@ -744,8 +789,7 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
     _gq[wq4] = _gq[fq4]; _gq[wq4+1] = _gq[fq4+1]; _gq[wq4+2] = _gq[fq4+2]; _gq[wq4+3] = _gq[fq4+3];
     _gt[wt3] = _gt[ft3]; _gt[wt3+1] = _gt[ft3+1]; _gt[wt3+2] = _gt[ft3+2];
 
-    const hbPivots = { ...pivs, [BONE_WEAPON]: pivs[BONE_FORE_R] };
-    packDualQuaternions(hbPivots, outQr, outQd);
+    packDualQuaternions(pivs, outQr, outQd);
     return 2;
   }
 
@@ -757,13 +801,20 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
     let spinePitch = -0.18 + Math.sin(phase * 0.5) * 0.04;
     let spineTwist = 0, bobY = 0, lungeX = 0;
     let clawL = 0.36, clawR = 0.36, clawYawIn = 0.24;
+    let foreBendL = 0.24, foreBendR = 0.24;
 
     if (state === 1) {
-      spinePitch = -0.26 + Math.cos(phase * 2.0) * 0.07;
-      spineTwist = Math.sin(phase) * 0.14;
-      clawL = 0.48 + Math.sin(phase) * 0.46;
-      clawR = 0.48 - Math.sin(phase) * 0.46;
-      bobY = Math.abs(Math.sin(phase)) * 0.055;
+      // Predatory forward bounding gallop: front paws reach ahead (phase + 2.45/2.93), lift during forward recovery, and rake backward!
+      const fPhaseL = phase + 2.45;
+      const fPhaseR = phase + 2.93;
+      spinePitch = -0.24 - Math.sin(phase + 0.60) * 0.13;
+      spineTwist = -Math.sin(phase) * 0.09;
+      clawL = 0.44 + Math.sin(fPhaseL) * 0.50;
+      clawR = 0.44 + Math.sin(fPhaseR) * 0.50;
+      foreBendL = 0.18 - Math.max(0, Math.cos(fPhaseL + 0.15)) * 0.58;
+      foreBendR = 0.18 - Math.max(0, Math.cos(fPhaseR + 0.15)) * 0.58;
+      bobY = Math.sin(phase - 0.50) * 0.062 + 0.018;
+      lungeX = Math.cos(phase) * 0.045;
     } else if (state === 2) {
       const arc = Math.sin(Math.max(0, Math.min(1, animT)) * Math.PI);
       bobY = arc * 0.22;
@@ -771,15 +822,19 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
       spinePitch = animT < 0.32 ? (-0.18 + (0.14 - (-0.18)) * (animT / 0.32)) : (0.14 + (-0.38 - 0.14) * Math.min(1, (animT - 0.32) / 0.45));
       const slash = animT < 0.36 ? (0.36 + (1.28 - 0.36) * (animT / 0.36)) : (1.28 + (-0.16 - 1.28) * Math.min(1, (animT - 0.36) / 0.42));
       clawL = slash; clawR = slash;
+      foreBendL = 0.22 + Math.max(0, clawL) * 0.20;
+      foreBendR = 0.22 + Math.max(0, clawR) * 0.20;
       clawYawIn = animT > 0.36 ? 0.54 : 0.16;
     } else if (state === 7) {
       const howl = 0.5 + 0.5 * Math.sin(phase * 0.85);
       spinePitch = 0.18 * howl;
       clawL = 1.05 + 0.18 * howl;
       clawR = 1.05 + 0.18 * howl;
+      foreBendL = 0.36;
+      foreBendR = 0.36;
     }
 
-    let pelvisPitch = 0, pelvisRoll = 0;
+    let pelvisPitch = state === 1 ? (Math.sin(phase + 0.60) * 0.08 - 0.04) : 0, pelvisRoll = 0;
     if (state === 6) {
       let d = Math.min(1, Math.max(0, animT * 1.6));
       d = d * d * (3 - 2 * d);
@@ -788,7 +843,7 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
 
     qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
     setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, lungeX, bobY, 0);
-    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.60, 0.84, 0.20);
+    evalQuadrupedHindLegsHierarchy(pivs, state, animT, phase, 0.58, 0.86);
 
     qFromZPitchYTwistXRoll(_qTmpC, 0, spinePitch, spineTwist, 0);
     setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
@@ -798,12 +853,12 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
 
     qFromZPitchYTwistXRoll(_qTmpC, 0, clawL, clawYawIn, 0);
     setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
-    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.22 + Math.max(0, clawL) * 0.20, clawYawIn * 0.3, 0);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, foreBendL, clawYawIn * 0.3, 0);
     setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
 
     qFromZPitchYTwistXRoll(_qTmpC, 0, clawR, -clawYawIn, 0);
     setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
-    qFromZPitchYTwistXRoll(_qTmpC, 0, 0.22 + Math.max(0, clawR) * 0.20, -clawYawIn * 0.3, 0);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, foreBendR, -clawYawIn * 0.3, 0);
     setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
 
     const whip1 = Math.sin(phase * 1.15) * (state === 1 ? 0.28 : 0.16);
@@ -890,9 +945,12 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
   // KIND 5 -> RIG 8: WINGED ARCH-DEMON OVERLORD (2-Segment Beating Dorsal Bat-Wings + Slam)
   // ==========================================================================
   const pivs = RIG_SPECS.archDemon.pivots;
-  let torsoPitch = state === 1 ? -0.15 : -0.05;
-  let armSlam = 0.36 + Math.sin(phase * 0.45) * 0.08;
+  let torsoPitch = state === 1 ? -0.18 : -0.05;
+  let torsoTwist = state === 1 ? (-Math.sin(phase) * 0.14) : (Math.sin(phase * 0.45) * 0.06);
+  let armSlamL = state === 1 ? (0.34 - Math.sin(phase) * 0.32) : (0.36 + Math.sin(phase * 0.45) * 0.08);
+  let armSlamR = state === 1 ? (0.34 + Math.sin(phase) * 0.32) : (0.36 - Math.sin(phase * 0.45) * 0.08);
   if (state === 2) {
+    let armSlam = 0.36;
     if (animT < 0.38) {
       const e = animT / 0.38;
       torsoPitch = -0.05 + 0.26 * e;
@@ -906,14 +964,18 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
       torsoPitch = -0.42 + (-0.05 - (-0.42)) * e;
       armSlam = 0.12 + (0.36 - 0.12) * e;
     }
+    armSlamL = armSlam;
+    armSlamR = armSlam;
   } else if (state === 7) {
     const roar = 0.5 + 0.5 * Math.sin(phase * 0.8);
     torsoPitch = 0.16 * roar;
-    armSlam = 1.32 + 0.24 * roar;
+    armSlamL = 1.32 + 0.24 * roar;
+    armSlamR = armSlamL;
   }
 
-  let pelvisDy = state === 1 ? Math.abs(Math.sin(phase * 0.95)) * 0.085 : 0;
-  let pelvisPitch = 0, pelvisRoll = 0;
+  let pelvisDy = state === 1 ? (-Math.cos(phase * 2.0) * 0.052 - 0.014) : 0;
+  let pelvisPitch = state === 1 ? -0.04 : 0;
+  let pelvisRoll = state === 1 ? Math.cos(phase) * 0.04 : 0;
   if (state === 6) {
     let d = Math.min(1, Math.max(0, animT * 1.5));
     d = d * d * (3 - 2 * d);
@@ -922,19 +984,19 @@ export function evalArteryCharacterDQs(unit, timeSec, outQr, outQd) {
 
   qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
   setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, pelvisDy, 0);
-  evalBipedLegsHierarchy(pivs, state, animT, phase, 0.52, 0.72, 0.14);
+  evalBipedLegsHierarchy(pivs, state, animT, phase, 0.56, 0.78, 0.14);
 
-  qFromZPitchYTwistXRoll(_qTmpC, 0, torsoPitch, Math.sin(phase * 0.45) * 0.06, 0);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, torsoPitch, torsoTwist, 0);
   setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
-  qFromZPitchYTwistXRoll(_qTmpC, 0, -torsoPitch * 0.45, 0, 0);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, -torsoPitch * 0.45, -torsoTwist * 0.35, 0);
   setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
 
-  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlam, 0.16, 0);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlamL, 0.16, 0);
   setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
   qFromZPitchYTwistXRoll(_qTmpC, 0, 0.26, 0.10, 0);
   setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
 
-  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlam, -0.16, 0);
+  qFromZPitchYTwistXRoll(_qTmpC, 0, armSlamR, -0.16, 0);
   setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
   qFromZPitchYTwistXRoll(_qTmpC, 0, 0.26, -0.10, 0);
   setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);

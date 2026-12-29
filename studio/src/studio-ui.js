@@ -96,13 +96,13 @@ export function mountArteryStudioUI({
       </div>
 
       <div class="sd-stats-foot" id="fps-meta" aria-live="off">
-        <span>0 pts</span>
+        <span class="st-pts" id="st-pts">0 pts</span>
         <span>·</span>
-        <span>0 draws</span>
+        <span class="st-drw" id="st-drw">0 draws</span>
         <span>·</span>
-        <span>0.0k tris</span>
+        <span class="st-tri" id="st-tri">0.0k tris</span>
         <span>·</span>
-        <span>0.78x</span>
+        <span class="st-res" id="st-res">0.78x</span>
       </div>
     </aside>
   `;
@@ -835,15 +835,10 @@ export function mountArteryStudioUI({
     fpsEl.style.color = pipeline.fps >= 55 ? '#4ade80' : pipeline.fps >= 35 ? '#fbbf24' : '#f87171';
     $('#fps-ms').textContent = `${pipeline.avgMs.toFixed(1)} ms`;
     const st = pipeline.frameStats;
-    $('#fps-meta').innerHTML = `
-      <span>${st.particles.toLocaleString()} pts</span>
-      <span>·</span>
-      <span>${st.draws} draws</span>
-      <span>·</span>
-      <span>${(st.tris / 1000).toFixed(1)}k tris</span>
-      <span>·</span>
-      <span>${st.resScale.toFixed(2)}x</span>
-    `;
+    $('#st-pts').textContent = `${st.particles.toLocaleString()} pts`;
+    $('#st-drw').textContent = `${st.draws} draws`;
+    $('#st-tri').textContent = `${(st.tris / 1000).toFixed(1)}k tris`;
+    $('#st-res').textContent = `${st.resScale.toFixed(2)}x`;
     const fxCountEl = $('#sd-fx-count');
     if (fxCountEl) fxCountEl.textContent = `${st.particles.toLocaleString()} / 8,192 pts`;
 

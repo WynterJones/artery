@@ -114,40 +114,40 @@ a:focus-visible {
   transition: transform 90ms ease, filter 130ms ease, background 130ms ease, border-color 130ms ease;
 }
 
-.slice-btn:hover,
-.cmd-btn:hover,
-#studio-toggle-btn:hover,
-#sd-close:hover,
-.sd-tabs button:hover,
-.sd-filters button:hover,
-.sd-toolbar button:hover,
-#sd-wipe-btn:hover,
-#sd-reset-lgt-top:hover,
-#sd-play-dlg:hover,
-#sd-exit-tt:hover,
-#sd-reset-ov:hover,
-#sd-reset-lgt:hover,
-#sd-reset-vfx:hover,
-.sd-foot button:hover {
+.slice-btn:hover:not(:disabled),
+.cmd-btn:hover:not(:disabled),
+#studio-toggle-btn:hover:not(:disabled),
+#sd-close:hover:not(:disabled),
+.sd-tabs button:hover:not(:disabled),
+.sd-filters button:hover:not(:disabled),
+.sd-toolbar button:hover:not(:disabled),
+#sd-wipe-btn:hover:not(:disabled),
+#sd-reset-lgt-top:hover:not(:disabled),
+#sd-play-dlg:hover:not(:disabled),
+#sd-exit-tt:hover:not(:disabled),
+#sd-reset-ov:hover:not(:disabled),
+#sd-reset-lgt:hover:not(:disabled),
+#sd-reset-vfx:hover:not(:disabled),
+.sd-foot button:hover:not(:disabled) {
   filter: brightness(1.09);
   transform: translateY(-1px);
 }
 
-.slice-btn:active,
-.cmd-btn:active,
-#studio-toggle-btn:active,
-#sd-close:active,
-.sd-tabs button:active,
-.sd-filters button:active,
-.sd-toolbar button:active,
-#sd-wipe-btn:active,
-#sd-reset-lgt-top:active,
-#sd-play-dlg:active,
-#sd-exit-tt:active,
-#sd-reset-ov:active,
-#sd-reset-lgt:active,
-#sd-reset-vfx:active,
-.sd-foot button:active {
+.slice-btn:active:not(:disabled),
+.cmd-btn:active:not(:disabled),
+#studio-toggle-btn:active:not(:disabled),
+#sd-close:active:not(:disabled),
+.sd-tabs button:active:not(:disabled),
+.sd-filters button:active:not(:disabled),
+.sd-toolbar button:active:not(:disabled),
+#sd-wipe-btn:active:not(:disabled),
+#sd-reset-lgt-top:active:not(:disabled),
+#sd-play-dlg:active:not(:disabled),
+#sd-exit-tt:active:not(:disabled),
+#sd-reset-ov:active:not(:disabled),
+#sd-reset-lgt:active:not(:disabled),
+#sd-reset-vfx:active:not(:disabled),
+.sd-foot button:active:not(:disabled) {
   transform: translateY(1px);
   filter: brightness(0.96);
 }
@@ -270,17 +270,25 @@ a:focus-visible {
 }
 
 #status-mode {
+  display: inline-block;
+  min-width: 15.2ch;
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--lime);
 }
 
+#status-score {
+  display: inline-block;
+  min-width: 16.2ch;
+  font-variant-numeric: tabular-nums;
+}
+
 #status-pill .sep {
   color: var(--ink-muted);
 }
 
-/* Bottom command bar */
+/* Bottom command bar (Zero-Shift Fixed-Width Tabular Telemetry & Cooldown Controls) */
 #cmd-bar {
   position: fixed;
   left: 50%;
@@ -313,8 +321,8 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
+  min-width: 4.6ch;
+  min-height: 24px;
   padding: 0 6px;
   border-radius: 6px;
   background: rgba(74, 222, 128, 0.18);
@@ -327,6 +335,8 @@ a:focus-visible {
 }
 
 #sel-label {
+  display: inline-block;
+  min-width: 16.8ch;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink);
@@ -342,6 +352,24 @@ a:focus-visible {
   font-size: 0.8125rem;
 }
 
+#lbl-mode-a {
+  display: inline-block;
+  min-width: 11.4ch;
+  text-align: left;
+}
+
+#lbl-strike {
+  display: inline-block;
+  min-width: 12.0ch;
+  text-align: left;
+}
+
+#lbl-cam {
+  display: inline-block;
+  min-width: 8.6ch;
+  text-align: left;
+}
+
 .cmd-btn.cmd-primary {
   background-color: #b91c1c;
   background-image: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
@@ -349,12 +377,21 @@ a:focus-visible {
   color: #ffffff;
 }
 
+.cmd-btn.cmd-primary:disabled {
+  cursor: not-allowed;
+  background-color: #3f1518;
+  background-image: linear-gradient(180deg, #4c191d 0%, #2b0f12 100%);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #e2e8f0;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
 .cmd-btn kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 20px;
-  height: 20px;
+  min-height: 20px;
   padding: 0 5px;
   border-radius: 5px;
   background: rgba(0, 0, 0, 0.36);
@@ -371,12 +408,18 @@ a:focus-visible {
 }
 
 #cd-strike {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.9rem;
+  text-align: center;
   font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 5px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.34);
   font-variant-numeric: tabular-nums;
 }
 
@@ -409,16 +452,22 @@ a:focus-visible {
 }
 
 #fps-val {
+  display: inline-block;
+  min-width: 6.4ch;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.98rem;
   color: var(--good);
+  font-variant-numeric: tabular-nums;
 }
 
 #fps-ms {
+  display: inline-block;
+  min-width: 6.8ch;
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 #fps-spark {
@@ -658,7 +707,26 @@ a:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+
+#sd-fx-count {
+  min-width: 13.8ch;
+}
+
+#sd-exit-tt,
+#sd-aud-amb,
+#sd-sim-pause,
+#sd-tt-spin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#sd-exit-tt { min-width: 9.8ch; }
+#sd-aud-amb { min-width: 12.0ch; }
+#sd-sim-pause { min-width: 7.4ch; }
+#sd-tt-spin { min-width: 8.2ch; }
 
 /* Spacious full-width preset items (zero voting icon clutter!) */
 .sd-list {
@@ -819,7 +887,7 @@ a:focus-visible {
 
 .sd-sliders label {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) 44px;
+  grid-template-columns: 78px minmax(0, 1fr) 52px;
   align-items: center;
   gap: 8px;
   font-size: 0.74rem;
@@ -973,15 +1041,15 @@ a:focus-visible {
   justify-content: center;
 }
 
-/* Dedicated 26px Bottom Telemetry Footer (draws · tris · pts · resScale) */
+/* Dedicated Bottom Telemetry Footer (draws · tris · pts · resScale — fixed tabular columns, zero jitter) */
 .sd-stats-foot {
   flex-shrink: 0;
-  height: 26px;
-  padding: 0 12px;
+  min-height: 26px;
+  padding: 3px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   background: #0a0d11;
   border-top: 1px solid var(--border);
   font-size: 0.72rem;
@@ -990,6 +1058,11 @@ a:focus-visible {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.sd-stats-foot .st-pts { display: inline-block; min-width: 7.4ch; text-align: right; }
+.sd-stats-foot .st-drw { display: inline-block; min-width: 7.8ch; text-align: right; }
+.sd-stats-foot .st-tri { display: inline-block; min-width: 8.4ch; text-align: right; }
+.sd-stats-foot .st-res { display: inline-block; min-width: 4.8ch; text-align: right; }
 
 /* Boot Loader */
 #loader {
@@ -1134,6 +1207,13 @@ a:focus-visible {
     min-height: 44px;
     padding: 0 6px;
     font-size: 0.74rem;
+  }
+
+  #lbl-mode-a,
+  #lbl-strike,
+  #lbl-cam {
+    min-width: 0;
+    text-align: center;
   }
 
   .cmd-btn kbd,

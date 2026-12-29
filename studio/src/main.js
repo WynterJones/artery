@@ -574,7 +574,6 @@ async function boot() {
     const cd = blood.strikeCdSec();
     cdStrikeEl.textContent = cd > 0.05 ? `${cd.toFixed(1)}s` : 'READY';
     btnStrike.disabled = cd > 0.05;
-    btnStrike.style.opacity = cd > 0.05 ? '0.68' : '1';
 
     if (blood.sliceId === 1) {
       const hero = units[0];

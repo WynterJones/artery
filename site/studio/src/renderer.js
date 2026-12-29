@@ -5,20 +5,20 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=ffd8068ada';
-import { ArteryPipelineManager } from './pipelines.js?v=ffd8068ada';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=67bb4390fb';
+import { ArteryPipelineManager } from './pipelines.js?v=67bb4390fb';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
-} from './artery-anim.js?v=ffd8068ada';
+} from './artery-anim.js?v=67bb4390fb';
 import {
   SLICE_FIRE_LIGHTS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=ffd8068ada';
+} from './environments.js?v=67bb4390fb';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -146,6 +146,7 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNorm;
 layout(location=2) in vec2 aUv;
 layout(location=3) in vec3 aBary;
+layout(location=4) in vec3 aSmoothNorm;
 
 uniform mat4 uVP;
 uniform mat4 uLightVP;
@@ -156,17 +157,24 @@ ${ARTERY_SKIN_GLSL}
 out vec3 vLocalPos;
 out vec3 vWorldPos;
 out vec3 vNorm;
+out vec3 vSmoothNorm;
 out vec2 vUv;
 out vec4 vShadowCoord;
 out vec3 vBary;
+flat out int vIsRigged;
 
 void main() {
   vec3 sp, sn;
   skinVertex(aPos, aNorm, sp, sn);
+  vec3 spDummy, ssn;
+  skinVertex(aPos, aSmoothNorm, spDummy, ssn);
   vLocalPos = sp;
   vec4 wp = uModel * vec4(sp, 1.0);
   vWorldPos = wp.xyz;
-  vNorm = normalize(mat3(uModel) * sn);
+  mat3 m3 = mat3(uModel);
+  vNorm = normalize(m3 * sn);
+  vSmoothNorm = normalize(m3 * ssn);
+  vIsRigged = uRigType;
   vUv = aUv;
   vBary = aBary;
   vShadowCoord = uLightVP * wp;
@@ -184,9 +192,11 @@ precision highp float;
 in vec3 vLocalPos;
 in vec3 vWorldPos;
 in vec3 vNorm;
+in vec3 vSmoothNorm;
 in vec2 vUv;
 in vec4 vShadowCoord;
 in vec3 vBary;
+flat in int vIsRigged;
 
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
@@ -258,6 +268,14 @@ float calcShadow(vec4 sc, float ndl) {
     for (int y = -1; y <= 1; y++)
       sh += (proj.z - bias <= texture(uShadowMap, proj.xy + vec2(x, y) * texel).r) ? 1.0 : 0.0;
   return sh / 9.0;
+}
+
+float celRamp(float x, float bands) {
+  float scaled = clamp(x, 0.0, 0.999) * bands;
+  float idx = floor(scaled);
+  float frac = scaled - idx;
+  float aa = clamp(fwidth(scaled) * 1.35, 0.045, 0.28);
+  return (idx + smoothstep(0.5 - aa, 0.5 + aa, frac)) / bands;
 }
 
 void main() {
@@ -368,6 +386,7 @@ void main() {
   }
 
   vec3 N = normalize(vNorm);
+  vec3 Ns = normalize(vSmoothNorm);
   if (uMeshDebug == 2) {
     fragColor = vec4(N * 0.5 + 0.5, 1.0);
     return;
@@ -377,33 +396,37 @@ void main() {
   vec3 rawTex = vec3(1.0);
   if (uUseTex > 0.5 && uMeshDebug != 3) {
     rawTex = texture(uAlbedo, vUv).rgb;
-    albedo *= pow(rawTex, vec3(1.06));
+    albedo *= pow(rawTex, vec3(1.08));
     vec3 nm = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
     N = perturbNormal(N, vWorldPos, vUv, nm);
+    if (vIsRigged > 0) {
+      N = normalize(mix(N, Ns, 0.42));
+    }
   }
 
   vec3 V = normalize(uCamPos - vWorldPos);
   vec3 L = normalize(uSunDir);
-  float ndl = max(dot(N, L), 0.0);
+  vec3 Ncel = (uToonBands > 1.5 && vIsRigged > 0) ? normalize(mix(N, Ns, 0.55)) : N;
+  float ndl = max(dot(Ncel, L), 0.0);
   float shadow = calcShadow(vShadowCoord, ndl);
 
   float heightAO = smoothstep(-16.0, 0.5, vWorldPos.y);
-  vec3 ambSky = mix(vec3(0.18, 0.16, 0.18), vec3(0.32, 0.38, 0.50), N.y * 0.5 + 0.5);
+  vec3 ambSky = mix(vec3(0.18, 0.16, 0.18), vec3(0.32, 0.38, 0.50), Ncel.y * 0.5 + 0.5);
   vec3 color = albedo * ambSky * mix(0.64, 1.0, heightAO) * 1.08;
 
   vec3 H = normalize(L + V);
   float specPow = mix(88.0, 11.0, uRoughness);
   float fn = pow(1.0 - max(dot(V, H), 0.0), 5.0);
   float fresnel = mix(mix(0.04, 0.55, uMetallic), 1.0, fn);
-  float rawSpec = pow(max(dot(N, H), 0.0), specPow) * mix(0.20, 1.32, uMetallic) * (0.55 + 0.45 * fresnel);
+  float rawSpec = pow(max(dot(Ncel, H), 0.0), specPow) * mix(0.20, 1.32, uMetallic) * (0.55 + 0.45 * fresnel);
   float lit = ndl * (0.18 + 0.82 * shadow);
   float spec = rawSpec * (0.18 + 0.82 * shadow);
   if (uToonBands > 1.5) {
-    lit = floor(lit * uToonBands + 0.32) / uToonBands;
-    spec = step(0.38, spec) * 0.85;
+    lit = mix(0.14, 0.98, celRamp(lit, uToonBands));
+    spec = smoothstep(0.34, 0.48, spec) * (0.10 + 0.52 * uMetallic);
   }
-  vec3 specCol = mix(vec3(1.0, 0.94, 0.82), albedo, uMetallic * 0.58);
-  color += albedo * (1.0 - uMetallic * 0.42) * lit * uSunCol + specCol * spec * uSunCol * 0.72;
+  vec3 specCol = mix(vec3(1.0, 0.94, 0.82), albedo * 1.35, 0.25 + uMetallic * 0.45);
+  color += albedo * (1.0 - uMetallic * 0.42) * lit * uSunCol + specCol * spec * uSunCol * 0.68;
 
   if (uFireInt > 0.01) {
     for (int i = 0; i < 4; i++) {
@@ -429,10 +452,20 @@ void main() {
     }
   }
 
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8);
-  if (uToonBands > 1.5) rim = step(0.42, rim) * 0.78;
+  // Smooth welded-normal silhouette rim gated by key/sky hemisphere & harmonized with surface albedo
+  // (eliminates stark chalk-white polygon shards on decimated cel-shaded character armor & cloth!)
+  vec3 Nrim = (vIsRigged > 0) ? Ns : N;
+  float hemiGate = (0.28 + 0.72 * smoothstep(-0.15, 0.55, dot(Nrim, L))) * (0.38 + 0.62 * clamp(Nrim.y * 0.5 + 0.5, 0.0, 1.0));
+  float rim = pow(1.0 - max(dot(Nrim, V), 0.0), (vIsRigged > 0) ? 4.0 : 2.9) * hemiGate;
+  if (uToonBands > 1.5) {
+    rim = smoothstep(0.34, 0.50, rim) * 0.46;
+  }
   vec3 rimTint = (uDemonGlow > 0.5) ? vec3(1.0, 0.36, 0.12) : vec3(0.78, 0.86, 0.98);
-  color += mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5)) * rim * (0.28 + uMetallic * 0.22) * uRimBoost;
+  vec3 envRim = mix(rimTint, vec3(1.0, 0.68, 0.34), max(0.0, dot(-L, V) * 0.5 + 0.5));
+  vec3 finalRimCol = (vIsRigged > 0 && uDemonGlow < 0.5)
+    ? mix(albedo * 1.75 + vec3(0.06), envRim, 0.36)
+    : mix(albedo * 1.45, envRim, 0.68);
+  color += finalRimCol * rim * (0.26 + uMetallic * 0.22) * uRimBoost;
 
   if (uDemonGlow > 0.5 && uMeshDebug != 3) {
     float magma = smoothstep(0.54, 0.82, rawTex.r) * smoothstep(0.18, 0.38, rawTex.r - max(rawTex.g, rawTex.b) * 1.18);
@@ -1220,6 +1253,31 @@ export class ArteryRenderer {
       for (let i = 0; i < g.vertexCount; i += 3) {
         bary[i*3] = 1; bary[(i+1)*3 + 1] = 1; bary[(i+2)*3 + 2] = 1;
       }
+      // Compute welded position-averaged smooth normals across UV seams for cohesive stylized cel & rim lighting
+      const smoothNormals = new Float32Array(g.vertexCount * 3);
+      const weldAcc = new Map();
+      const pos = g.positions, nrm = g.normals;
+      for (let i = 0; i < g.vertexCount; i++) {
+        const k = `${Math.round(pos[i*3]*400)},${Math.round(pos[i*3+1]*400)},${Math.round(pos[i*3+2]*400)}`;
+        let a = weldAcc.get(k);
+        if (!a) { a = [0, 0, 0]; weldAcc.set(k, a); }
+        a[0] += nrm[i*3]; a[1] += nrm[i*3+1]; a[2] += nrm[i*3+2];
+      }
+      for (let i = 0; i < g.vertexCount; i++) {
+        const k = `${Math.round(pos[i*3]*400)},${Math.round(pos[i*3+1]*400)},${Math.round(pos[i*3+2]*400)}`;
+        const a = weldAcc.get(k);
+        const l = Math.hypot(a[0], a[1], a[2]);
+        if (l > 1e-5) {
+          smoothNormals[i*3] = a[0] / l;
+          smoothNormals[i*3+1] = a[1] / l;
+          smoothNormals[i*3+2] = a[2] / l;
+        } else {
+          smoothNormals[i*3] = nrm[i*3];
+          smoothNormals[i*3+1] = nrm[i*3+1];
+          smoothNormals[i*3+2] = nrm[i*3+2];
+        }
+      }
+
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.bufferData(gl.ARRAY_BUFFER, g.positions, gl.STATIC_DRAW);
@@ -1230,6 +1288,8 @@ export class ArteryRenderer {
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
       const bb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bb); gl.bufferData(gl.ARRAY_BUFFER, bary, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 0);
+      const bsn = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bsn); gl.bufferData(gl.ARRAY_BUFFER, smoothNormals, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
 
       if (g.joints && g.weights) {
         const bj = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bj); gl.bufferData(gl.ARRAY_BUFFER, g.joints, gl.STATIC_DRAW);
@@ -1275,8 +1335,8 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=ffd8068ada`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=ffd8068ada`),
+        this._loadTex(`./assets/tex/${file}.jpg?v=67bb4390fb`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=67bb4390fb`),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1303,17 +1363,17 @@ export class ArteryRenderer {
       marineGrps, rifleRaw, tankGrps,
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=ffd8068ada'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=ffd8068ada'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=ffd8068ada'),
-      loadRiggedGlb('./assets/models/marine.glb?v=ffd8068ada',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=ffd8068ada'),
-      loadRiggedGlb('./assets/models/tank.glb?v=ffd8068ada',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=ffd8068ada',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=ffd8068ada'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=ffd8068ada',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=ffd8068ada', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=ffd8068ada',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=67bb4390fb'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=67bb4390fb'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=67bb4390fb'),
+      loadRiggedGlb('./assets/models/marine.glb?v=67bb4390fb',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=67bb4390fb'),
+      loadRiggedGlb('./assets/models/tank.glb?v=67bb4390fb',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=67bb4390fb',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=67bb4390fb'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=67bb4390fb',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=67bb4390fb', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=67bb4390fb',    { rotateZtoX: true, rigId: 'archDemon' }),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1470,14 +1530,14 @@ export class ArteryRenderer {
     const isTex = Boolean(this.textures[matName]);
     let metallic = 0.10, roughness = 0.76, emissive = 0.0, nStr = 1.35, demonGlow = 0.0;
     let col = baseCol ? [baseCol[0], baseCol[1], baseCol[2]] : [0.75, 0.75, 0.75];
-    if (matName === 'tex_marine') { metallic = 0.14; roughness = 0.72; col = [0.88, 0.90, 0.86]; }
-    else if (matName === 'tex_tank_uv') { metallic = 0.24; roughness = 0.62; nStr = 1.45; col = [0.86, 0.88, 0.82]; }
+    if (matName === 'tex_marine') { metallic = 0.08; roughness = 0.78; nStr = 0.42; col = [0.88, 0.90, 0.86]; }
+    else if (matName === 'tex_tank_uv') { metallic = 0.22; roughness = 0.64; nStr = 0.52; col = [0.86, 0.88, 0.82]; }
     else if (matName === 'tex_tank') { metallic = 0.30; roughness = 0.56; nStr = 1.45; col = [0.80, 0.90, 0.68]; }
     else if (matName === 'tex_polymer') { metallic = 0.14; roughness = 0.68; nStr = 1.15; }
-    else if (matName === 'tex_hellbrute') { metallic = 0.36; roughness = 0.54; nStr = 1.55; demonGlow = 0.65; col = [0.86, 0.78, 0.76]; }
-    else if (matName === 'tex_gore_stalker') { metallic = 0.20; roughness = 0.64; nStr = 1.65; demonGlow = 0.45; col = [0.88, 0.78, 0.76]; }
-    else if (matName === 'tex_demon_warlock') { metallic = 0.30; roughness = 0.58; nStr = 1.55; demonGlow = 0.55; col = [0.86, 0.82, 0.88]; }
-    else if (matName === 'tex_arch_demon') { metallic = 0.36; roughness = 0.54; nStr = 1.65; demonGlow = 0.65; col = [0.88, 0.82, 0.78]; }
+    else if (matName === 'tex_hellbrute') { metallic = 0.28; roughness = 0.58; nStr = 0.48; demonGlow = 0.65; col = [0.86, 0.78, 0.76]; }
+    else if (matName === 'tex_gore_stalker') { metallic = 0.16; roughness = 0.68; nStr = 0.46; demonGlow = 0.45; col = [0.88, 0.78, 0.76]; }
+    else if (matName === 'tex_demon_warlock') { metallic = 0.22; roughness = 0.62; nStr = 0.45; demonGlow = 0.55; col = [0.86, 0.82, 0.88]; }
+    else if (matName === 'tex_arch_demon') { metallic = 0.28; roughness = 0.58; nStr = 0.48; demonGlow = 0.65; col = [0.88, 0.82, 0.78]; }
     else if (matName === 'tex_road') { metallic = 0.04; roughness = 0.88; nStr = 1.45; col = [0.80, 0.82, 0.85]; }
     else if (matName === 'tex_wall') { metallic = 0.04; roughness = 0.84; nStr = 1.25; col = [0.74, 0.76, 0.78]; }
     else if (matName === 'tex_flagstone') { metallic = 0.05; roughness = 0.86; nStr = 1.25; col = [0.68, 0.68, 0.72]; }

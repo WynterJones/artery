@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ArteryBloodEngine } from '../studio/src/blood-bridge.js';
 import { buildOverpassEnv, buildCanyonEnv } from '../studio/src/environments.js';
+import { auditCharacterGlb, parseGlbMesh } from './polish-character-glbs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const arteryRoot = path.resolve(__dirname, '..');
@@ -541,5 +542,47 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(`\nArtery Geometry Audit FAILED with ${totalErrors} surface/UV defect(s).`);
     process.exit(1);
   }
-  console.log('\nArtery Geometry Audit PASSED: 0 coplanar z-fighting overlaps, 0 stretched UVs.');
+
+  // 4. Audit All 6 Skinned Character & Vehicle GLBs (0 double-sided paper fins, 0 character split-normal shards, PS2 poly cap, 0 Marine dorsal back-rifle)
+  const unitSpecs = [
+    { file: 'marine.glb',        isChar: true,  maxTris: 9000, checkBackRifle: true },
+    { file: 'hellbrute.glb',     isChar: true,  maxTris: 9000, checkBackRifle: false },
+    { file: 'gore_stalker.glb',  isChar: true,  maxTris: 7000, checkBackRifle: false },
+    { file: 'demon_warlock.glb', isChar: true,  maxTris: 9000, checkBackRifle: false },
+    { file: 'arch_demon.glb',    isChar: true,  maxTris: 9000, checkBackRifle: false },
+    { file: 'tank.glb',          isChar: false, maxTris: 12000, checkBackRifle: false },
+  ];
+  for (const us of unitSpecs) {
+    const full = path.join(modelsDir, us.file);
+    if (!fs.existsSync(full)) continue;
+    const rep = auditCharacterGlb(full);
+    const errs = [];
+    if (rep.dupDoubleSided > 0) errs.push(`${rep.dupDoubleSided} double-sided fin triangles`);
+    if (rep.zeroArea > 0) errs.push(`${rep.zeroArea} degenerate triangles`);
+    if (us.isChar && rep.splitNormalVerts > 0) errs.push(`${rep.splitNormalVerts} split-normal faceted vertices`);
+    if (rep.tris > us.maxTris) errs.push(`${rep.tris} tris exceeds PS2 cap ${us.maxTris}`);
+    if (us.checkBackRifle) {
+      const m = parseGlbMesh(full);
+      const backRifleProtrusions = m.pos.filter(([x, y, z]) =>
+        (y >= 0.78 && y <= 1.64 && z < -0.188) ||
+        (y > 1.64 && y <= 1.82 && x < -0.19 && z < -0.16) ||
+        (y >= 0.76 && y <= 1.06 && x > 0.28 && z < -0.12),
+      ).length;
+      if (backRifleProtrusions > 0) {
+        errs.push(`${backRifleProtrusions} dorsal back-rifle overhang vertices remain`);
+      }
+    }
+    if (errs.length) {
+      totalErrors += errs.length;
+      console.error(`FAIL ${us.file}: ${errs.join(', ')}`);
+    } else {
+      console.log(`PASS ${us.file}: ${rep.tris} tris, 0 double-sided fins, ${rep.splitNormalVerts} split-normal verts`);
+    }
+  }
+
+  if (totalErrors > 0) {
+    console.error(`\nArtery Character & Geometry Audit FAILED with ${totalErrors} defect(s).`);
+    process.exit(1);
+  }
+  console.log('\nArtery Geometry Audit PASSED: 0 coplanar z-fighting overlaps, 0 stretched UVs, 0 character fin/normal shards.');
 }

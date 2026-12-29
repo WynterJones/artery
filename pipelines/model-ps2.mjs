@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { parseGlbMesh, cleanAndDespikeMesh, writeCleanGlb } from './polish-character-glbs.mjs';
 
 const TRELLIS_VERSION = 'e8f6c45206993f297372f5436b90350817bd9b4a0d52d2a76df50c1c8afa2b3c';
 const HUNYUAN_REP_VERSION = 'b1b9449a1277e10402781c5d41eb30c0a0683504fb23fab591ca9dfc2aabe1cb';
@@ -518,7 +519,17 @@ async function main() {
     ? (embedded.hasUvTex ? 'keep' : 'character')
     : uvMode;
 
-  optimizeWithBaku(rawPath, resolvedUvMode, activeTex);
+  const finalPath = optimizeWithBaku(rawPath, resolvedUvMode, activeTex);
+  console.log(`[4/4] Running Artery topological fin-peel, spike relaxation & smooth normal polish on ${finalPath}...`);
+  const exportedMesh = parseGlbMesh(finalPath);
+  const isVehicle = /tank|apc|truck|mech/i.test(name);
+  const polished = cleanAndDespikeMesh(exportedMesh, {
+    spikePasses: isVehicle ? 3 : 4,
+    creaseDeg: isVehicle ? 78 : 180,
+    minCompTris: 30,
+  });
+  writeCleanGlb(finalPath, name, matOverride || ('tex_' + name), polished.corners, polished.tris);
+  console.log(`[4/4] Wrote ${polished.tris.length} clean manifold PS2 triangles (${polished.corners.length} welded smooth corners).`);
 }
 
 main().catch((err) => {
