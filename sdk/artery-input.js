@@ -9,10 +9,10 @@ export const DEFAULT_ARTERY_KEYMAP = {
   confirm:  'Space',
   ability:  'KeyQ',
   boost:    'ShiftLeft',
-  crouch:   'KeyC',
+  crouch:   'ControlLeft',
   reload:   'KeyR',
   interact: 'KeyF',
-  silencer: 'KeyU',
+  silencer: 'KeyX',
   camera:   'KeyV',
   reset:    'KeyR',
   menu:     'Escape',
@@ -21,6 +21,8 @@ export const DEFAULT_ARTERY_KEYMAP = {
   slot3:    'Digit3',
   slot4:    'Digit4',
 };
+
+const RESERVED_MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape', 'Tab']);
 
 const TAB_GUARD_STORAGE_KEY = 'artery_tab_guard_v1';
 
@@ -97,7 +99,7 @@ export class ArteryTabGuard {
         if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
           try {
             await navigator.keyboard.lock([
-              'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ', 'KeyE', 'KeyC', 'KeyF', 'Tab', 'Escape',
+              'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ', 'KeyE', 'KeyC', 'KeyX', 'KeyF', 'ControlLeft', 'Tab', 'Escape',
             ]);
           } catch (_) {}
         }
@@ -183,14 +185,15 @@ export class ArteryTabGuard {
         return;
       }
 
-      if (e.metaKey || e.ctrlKey) {
-        // Flush movement latches because macOS suppresses letter keyup events while Command (⌘) is held!
+      // Never intercept ControlLeft/ControlRight crouch + WASD movement! Only intercept Command (⌘) on macOS
+      // or explicit non-movement browser chords (Cmd/Ctrl+R, S, P). Accidental Ctrl+W on Windows is guarded by beforeunload.
+      if (e.metaKey) {
         if (this.onMetaFlush) this.onMetaFlush();
-        const guarded = (
+        const guardedMeta = (
           e.code === 'KeyW' || e.code === 'KeyR' || e.code === 'KeyS' ||
           e.code === 'KeyD' || e.code === 'KeyF' || e.code === 'KeyG' || e.code === 'KeyP'
         );
-        if (guarded) {
+        if (guardedMeta) {
           e.preventDefault();
           this._flashShieldToast(
             this.isStandalone()
@@ -198,6 +201,8 @@ export class ArteryTabGuard {
               : '⌘W / ⌘R SHIELD ACTIVE · PRESS [F11] FOR FULLSCREEN KEY-LOCK'
           );
         }
+      } else if (e.ctrlKey && (e.code === 'KeyR' || e.code === 'KeyP')) {
+        e.preventDefault();
       }
     }, { capture: true });
 
@@ -295,6 +300,7 @@ function prettyKeyLabel(code) {
   if (!code) return '?';
   if (code === 'Space') return 'SPACE';
   if (code === 'Escape') return 'ESC';
+  if (code.startsWith('Control')) return 'CTRL';
   if (code.startsWith('Shift')) return 'SHIFT';
   if (code.startsWith('Key')) return code.slice(3).toUpperCase();
   if (code.startsWith('Digit')) return code.slice(5);
@@ -328,6 +334,11 @@ export class ArteryInput {
       ...(saved && saved.keymap ? saved.keymap : {}),
       ...(opts.keymap || {}),
     };
+    for (const [act, code] of Object.entries(this.keymap)) {
+      if (act !== 'menu' && RESERVED_MOVEMENT_CODES.has(code)) {
+        this.keymap[act] = DEFAULT_ARTERY_KEYMAP[act] || code;
+      }
+    }
     this.rumbleEnabled = saved && typeof saved.rumbleEnabled === 'boolean'
       ? saved.rumbleEnabled
       : (opts.rumbleEnabled !== undefined ? Boolean(opts.rumbleEnabled) : true);
@@ -392,7 +403,8 @@ export class ArteryInput {
 
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.metaKey || e.ctrlKey) return;
+      // Only skip gameplay input when macOS Command (⌘) is held; NEVER block ControlLeft crouch + WASD!
+      if (e.metaKey) return;
 
       if (!this._keysDown.has(e.code)) {
         this._keysJust.add(e.code);
@@ -450,12 +462,14 @@ export class ArteryInput {
   }
 
   setKeyBinding(action, code) {
-    if (!action || !code) return;
+    if (!action || !code) return false;
+    if (RESERVED_MOVEMENT_CODES.has(code)) return false;
     this.keymap[action] = code;
     if (this.saveManager) {
       this.saveManager.updateSettings({ keymap: { ...this.keymap } });
     }
     this.refreshGlyphs();
+    return true;
   }
 
   resetKeyBindings() {
@@ -583,6 +597,7 @@ export class ArteryInput {
     const code = this.keymap[action];
     if (code && this._keysDown.has(code)) return true;
     if (action === 'boost' && this._keysDown.has('ShiftRight')) return true;
+    if (action === 'crouch' && (this._keysDown.has('ControlRight') || this._keysDown.has('KeyC'))) return true;
     if (this._touchHeld.has(action)) return true;
     const gpBtn = GP_BTN_FOR_ACTION[action];
     if (gpBtn !== undefined && this._gpCurrBtns[gpBtn]) return true;

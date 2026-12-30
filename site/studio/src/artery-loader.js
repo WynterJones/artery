@@ -2,7 +2,7 @@
 // Replaces blank black startup canvases and web spinners with an instant 0ms full-screen console splash screen
 // paired with the 16-bit SNES/SEGA `ArteryBootCards` (`WYNTER.AI` -> `POWERED BY ARTERY`) cold-boot sequence!
 
-import { ArteryBootCards } from './artery-boot-cards.js?v=4d38a341d8';
+import { ArteryBootCards } from './artery-boot-cards.js?v=71acdb901f';
 
 export const ARTERY_BOOT_CSS = `
 .artery-boot-loader {
