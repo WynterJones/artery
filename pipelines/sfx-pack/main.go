@@ -63,6 +63,123 @@ func probeMaxVolumeDB(filePath string) (float64, error) {
 	return strconv.ParseFloat(string(m[1]), 64)
 }
 
+const tangoFluxVersion = "fcdc421786888a045329d7c4e1874764433a2516b21f4c34bd3da4e054d04cf9"
+
+func fetchReplicateTangoCue(repToken string, cue CueSpec, dstPath string) error {
+	dur := int(math.Round(math.Max(2.0, math.Min(10.0, cue.GenDurSec))))
+	reqBody, _ := json.Marshal(map[string]any{
+		"version": tangoFluxVersion,
+		"input": map[string]any{
+			"prompt":         cue.Prompt,
+			"duration":       dur,
+			"steps":          28,
+			"guidance_scale": 4.2,
+		},
+	})
+	client := &http.Client{Timeout: 90 * time.Second}
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt*1500) * time.Millisecond)
+		}
+		req, err := http.NewRequest("POST", "https://api.replicate.com/v1/predictions", bytes.NewReader(reqBody))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+repToken)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Prefer", "wait=60")
+		resp, err := client.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			lastErr = fmt.Errorf("Replicate HTTP %d: %s", resp.StatusCode, string(raw))
+			continue
+		}
+		var pred struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+			Output any    `json:"output"`
+			Error  any    `json:"error"`
+		}
+		if err := json.Unmarshal(raw, &pred); err != nil {
+			lastErr = err
+			continue
+		}
+		deadline := time.Now().Add(120 * time.Second)
+		for pred.Status != "succeeded" && pred.Status != "failed" && pred.Status != "canceled" {
+			if time.Now().After(deadline) {
+				return fmt.Errorf("Replicate timeout for %s (%s)", cue.ID, pred.ID)
+			}
+			time.Sleep(1800 * time.Millisecond)
+			pReq, _ := http.NewRequest("GET", "https://api.replicate.com/v1/predictions/"+pred.ID, nil)
+			pReq.Header.Set("Authorization", "Bearer "+repToken)
+			pResp, pErr := client.Do(pReq)
+			if pErr != nil {
+				continue
+			}
+			pRaw, _ := io.ReadAll(pResp.Body)
+			pResp.Body.Close()
+			_ = json.Unmarshal(pRaw, &pred)
+		}
+		if pred.Status != "succeeded" {
+			lastErr = fmt.Errorf("Replicate %s failed: %v", cue.ID, pred.Error)
+			continue
+		}
+		outURL, _ := pred.Output.(string)
+		if outURL == "" {
+			if arr, ok := pred.Output.([]any); ok && len(arr) > 0 {
+				outURL, _ = arr[0].(string)
+			}
+		}
+		if outURL == "" {
+			lastErr = fmt.Errorf("Replicate %s empty output URL", cue.ID)
+			continue
+		}
+		dlResp, dlErr := client.Get(outURL)
+		if dlErr != nil {
+			lastErr = dlErr
+			continue
+		}
+		wavBytes, _ := io.ReadAll(dlResp.Body)
+		dlResp.Body.Close()
+		tmpWav := dstPath + ".tmp.wav"
+		if err := os.WriteFile(tmpWav, wavBytes, 0o644); err != nil {
+			return err
+		}
+		err = runCmd("ffmpeg", "-y", "-v", "error", "-i", tmpWav, "-ar", "44100", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "160k", dstPath)
+		_ = os.Remove(tmpWav)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return nil
+	}
+	return lastErr
+}
+
+func fetchStudioCue(elevenKey, repToken string, cue CueSpec, dstPath string) error {
+	if elevenKey != "" {
+		err := fetchElevenLabsCue(elevenKey, cue, dstPath)
+		if err == nil {
+			return nil
+		}
+		if repToken != "" {
+			fmt.Printf("[fallback] ElevenLabs unavailable for %s (%v); using Replicate TangoFlux...\n", cue.ID, err)
+			return fetchReplicateTangoCue(repToken, cue, dstPath)
+		}
+		return err
+	}
+	if repToken != "" {
+		return fetchReplicateTangoCue(repToken, cue, dstPath)
+	}
+	return fmt.Errorf("neither ELEVENLABS_API_KEY nor REPLICATE_API_TOKEN is set")
+}
+
 func fetchElevenLabsCue(apiKey string, cue CueSpec, dstPath string) error {
 	minPeakDB := -24.0
 	if cue.IsLoop {
@@ -184,9 +301,10 @@ func main() {
 	}
 
 	apiKey := os.Getenv("ELEVENLABS_API_KEY")
+	repToken := os.Getenv("REPLICATE_API_TOKEN")
 
-	// Stage 1: Fetch missing studio foley cues with 3 parallel workers
-	sem := make(chan struct{}, 3)
+	// Stage 1: Fetch missing studio foley cues with 5 parallel workers
+	sem := make(chan struct{}, 5)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	var fetchErr error
@@ -205,8 +323,8 @@ func main() {
 			fmt.Printf("[audit] cached %s below %.1f dB peak floor, regenerating...\n", cue.ID, minPeakDB)
 			_ = os.Remove(rawPath)
 		}
-		if apiKey == "" {
-			fmt.Fprintf(os.Stderr, "artery-sfx-pack: missing cached %s and ELEVENLABS_API_KEY not set\n", rawPath)
+		if apiKey == "" && repToken == "" {
+			fmt.Fprintf(os.Stderr, "artery-sfx-pack: missing cached %s and neither ELEVENLABS_API_KEY nor REPLICATE_API_TOKEN set\n", rawPath)
 			os.Exit(1)
 		}
 		wg.Add(1)
@@ -215,7 +333,7 @@ func main() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			fmt.Printf("[fetch] generating studio foley: %s (%.1fs)...\n", cue.ID, cue.GenDurSec)
-			if err := fetchElevenLabsCue(apiKey, cue, rawPath); err != nil {
+			if err := fetchStudioCue(apiKey, repToken, cue, rawPath); err != nil {
 				mu.Lock()
 				if fetchErr == nil {
 					fetchErr = err
