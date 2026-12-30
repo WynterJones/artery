@@ -1,9 +1,8 @@
-// Artery Engine SDK v0.6.0 — Console Cartridge & Key-Art Splash Boot Loader (`artery-loader.js`)
-// Replaces blank black startup canvases and web spinners with an instant 0ms full-screen console splash screen:
-// - Full-bleed game key-art backdrop + CRT scanline & radial theater vignette
-// - Stamped `ARTERY ENGINE · BLOOD WASM` cartridge header + tilted game brand crest
-// - 16 physical slanted phosphor/brass console progress cells (`0% -> 100%`) + live asset stage telemetry
-// - Two-frame `requestAnimationFrame` render-lock shutter dissolve so zero black canvas ever flashes!
+// Artery Engine SDK v0.7.0 — Console Cartridge & Key-Art Splash Boot Loader (`artery-loader.js`)
+// Replaces blank black startup canvases and web spinners with an instant 0ms full-screen console splash screen
+// paired with the 16-bit SNES/SEGA `ArteryBootCards` (`WYNTER.AI` -> `POWERED BY ARTERY`) cold-boot sequence!
+
+import { ArteryBootCards } from './artery-boot-cards.js';
 
 export const ARTERY_BOOT_CSS = `
 .artery-boot-loader {
@@ -279,6 +278,14 @@ export class ArteryBootLoader {
     }
 
     this.setProgress(opts.initialPct ?? 0.12, opts.initialStage || 'MOUNTING BLOOD WASM KERNEL');
+
+    // Launch 16-bit SNES / SEGA Wynter.ai + Artery intro title cards concurrently while WASM & GLBs stream!
+    this._bootCardsPromise = (opts.bootCards === false)
+      ? Promise.resolve()
+      : ArteryBootCards.play({
+          saveManager: opts.saveManager || null,
+          brandBasePath: opts.brandBasePath || '/assets/brand',
+        }).catch(() => {});
   }
 
   _populateMarkup(opts) {
@@ -394,6 +401,9 @@ export class ArteryBootLoader {
     if (this._tipTimer) {
       clearInterval(this._tipTimer);
       this._tipTimer = null;
+    }
+    if (this._bootCardsPromise) {
+      await this._bootCardsPromise;
     }
     // Wait 2 rendered animation frames so the WebGL2 / 2D canvas behind the splash is 100% painted!
     await new Promise((resolve) => {

@@ -323,6 +323,9 @@ function createDefaultSavePayload(gameId) {
       lightingId: null,
       uiSkinId: null,
       voiceFxOverride: 'auto',
+      tabCloseGuard: true,
+      isPremium: false,
+      skipBootCards: false,
     },
   };
 }

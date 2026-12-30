@@ -6,16 +6,228 @@
 //   - Diegetic Gunmetal Floating Twin-Stick Touch Deck for 3rd-person vehicle/action slices on mobile & tablets
 
 export const DEFAULT_ARTERY_KEYMAP = {
-  confirm: 'Space',
-  ability: 'KeyQ',
-  boost:   'ShiftLeft',
-  camera:  'KeyV',
-  reset:   'KeyR',
-  menu:    'Escape',
-  slot1:   'Digit1',
-  slot2:   'Digit2',
-  slot3:   'Digit3',
+  confirm:  'Space',
+  ability:  'KeyQ',
+  boost:    'ShiftLeft',
+  crouch:   'KeyC',
+  reload:   'KeyR',
+  interact: 'KeyF',
+  silencer: 'KeyU',
+  camera:   'KeyV',
+  reset:    'KeyR',
+  menu:     'Escape',
+  slot1:    'Digit1',
+  slot2:    'Digit2',
+  slot3:    'Digit3',
+  slot4:    'Digit4',
 };
+
+const TAB_GUARD_STORAGE_KEY = 'artery_tab_guard_v1';
+
+/**
+ * ArteryTabGuard — Prevents accidental `⌘+W` / `Ctrl+W` / `⌘+R` / Mouse-Back / Swipe-Back browser tab exits
+ * during active WASD gameplay, flushes stuck macOS `Meta` keys, and locks system keys in Fullscreen via
+ * Chromium's `navigator.keyboard.lock(...)`.
+ */
+export class ArteryTabGuard {
+  constructor(opts = {}) {
+    this.saveManager = opts.saveManager || null;
+    this.onShieldNotice = opts.onShieldNotice || null;
+    this.onMetaFlush = opts.onMetaFlush || null;
+    this.gameplayActive = opts.gameplayActive !== undefined ? Boolean(opts.gameplayActive) : false;
+    this._userInteracted = false;
+
+    const savedPref = this.saveManager?.state?.settings?.tabCloseGuard;
+    if (typeof savedPref === 'boolean') {
+      this.enabled = savedPref;
+    } else {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TAB_GUARD_STORAGE_KEY) : null;
+        this.enabled = raw === null ? true : raw === '1';
+      } catch (_) {
+        this.enabled = true;
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      this._install();
+    }
+  }
+
+  isStandalone() {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.__ARTERY_STANDALONE__ ||
+      window.location?.protocol === 'artery:' ||
+      (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches)
+    );
+  }
+
+  setEnabled(on) {
+    this.enabled = Boolean(on);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(TAB_GUARD_STORAGE_KEY, this.enabled ? '1' : '0');
+      }
+    } catch (_) {}
+    if (this.saveManager?.state?.settings) {
+      this.saveManager.state.settings.tabCloseGuard = this.enabled;
+      this.saveManager.markDirty('tab_close_guard');
+    }
+    this._syncStandaloneBridge();
+    return this.enabled;
+  }
+
+  setGameplayActive(active) {
+    this.gameplayActive = Boolean(active);
+    this._syncStandaloneBridge();
+  }
+
+  _syncStandaloneBridge() {
+    if (typeof window !== 'undefined') {
+      window.__ARTERY_GAMEPLAY_ACTIVE__ = Boolean(this.enabled && this.gameplayActive);
+    }
+  }
+
+  async toggleFullscreenLock(targetEl = typeof document !== 'undefined' ? document.documentElement : null) {
+    if (typeof document === 'undefined' || !targetEl) return false;
+    try {
+      if (!document.fullscreenElement) {
+        await targetEl.requestFullscreen();
+        if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+          try {
+            await navigator.keyboard.lock([
+              'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ', 'KeyE', 'KeyC', 'KeyF', 'Tab', 'Escape',
+            ]);
+          } catch (_) {}
+        }
+        return true;
+      } else {
+        if (navigator.keyboard && typeof navigator.keyboard.unlock === 'function') {
+          try { navigator.keyboard.unlock(); } catch (_) {}
+        }
+        await document.exitFullscreen();
+        return false;
+      }
+    } catch (_) {
+      return Boolean(document.fullscreenElement);
+    }
+  }
+
+  _install() {
+    // Prevent macOS two-finger horizontal trackpad swipe from navigating Back/Forward out of the game!
+    if (typeof document !== 'undefined' && !document.getElementById('artery-tabguard-css')) {
+      const st = document.createElement('style');
+      st.id = 'artery-tabguard-css';
+      st.textContent = `
+        html, body { overscroll-behavior: none; }
+        .artery-shield-toast {
+          position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+          z-index: 9500; pointer-events: none;
+          background: rgba(11, 15, 24, 0.94); border: 1px solid rgba(251, 191, 36, 0.65);
+          color: #fef3c7; padding: 6px 13px;
+          font: 700 11px/1.2 "Chakra Petch", "JetBrains Mono", monospace;
+          letter-spacing: 0.08em; text-transform: uppercase;
+          clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+          opacity: 0; transition: opacity 160ms ease;
+        }
+        .artery-shield-toast.is-on { opacity: 1; }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const markInteract = () => { this._userInteracted = true; };
+    window.addEventListener('pointerdown', markInteract, { passive: true });
+
+    // Layer 1: Active-Session beforeunload shield — stops accidental ⌘+W / Ctrl+W / ⌘+R from silently closing the tab!
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.enabled || !this.gameplayActive || !this._userInteracted || this.isStandalone()) return;
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    });
+
+    // Layer 2: Block Mouse Thumb Back/Forward buttons (buttons 3 & 4) from navigating away mid-fight!
+    const blockMouseNav = (e) => {
+      if (this.enabled && (e.button === 3 || e.button === 4)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('mousedown', blockMouseNav, { capture: true });
+    window.addEventListener('mouseup', blockMouseNav, { capture: true });
+    window.addEventListener('auxclick', blockMouseNav, { capture: true });
+
+    // Layer 3: Intercept preventable browser chords (⌘/Ctrl + R/S/D/F/G/P, Backspace, Tab) & flush macOS Meta stuck keys!
+    window.addEventListener('keydown', (e) => {
+      this._userInteracted = true;
+      const tag = e.target && e.target.tagName;
+      const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+      if (inField) return;
+
+      if (e.code === 'F11') {
+        e.preventDefault();
+        this.toggleFullscreenLock();
+        return;
+      }
+
+      if (e.code === 'MetaLeft' || e.code === 'MetaRight') {
+        if (this.onMetaFlush) this.onMetaFlush();
+      }
+
+      if (!this.enabled || !this.gameplayActive) return;
+
+      if (e.code === 'Backspace' || e.code === 'Tab') {
+        e.preventDefault();
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey) {
+        // Flush movement latches because macOS suppresses letter keyup events while Command (⌘) is held!
+        if (this.onMetaFlush) this.onMetaFlush();
+        const guarded = (
+          e.code === 'KeyW' || e.code === 'KeyR' || e.code === 'KeyS' ||
+          e.code === 'KeyD' || e.code === 'KeyF' || e.code === 'KeyG' || e.code === 'KeyP'
+        );
+        if (guarded) {
+          e.preventDefault();
+          this._flashShieldToast(
+            this.isStandalone()
+              ? '⌘ SHORTCUT LOCKED DURING ACTIVE MATCH'
+              : '⌘W / ⌘R SHIELD ACTIVE · PRESS [F11] FOR FULLSCREEN KEY-LOCK'
+          );
+        }
+      }
+    }, { capture: true });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'MetaLeft' || e.code === 'MetaRight') {
+        if (this.onMetaFlush) this.onMetaFlush();
+      }
+    }, { capture: true });
+
+    this._syncStandaloneBridge();
+  }
+
+  _flashShieldToast(msg) {
+    if (this.onShieldNotice) this.onShieldNotice(msg);
+    if (typeof document === 'undefined') return;
+    let el = document.getElementById('artery-shield-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'artery-shield-toast';
+      el.className = 'artery-shield-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('is-on');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      if (el) el.classList.remove('is-on');
+    }, 2100);
+  }
+}
 
 // Standard W3C Gamepad button indices
 const GP_BTN_FOR_ACTION = {
@@ -149,8 +361,18 @@ export class ArteryInput {
       : false;
 
     if (typeof window !== 'undefined') {
+      this.tabGuard = new ArteryTabGuard({
+        saveManager: this.saveManager,
+        gameplayActive: opts.gameplayActive ?? true,
+        onMetaFlush: () => {
+          this._keysDown.clear();
+          this._keysJust.clear();
+        },
+      });
       this._bindDomListeners();
       this.refreshGlyphs();
+    } else {
+      this.tabGuard = null;
     }
   }
 
@@ -170,6 +392,7 @@ export class ArteryInput {
 
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey) return;
 
       if (!this._keysDown.has(e.code)) {
         this._keysJust.add(e.code);

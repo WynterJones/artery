@@ -131,6 +131,22 @@ function frame() {
 
 Live demo: https://artery.wynter.ai/studio/lab/html-panel/ (add `?panel=flat` to see the fallback).
 
+## 9. 16-Bit Console Boot Cards, ⌘W Tab-Close Shield & Standalone Desktop Packager
+
+- **16-Bit SNES / SEGA Power-On Title Cards (`artery-boot-cards.js`):** Every Artery game plays a 60 FPS `480×270` CRT bumper sequence (`WYNTER.AI` Mode-7 raster-interlace & SPC700 bell arpeggio → `POWERED BY ARTERY` chromatic speed-ribbons, cyber-heart pulse & 2-chord FM synth choir) while WASM and 3D GLBs stream concurrently behind the curtain. Wynter.ai Pro and Standalone Desktop App users can toggle `skipBootCards` on in Game Settings for 0ms fast-boot bypass, or replay the sequence anytime.
+- **Safe WASD Controls & `⌘W` Tab-Close Shield (`artery-input.js` → `ArteryTabGuard`):** Arms an active-gameplay `beforeunload` shield against accidental `⌘+W` / `Ctrl+W` / `⌘+R` browser tab exits, blocks Mouse Back/Forward buttons (3 & 4) and two-finger horizontal swipe-back (`overscroll-behavior: none`), flushes macOS `Meta` swallowed-`keyup` latches, defaults Crouch to `[C]` instead of `ControlLeft` next to `⌘`, and locks system chords in Fullscreen via `navigator.keyboard.lock(...)` (`[F11]`).
+- **Standalone Native Desktop & Portable Offline Packager (`artery-standalone` Go CLI):** Packages any Artery or static web game (`--site <dir>`) into a Developer ID signed Universal (`arm64` + `x86_64`) native macOS `.app` + `.zip` (in-process `127.0.0.1` loopback server, durable `~/Library/Application Support/Artery/<slug>/localStorage.json` saves, frame-0 unlocked console boot audio, and zero `⌘+W` menu close bindings) plus a cross-platform Windows/Linux Portable `.zip`:
+
+```bash
+./dist/artery-standalone pack \
+  --site /path/to/game/site \
+  --name "BLACKWARD" \
+  --slug "blackward" \
+  --icon /path/to/icon-512.png \
+  --out dist/standalone \
+  --upload-cdn
+```
+
 ---
 
 Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com

@@ -23,6 +23,12 @@ const FIXED_DT = 1 / 60;
 async function boot() {
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud-canvas');
+  let notifySaveUi = () => {};
+  const studioSave = new ArterySaveManager({
+    gameId: 'artery-studio',
+    onSavePulse: (meta) => notifySaveUi(meta),
+  });
+
   const bootLoader = ArteryBootLoader.attach({
     id: 'loader',
     accent: '#ef4444',
@@ -30,6 +36,8 @@ async function boot() {
     highlight: '#a3e635',
     initialPct: 0.10,
     initialStage: 'MOUNTING ARTERY BLOOD WASM',
+    saveManager: studioSave,
+    brandBasePath: './assets/brand',
     tips: [
       'Cycle 10 PS2 & 3D LUT shaders live while inspecting 8,192 fire & smoke particles.',
       'Open Models or Dialogue in the right workbench drawer to inspect 3D turntables and radio VO.',
@@ -44,13 +52,6 @@ async function boot() {
   let blood = null;
   let audio = null;
   let studioDialogue = null;
-
-  // Core Artery Game Systems: Versioned FNV-1a Auto-Save, Character Profiles & Rank/Armory Progression
-  let notifySaveUi = () => {};
-  const studioSave = new ArterySaveManager({
-    gameId: 'artery-studio',
-    onSavePulse: (meta) => notifySaveUi(meta),
-  });
   const studioProfiles = new ArteryCharacterRegistry(undefined, studioSave);
   const studioProgression = new ArteryProgressionSystem({
     saveManager: studioSave,

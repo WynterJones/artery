@@ -2,27 +2,33 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=c92e3b21b9';
-import { ArteryAudioDirector } from './artery-audio.js?v=c92e3b21b9';
-import { ArteryRenderer } from './renderer.js?v=c92e3b21b9';
-import { mountArteryStudioUI } from './studio-ui.js?v=c92e3b21b9';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=c92e3b21b9';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=c92e3b21b9';
+import { ArteryBloodEngine } from './blood-bridge.js?v=4d38a341d8';
+import { ArteryAudioDirector } from './artery-audio.js?v=4d38a341d8';
+import { ArteryRenderer } from './renderer.js?v=4d38a341d8';
+import { mountArteryStudioUI } from './studio-ui.js?v=4d38a341d8';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=4d38a341d8';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=4d38a341d8';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=c92e3b21b9';
-import { ArteryMusicDirector } from './artery-music.js?v=c92e3b21b9';
-import { ArteryInput } from './artery-input.js?v=c92e3b21b9';
-import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=c92e3b21b9';
-import { ArteryBootLoader } from './artery-loader.js?v=c92e3b21b9';
+} from './artery-systems.js?v=4d38a341d8';
+import { ArteryMusicDirector } from './artery-music.js?v=4d38a341d8';
+import { ArteryInput } from './artery-input.js?v=4d38a341d8';
+import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=4d38a341d8';
+import { ArteryBootLoader } from './artery-loader.js?v=4d38a341d8';
 
 const FIXED_DT = 1 / 60;
 
 async function boot() {
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud-canvas');
+  let notifySaveUi = () => {};
+  const studioSave = new ArterySaveManager({
+    gameId: 'artery-studio',
+    onSavePulse: (meta) => notifySaveUi(meta),
+  });
+
   const bootLoader = ArteryBootLoader.attach({
     id: 'loader',
     accent: '#ef4444',
@@ -30,6 +36,8 @@ async function boot() {
     highlight: '#a3e635',
     initialPct: 0.10,
     initialStage: 'MOUNTING ARTERY BLOOD WASM',
+    saveManager: studioSave,
+    brandBasePath: './assets/brand',
     tips: [
       'Cycle 10 PS2 & 3D LUT shaders live while inspecting 8,192 fire & smoke particles.',
       'Open Models or Dialogue in the right workbench drawer to inspect 3D turntables and radio VO.',
@@ -44,13 +52,6 @@ async function boot() {
   let blood = null;
   let audio = null;
   let studioDialogue = null;
-
-  // Core Artery Game Systems: Versioned FNV-1a Auto-Save, Character Profiles & Rank/Armory Progression
-  let notifySaveUi = () => {};
-  const studioSave = new ArterySaveManager({
-    gameId: 'artery-studio',
-    onSavePulse: (meta) => notifySaveUi(meta),
-  });
   const studioProfiles = new ArteryCharacterRegistry(undefined, studioSave);
   const studioProgression = new ArteryProgressionSystem({
     saveManager: studioSave,
@@ -130,7 +131,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=c92e3b21b9');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=4d38a341d8');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {

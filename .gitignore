@@ -3,6 +3,7 @@
 **/.blood/
 target/
 dist/*.o
+dist/standalone/
 
 # OS & Editor
 .DS_Store
