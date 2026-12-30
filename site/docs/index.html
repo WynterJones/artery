@@ -607,13 +607,19 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
               <div class="docs-subcard">
                 <h3>Hidden &amp; Out of View</h3>
                 <p>
-                  When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4&nbsp;corners are in front again. Hide the element with <code>hidden</code>, <code>display: none</code> or <code>visibility: hidden</code> and the next frame draws nothing. Show it and it's back. One case needs a hand: a stylesheet rule that sets <code>visibility: hidden</code> from state outside the element (a class on <code>body</code>, say) raises no event, so call <code>panel.invalidate()</code> after you flip&nbsp;it.
+                  When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4&nbsp;corners are in front again. Hide the element with <code>hidden</code>, <code>display: none</code> or <code>visibility: hidden</code> and the next frame draws nothing. Show it and it's back. Two cases need a hand, because the browser raises no event for them: a stylesheet rule that sets <code>visibility: hidden</code> from state outside the element (a class on <code>body</code>, say), and a <code>visibility</code> transition with a delay. Call <code>panel.invalidate()</code> once the element is&nbsp;hidden.
                 </p>
               </div>
               <div class="docs-subcard">
                 <h3>Lost WebGL Context</h3>
                 <p>
-                  A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and <code>panel.inScene</code> reads <code>false</code>. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your <code>webglcontextlost</code> handler calls <code>event.preventDefault()</code>. Skip that and the element just stays a working overlay. Pass <code>onChange(panel)</code> to hear when any of this happens, which is also how a render-on-demand host knows to draw&nbsp;again.
+                  A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and <code>panel.inScene</code> reads <code>false</code>. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your <code>webglcontextlost</code> handler calls <code>event.preventDefault()</code>. Skip that and the element just stays a working overlay. Pass <code>onChange(panel)</code> to hear when any of this happens, which is also how a render-on-demand host knows to draw again. That kind of host should keep drawing while <code>panel.state</code> is <code>pending</code>, because the 2&nbsp;seconds above are counted in frames you&nbsp;draw.
+                </p>
+              </div>
+              <div class="docs-subcard">
+                <h3>Moving the Element Yourself</h3>
+                <p>
+                  Call <code>panel.dispose()</code> first. If other code takes the element out of the canvas anyway (your own flat mode, a framework re-ordering its nodes), the panel lets go of it. The element stays where it was put with its controls working, nothing is drawn any more, and <code>panel.reason</code> reads <code>detached</code>. Make a new <code>ArteryHtmlPanel</code> when it should go back into the&nbsp;scene.
                 </p>
               </div>
             </div>

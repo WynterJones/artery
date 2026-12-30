@@ -34,6 +34,7 @@ export const ARTERY_PANEL_REASON = Object.freeze({
   NO_API: 'no-api', // the browser or the context has no HTML-in-Canvas
   TOO_LARGE: 'too-large', // bigger than MAX_TEXTURE_SIZE in backing-store pixels
   NO_SNAPSHOT: 'no-snapshot', // on screen for 2 seconds of frames and the browser never painted it
+  DETACHED: 'detached', // other code moved the element out of the canvas
 });
 
 export const ARTERY_PANEL_VIEW = Object.freeze({

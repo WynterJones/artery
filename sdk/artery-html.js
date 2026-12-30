@@ -13,7 +13,7 @@
 //      resize or context loss), syncs hit-test geometry once per frame, and takes the element out of
 //      hit testing, focus order and the accessibility tree while nobody can see it. Whenever it
 //      cannot draw the element (a lost context, an element too big for one texture, a first
-//      snapshot that never comes) the element goes back to being overlay DOM, controls and all.
+//      snapshot that never comes, other code moving it) it is overlay DOM again, controls and all.
 //
 // Verified on Chrome 159 (Metal). Any browser without the API takes the overlay fallback.
 
@@ -74,6 +74,7 @@ function compilePanelShader(gl, type, source) {
 const PENDING_LIMIT_MS = 2000; // a first snapshot normally lands within a frame or two
 const HIDDEN_POLL_MS = 1000;
 const WATCH_STEP_MS = 100; // the most one frame adds to those clocks, so a background tab cannot run them out
+const PAINTABLE = Object.freeze({ visibilityProperty: true, contentVisibilityAuto: true });
 
 // `moveBefore` keeps focus, selection and field values across the move. It throws for nodes that
 // are not in the document, and older browsers do not have it.
@@ -121,6 +122,7 @@ export class ArteryHtmlPanel {
     this._maxTexture = 0;
     this._waited = 0;
     this._tick = 0;
+    this._expected = false; // the browser had every reason to paint the element last frame
     this._mvp = new Float32Array(16);
     this._next = new Float64Array(16);
     this._sent = new Float64Array(16);
@@ -158,9 +160,7 @@ export class ArteryHtmlPanel {
     this._onLost = () => this._handleLost();
     this._onRestored = () => this._handleRestored();
     this._onResize = () => this._measureCanvas();
-    this._onMutate = () => {
-      this._probe = true;
-    };
+    this._onMutate = () => this._handleMutation();
     canvas.addEventListener('webglcontextlost', this._onLost);
     canvas.addEventListener('webglcontextrestored', this._onRestored);
     // A panel starts with no context to draw on. With a live one it arms right away. Built while
@@ -279,16 +279,17 @@ export class ArteryHtmlPanel {
       this._resizeObserver.observe(canvas);
     }
     if (typeof MutationObserver === 'function') {
-      // Chrome raises no `paint` when the element turns `visibility: hidden`. A change to one of
-      // its own attributes asks for a paint, and the paint handler sees the picture is gone.
+      // Neither a change to the element's own attributes nor its removal has to raise a `paint`.
       this._mutationObserver = new MutationObserver(this._onMutate);
       this._mutationObserver.observe(element, { attributes: true });
+      this._mutationObserver.observe(canvas, { childList: true });
     }
     this._createGpu();
     this._dirty = true;
     this._probe = false;
     this._waited = 0;
     this._tick = performance.now();
+    this._expected = false;
     this._state = nextArteryPanelState(this._state, E.CONTEXT_RESTORED);
     this._changed();
   }
@@ -304,7 +305,6 @@ export class ArteryHtmlPanel {
     this._resizeObserver = null;
     this._mutationObserver = null;
     this._unregister();
-    this._refocus = null;
     element.removeAttribute('drawable');
     element.inert = this._wasInert;
     const home = this._home;
@@ -313,6 +313,7 @@ export class ArteryHtmlPanel {
       // It came with no parent, so it leaves as a loose node and never as a hidden canvas child.
       else canvas.removeChild(element);
     }
+    this._restoreFocus();
     // On a lost context these are no-ops: the objects died with it.
     gl.deleteTexture(this.texture);
     gl.deleteProgram(this._program);
@@ -405,18 +406,27 @@ export class ArteryHtmlPanel {
   // false when the panel gave up.
   _watch(state) {
     const now = performance.now();
-    this._waited += Math.min(WATCH_STEP_MS, now - this._tick);
+    const step = Math.min(WATCH_STEP_MS, now - this._tick);
     this._tick = now;
-    if (this._waited < (state === S.PENDING ? PENDING_LIMIT_MS : HIDDEN_POLL_MS)) return true;
-    this._waited = 0;
-    if (state === S.PENDING && this._rendered()) {
-      // On screen all this time and the browser never painted it. Overlay DOM always works.
-      this._fail(R.NO_SNAPSHOT);
-      return false;
+    if (state === S.HIDDEN) {
+      // Something may have shown it again without an event. Ask once a second for as long as it takes.
+      this._waited += step;
+      if (this._waited >= HIDDEN_POLL_MS) {
+        this._waited = 0;
+        this._dirty = true;
+      }
+      return true;
     }
-    // Hidden on purpose, or shown again without an event: ask once more and keep waiting.
-    this._dirty = true;
-    return true;
+    // Time only counts while the browser should be painting the element. The clock starts over in
+    // the frame the page shows it, and that frame asks for a paint, in case nothing else does.
+    const expected = this._rendered();
+    if (expected && !this._expected) this._dirty = true;
+    this._expected = expected;
+    this._waited = expected ? this._waited + step : 0;
+    if (this._waited < PENDING_LIMIT_MS) return true;
+    // On screen all this time and the browser never painted it. Overlay DOM always works.
+    this._fail(R.NO_SNAPSHOT);
+    return false;
   }
 
   // False while the page hides the element (display, visibility, content-visibility) or the tab is
@@ -424,8 +434,21 @@ export class ArteryHtmlPanel {
   _rendered() {
     const element = this.element;
     if (this._doc && this._doc.visibilityState === 'hidden') return false;
-    if (typeof element.checkVisibility === 'function') return element.checkVisibility({ visibilityProperty: true });
+    if (typeof element.checkVisibility === 'function') return element.checkVisibility(PAINTABLE);
     return element.offsetWidth > 0 && element.offsetHeight > 0;
+  }
+
+  _handleMutation() {
+    if (this.element.parentNode !== this.canvas) {
+      // Other code moved it: a flat mode, a framework re-ordering its nodes. It stays where that
+      // code put it, with its controls working, and this panel is done.
+      this._fail(R.DETACHED);
+      return;
+    }
+    // An attribute may have hidden it (`visibility: hidden` raises no `paint` in Chrome), or it left
+    // and came back. The next paint tells whether there still is a picture.
+    this._probe = true;
+    this._geometryStale = true;
   }
 
   _tooLarge(width, height) {
@@ -510,23 +533,30 @@ export class ArteryHtmlPanel {
   _settle(state) {
     const view = this.view;
     const target = !this.visible ? S.CONCEALED : view === V.FRONT ? S.LIVE : view === V.CROSSING ? S.DRAWN : S.CONCEALED;
-    const refocus = this._refocus;
-    this._refocus = null;
+    // Focus only goes back to a panel that comes up in plain view.
+    if (target !== S.LIVE) this._refocus = null;
     if (target === state) return;
     this._state = nextArteryPanelState(state, target === S.LIVE ? E.EXPOSE : target === S.DRAWN ? E.CROSS : E.CONCEAL);
     const element = this.element;
     if (target === S.LIVE) {
       element.inert = false;
       this._geometryStale = true;
-      const active = this._doc ? this._doc.activeElement : null;
-      // Arming took focus away for a frame or two. Give it back, unless the player moved on.
-      if (refocus && (!active || active === this._doc.body || active === refocus)) refocus.focus({ preventScroll: true });
+      this._restoreFocus();
     } else if (state === S.LIVE) {
       // Clearing geometry stops clicks. `inert` also drops keyboard focus and the Tab stop, so
       // nobody types into a form on the far side of a wall.
       this._unregister();
       element.inert = true;
     }
+  }
+
+  // Arming took focus away until the first picture. Give it back, unless the player moved on.
+  _restoreFocus() {
+    const refocus = this._refocus;
+    this._refocus = null;
+    if (!refocus) return;
+    const active = this._doc.activeElement;
+    if (!active || active === this._doc.body || active === refocus) refocus.focus({ preventScroll: true });
   }
 
   // The browser has no picture of the element any more. Stop drawing the old one and wait.
@@ -541,7 +571,8 @@ export class ArteryHtmlPanel {
 
   _unregister() {
     if (!this._registered) return;
-    this.canvas.clearElementGeometry(this.element);
+    // An element that already left the canvas took its geometry with it.
+    if (this.element.parentNode === this.canvas) this.canvas.clearElementGeometry(this.element);
     this._registered = false;
   }
 

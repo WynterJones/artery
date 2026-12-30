@@ -2,21 +2,21 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=6cb939d8ff';
-import { ArteryAudioDirector } from './artery-audio.js?v=6cb939d8ff';
-import { ArteryRenderer } from './renderer.js?v=6cb939d8ff';
-import { mountArteryStudioUI } from './studio-ui.js?v=6cb939d8ff';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=6cb939d8ff';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=6cb939d8ff';
+import { ArteryBloodEngine } from './blood-bridge.js?v=c92e3b21b9';
+import { ArteryAudioDirector } from './artery-audio.js?v=c92e3b21b9';
+import { ArteryRenderer } from './renderer.js?v=c92e3b21b9';
+import { mountArteryStudioUI } from './studio-ui.js?v=c92e3b21b9';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=c92e3b21b9';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=c92e3b21b9';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=6cb939d8ff';
-import { ArteryMusicDirector } from './artery-music.js?v=6cb939d8ff';
-import { ArteryInput } from './artery-input.js?v=6cb939d8ff';
-import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=6cb939d8ff';
-import { ArteryBootLoader } from './artery-loader.js?v=6cb939d8ff';
+} from './artery-systems.js?v=c92e3b21b9';
+import { ArteryMusicDirector } from './artery-music.js?v=c92e3b21b9';
+import { ArteryInput } from './artery-input.js?v=c92e3b21b9';
+import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=c92e3b21b9';
+import { ArteryBootLoader } from './artery-loader.js?v=c92e3b21b9';
 
 const FIXED_DT = 1 / 60;
 
@@ -130,7 +130,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=6cb939d8ff');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=c92e3b21b9');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {

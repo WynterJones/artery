@@ -198,7 +198,7 @@ eq('view: the same panel at eye level is in view, so CROSSING', classifyArteryPa
   eq('state: an inherited property name is not an event', nextArteryPanelState(S.LIVE, 'constructor'), S.LIVE);
   const armed = Object.values(S).filter(isArteryPanelArmed).sort().join(' ');
   eq('state: the element is in the canvas in exactly five states', armed, [S.PENDING, S.HIDDEN, S.CONCEALED, S.DRAWN, S.LIVE].sort().join(' '));
-  eq('reason: five reasons, all different', new Set(Object.values(R)).size, 5);
+  eq('reason: six reasons, all different', new Set(Object.values(R)).size, 6);
 }
 
 // ---------------------------------------------------------------- 5. upload decision

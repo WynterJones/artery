@@ -2,8 +2,8 @@
 // Artery Engine — In-World HTML Panel Lifecycle Check (`check-html-panel-lifecycle.mjs`)
 // Every way `ArteryHtmlPanel` stops drawing an element and what happens to the element then: the
 // page hides it, the WebGL context is lost (or was never there), the panel is disposed, part of it
-// goes behind the camera plane, the first snapshot never comes, or it outgrows one texture. Also
-// what a host hears through `onChange`. Driven through the fakes in `html-panel-kit.mjs`, with the
+// goes behind the camera plane, the first snapshot never comes, it outgrows one texture, or other
+// code moves it. Also what a host hears through `onChange`. Driven through the fakes in `html-panel-kit.mjs`, with the
 // frame clock moved by hand.
 
 import { ARTERY_PANEL_REASON, ARTERY_PANEL_STATE, ARTERY_PANEL_VIEW, ArteryHtmlPanel } from '../sdk/artery-html.js';
@@ -92,7 +92,7 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   // `visibility: hidden` raises no paint in Chrome. A change to the element's own attributes does.
   frames(panel, FRONT, 1);
   const watcher = observers.at(-1);
-  eq('visibility: the element is watched for attribute changes', watcher.target === element && watcher.options.attributes === true, true);
+  eq('visibility: the element is watched for attribute changes', watcher.targets.get(element)?.attributes, true);
   const askedBefore = calls.requestPaint;
   watcher.callback([]);
   frames(panel, FRONT, 1);
@@ -147,6 +147,44 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   eq('boot hidden: and goes LIVE', frames(panel, FRONT, 1), S.LIVE);
 }
 
+{
+  // The menu opens at any moment, however long it was closed. The wait for a picture starts then.
+  let gaveUp = 0;
+  let asked = 0;
+  for (let closed = 1; closed <= 260; closed++) {
+    const host = makeHost();
+    host.canvas.throwOnSize = true;
+    host.element.rendered = false;
+    const panel = new ArteryHtmlPanel(host.gl, host.element);
+    frames(panel, FRONT, 1);
+    host.canvas.dispatch('paint', { changedElements: [] });
+    frames(panel, FRONT, closed);
+    host.element.rendered = true;
+    const before = host.calls.requestPaint;
+    if (frames(panel, FRONT, 124) !== S.PENDING) gaveUp++;
+    if (host.calls.requestPaint > before) asked++;
+  }
+  eq('boot hidden: opened after 1 to 260 frames, it never gives up early', gaveUp, 0);
+  eq('boot hidden: and each time the opening asks for a paint', asked, 260);
+
+  // On screen for a while, hidden for a moment, shown again: that is a new wait, not the rest of the
+  // old one. A paint with no picture is answered once, not every frame.
+  const host = makeHost();
+  host.canvas.throwOnSize = true;
+  const panel = new ArteryHtmlPanel(host.gl, host.element);
+  frames(panel, FRONT, 1);
+  host.canvas.dispatch('paint', { changedElements: [] });
+  const quiet = host.calls.requestPaint;
+  frames(panel, FRONT, 99);
+  eq('boot: waiting on screen does not spin', host.calls.requestPaint, quiet);
+  host.element.rendered = false;
+  frames(panel, FRONT, 1);
+  host.element.rendered = true;
+  eq('boot hidden: hidden for one frame, the 2 seconds start over', frames(panel, FRONT, 124), S.PENDING);
+  eq('boot hidden: and then they do run out', frames(panel, FRONT, 1), S.UNSUPPORTED);
+  eq('boot hidden: visibility and skipped content-visibility both count as hidden', host.calls.visibility.visibilityProperty && host.calls.visibility.contentVisibilityAuto, true);
+}
+
 // ---------------------------------------------------------------- 2. a first snapshot that never comes
 {
   const host = makeHost();
@@ -167,7 +205,7 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   eq('watchdog: supported and inScene are false', panel.supported || panel.inScene, false);
   eq('watchdog: GL objects released', calls.deleted, 4);
   eq('watchdog: every listener is gone', canvas.listenerCount('paint') + canvas.listenerCount('webglcontextlost') + canvas.listenerCount('webglcontextrestored'), 0);
-  eq('watchdog: the attribute watcher is off', observers.at(-1).target, null);
+  eq('watchdog: the attribute watcher is off', observers.at(-1).targets.size, 0);
   const asked = calls.requestPaint;
   eq('watchdog: update() is a no-op now', frames(panel, FRONT, 3), S.UNSUPPORTED);
   eq('watchdog: and asks for nothing', calls.requestPaint, asked);
@@ -302,6 +340,24 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
 }
 
 {
+  // Given back once, then forgotten: a player who clicks away keeps it that way.
+  const { host, panel } = livePanel();
+  host.doc.activeElement = host.input;
+  host.gl.state.lost = true;
+  host.canvas.dispatch('webglcontextlost', {});
+  host.gl.state.lost = false;
+  host.canvas.dispatch('webglcontextrestored', {});
+  host.doc.activeElement = host.doc.body;
+  frames(panel, FRONT, 1);
+  host.canvas.dispatch('paint', { changedElements: [] });
+  frames(panel, FRONT, 1);
+  eq('restored: the field has focus again', host.doc.activeElement, host.input);
+  host.doc.activeElement = host.doc.body;
+  panel.dispose();
+  eq('restored: disposing the panel later does not grab it', host.calls.focus.length, 1);
+}
+
+{
   // Focus is only given back to someone who is still waiting for it.
   const { host, panel } = livePanel();
   host.doc.activeElement = host.input;
@@ -347,6 +403,39 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   eq('restored: and still runs out after 2 seconds of frames', frames(panel, FRONT, 25), S.UNSUPPORTED);
 }
 
+{
+  // Someone is typing when the panel is torn down before its first picture. `inert` blurred the
+  // field, so each way out has to give the focus back.
+  const typing = () => {
+    const host = makeHost();
+    host.canvas.throwOnSize = true;
+    host.doc.activeElement = host.input;
+    const panel = new ArteryHtmlPanel(host.gl, host.element);
+    host.doc.activeElement = host.doc.body; // what `inert` does to focus
+    frames(panel, FRONT, 1);
+    return { host, panel };
+  };
+  const gotItBack = ({ host }) => isOverlay(host) && host.doc.activeElement === host.input && host.calls.focus.length === 1 && host.calls.focus[0].preventScroll === true;
+
+  const lost = typing();
+  lost.host.gl.state.lost = true;
+  lost.host.canvas.dispatch('webglcontextlost', {});
+  eq('pending: a context lost before the first picture gives focus back', gotItBack(lost), true);
+
+  const stuck = typing();
+  frames(stuck.panel, FRONT, 125);
+  eq('pending: so does giving up after 2 seconds', stuck.panel.reason === R.NO_SNAPSHOT && gotItBack(stuck), true);
+
+  const disposed = typing();
+  disposed.panel.dispose();
+  eq('pending: and dispose()', gotItBack(disposed), true);
+
+  const elsewhere = typing();
+  elsewhere.host.doc.activeElement = { kind: 'node', id: 'pause-menu' };
+  elsewhere.panel.dispose();
+  eq('pending: but not to a player who moved on', elsewhere.host.calls.focus.length, 0);
+}
+
 // ---------------------------------------------------------------- 5. built while the context is lost
 {
   const host = makeHost();
@@ -388,7 +477,7 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   panel.dispose();
   eq('dispose: moveBefore carries the element home, so a focused field stays focused', host.calls.moves === moves + 1 && host.calls.inserts === 0, true);
   eq('dispose: before the sibling it sat in front of', isOverlay(host), true);
-  eq('dispose: the attribute watcher is off', observers.at(-1).target, null);
+  eq('dispose: the attribute watcher is off', observers.at(-1).targets.size, 0);
 }
 
 {
@@ -433,6 +522,66 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   host.canvas.removeChild(host.element);
   panel.dispose();
   eq('dispose: an element someone else already moved is not dragged back', host.element.parentNode, null);
+  eq('dispose: and nobody asks the canvas about a node it no longer has', host.calls.clear, 0);
+}
+
+// ---------------------------------------------------------------- 6b. other code moves the element
+{
+  // The game's own flat mode moves the terminal back into its overlay without telling the panel.
+  const { host, panel } = livePanel();
+  const { calls, canvas, element, overlay } = host;
+  const heard = [];
+  panel.onChange = (p) => heard.push(`${p.state}:${p.reason}@${element.parentNode.id}:${element.inert ? 'inert' : 'usable'}`);
+  const watcher = observers.at(-1);
+  eq('moved: the canvas is watched for children coming and going', watcher.targets.get(canvas)?.childList, true);
+  overlay.appendChild(element);
+  // The browser may paint before it reports the move, and it has no picture of the element any more.
+  canvas.throwOnSize = true;
+  canvas.dispatch('paint', { changedElements: [] });
+  const moves = calls.moves + calls.inserts;
+  watcher.callback([]);
+  eq('moved: the panel ends', panel.state, S.UNSUPPORTED);
+  eq('moved: and says why', panel.reason, R.DETACHED);
+  eq('moved: the element stays where the game put it', element.parentNode === overlay && overlay.children.indexOf(element) === 1 && calls.moves + calls.inserts === moves, true);
+  eq('moved: with its controls working', element.inert === false && element.hasAttribute('drawable') === false, true);
+  eq('moved: the host hears it once the element is usable', heard.at(-1), 'unsupported:detached@overlay:usable');
+  eq('moved: GL objects released', calls.deleted, 4);
+  eq('moved: every listener is gone', canvas.listenerCount('paint') + canvas.listenerCount('webglcontextlost') + canvas.listenerCount('webglcontextrestored') + watcher.targets.size, 0);
+  eq('moved: update() and draw() are no-ops now', frames(panel, FRONT, 3) === S.UNSUPPORTED && panel.draw() === false, true);
+}
+
+{
+  // Moved while nobody could see it, and an element that was locked before the panel took it.
+  const { host, panel } = livePanel();
+  frames(panel, BACK, 1);
+  host.overlay.appendChild(host.element);
+  observers.at(-1).callback([]);
+  eq('moved: a concealed panel lets go of a usable element too', panel.reason === R.DETACHED && host.element.inert === false, true);
+
+  const locked = makeHost();
+  locked.element.inert = true;
+  const lockedPanel = new ArteryHtmlPanel(locked.gl, locked.element);
+  locked.overlay.appendChild(locked.element);
+  observers.at(-1).callback([]);
+  eq('moved: an element that came inert stays inert', lockedPanel.reason === R.DETACHED && locked.element.inert === true, true);
+}
+
+{
+  // Out and back in before the browser reports anything (a framework re-ordering its nodes), and a
+  // second panel arriving on the same canvas. Neither ends this one.
+  const { host, panel } = livePanel();
+  const { calls, canvas, element, overlay } = host;
+  frames(panel, FRONT, 3);
+  const updates = calls.update.length;
+  const asked = calls.requestPaint;
+  overlay.appendChild(element);
+  canvas.appendChild(element);
+  observers.at(-1).callback([]);
+  eq('moved back: still LIVE', frames(panel, FRONT, 1), S.LIVE);
+  eq('moved back: its geometry is sent again with the camera at rest', calls.update.length, updates + 1);
+  eq('moved back: and it asks for one paint', calls.requestPaint, asked + 1);
+  frames(panel, FRONT, 5);
+  eq('moved back: then rests again', calls.update.length, updates + 1);
 }
 
 // ---------------------------------------------------------------- 7. crossing the camera plane
@@ -537,4 +686,4 @@ const isOverlay = (host) => host.element.parentNode === host.overlay && host.ove
   eq('onChange: a panel declined while it is built calls nothing', declined.state === S.UNSUPPORTED && early.length === 0, true);
 }
 
-finish('Artery HTML Panel Lifecycle Check', 'hidden elements, first-snapshot watchdog, texture limit, lost and missing contexts, dispose, camera-plane crossing, onChange');
+finish('Artery HTML Panel Lifecycle Check', 'hidden elements, first-snapshot watchdog, texture limit, lost and missing contexts, dispose, moves by other code, camera-plane crossing, onChange');

@@ -118,16 +118,14 @@ export function installMutationObserver() {
   globalThis.MutationObserver = class {
     constructor(callback) {
       this.callback = callback;
-      this.target = null;
-      this.options = null;
+      this.targets = new Map();
       made.push(this);
     }
     observe(target, options) {
-      this.target = target;
-      this.options = options;
+      this.targets.set(target, options);
     }
     disconnect() {
-      this.target = null;
+      this.targets.clear();
     }
   };
   return made;
@@ -208,7 +206,7 @@ function makeParent(node, calls, atomicMove) {
 // Options: `size` (the snapshot the browser reports), `maxTexture`, `atomicMove` (false models a
 // browser without `moveBefore`), `loose` (the element starts with no parent).
 export function makeHost({ size = { width: 300, height: 200 }, maxTexture = 4096, atomicMove = true, loose = false } = {}) {
-  const calls = { requestPaint: 0, update: [], clear: 0, texImage2D: [], upload: [], deleted: 0, created: 0, draws: 0, inserts: 0, moves: 0, focus: [] };
+  const calls = { requestPaint: 0, update: [], clear: 0, texImage2D: [], upload: [], deleted: 0, created: 0, draws: 0, inserts: 0, moves: 0, focus: [], visibility: null };
   const listeners = new Map();
   const attrs = new Map();
   const canvas = makeParent(
@@ -246,7 +244,9 @@ export function makeHost({ size = { width: 300, height: 200 }, maxTexture = 4096
       updateElementGeometry(element, options) {
         calls.update.push({ element, options, transform: options.canvasTransform, copy: { ...options.canvasTransform }, preserve: options.preserveHitTestOrder === true });
       },
-      clearElementGeometry() {
+      clearElementGeometry(element) {
+        // Chrome 159 throws for an element that is not in this canvas any more.
+        if (element.parentNode !== canvas) throw new Error("InvalidStateError: clearElementGeometry can only be called on an element's nearest ancestor <canvas>.");
         calls.clear++;
       },
     }),
@@ -366,17 +366,22 @@ export function makeHost({ size = { width: 300, height: 200 }, maxTexture = 4096
     inert: false,
     offsetWidth: 300,
     offsetHeight: 200,
-    // What `checkVisibility({ visibilityProperty: true })` answers: false while the page hides it.
+    // What `checkVisibility()` answers: false while the page hides it.
     rendered: true,
     ownerDocument: doc,
-    checkVisibility: () => element.rendered,
+    checkVisibility(options) {
+      calls.visibility = options;
+      return element.rendered;
+    },
     setAttribute: (k, v) => elementAttrs.set(k, String(v)),
     removeAttribute: (k) => elementAttrs.delete(k),
     hasAttribute: (k) => elementAttrs.has(k),
   });
-  // A text field inside the terminal, for the focus checks.
+  // A text field inside the terminal, for the focus checks. Like the real one, it takes no focus
+  // while anything around it is inert.
   const input = fakeNode('node', 'callsign', {
     focus(options) {
+      for (let at = input; at; at = at.parentNode) if (at.inert) return;
       calls.focus.push(options);
       doc.activeElement = input;
     },
