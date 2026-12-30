@@ -1,7 +1,8 @@
 // Field Terminal Lab — a real form drawn inside the scene with `ArteryHtmlPanel` (`artery-html.js`).
 // Where the browser has HTML-in-Canvas the terminal is part of the 3D world: you type, click and
 // tab into it where it stands. Where it does not, the same element stays on the deck as a flat
-// console over the same slab, which is how Artery has always put controls over a canvas.
+// console over the same slab, which is how Artery has always put controls over a canvas. It goes
+// back to the deck the same way whenever the panel cannot draw it, such as a lost WebGL context.
 
 import { ARTERY_PANEL_STATE, ArteryHtmlPanel, isArteryPanelEvent, writeArteryPanelMvp } from '../../src/artery-html.js';
 
@@ -37,13 +38,11 @@ const btnSway = document.getElementById('btn-sway');
 const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 const forceFlat = new URLSearchParams(window.location.search).get('panel') === 'flat';
 const panel = gl ? new ArteryHtmlPanel(gl, terminal, { enabled: !forceFlat }) : null;
-const inScene = !!panel && panel.supported;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-lab.dataset.panel = inScene ? 'scene' : 'flat';
-hudMode.textContent = inScene ? 'In the scene' : 'Flat console';
-// Turning and swaying only mean something when the terminal is part of the world.
-hudActions.hidden = !inScene;
+// True while the panel has the terminal in the canvas. `syncMode()` follows the panel, because that
+// can change after boot: a lost context or a panel that gave up puts the terminal back on the deck.
+// Null until the first sync has set the page up.
+let inScene = null;
 
 // ---------------------------------------------------------------- terminal behaviour (plain DOM, same in both modes)
 const CALLSIGN = /^[\p{L}\p{N}]{1,12}$/u;
@@ -258,6 +257,23 @@ const mvpSlab = new Float32Array(16);
 const mvpPost = new Float32Array(16);
 const hud = { uploads: -1, live: null, state: '' };
 
+function syncMode() {
+  const next = !!panel && panel.inScene;
+  if (next === inScene) return;
+  inScene = next;
+  lab.dataset.panel = inScene ? 'scene' : 'flat';
+  hudMode.textContent = inScene ? 'In the scene' : 'Flat console';
+  // Turning and swaying only mean something when the terminal is part of the world.
+  hudActions.hidden = !inScene;
+  if (!inScene) {
+    // Back on the deck the terminal takes up its own room again.
+    place.reserved = 0;
+    deck.style.removeProperty('--terminal-height');
+  }
+  view.stale = true;
+}
+syncMode();
+
 function measure() {
   const width = (inScene && panel.width) || terminal.offsetWidth;
   const height = (inScene && panel.height) || terminal.offsetHeight;
@@ -343,8 +359,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  syncMode();
   if (gl.isContextLost()) {
-    // Nothing to draw, and the readouts still have to say the terminal is resting.
+    // Nothing to draw. The panel has put the terminal back on the deck, where it still works.
     syncHud();
     return;
   }
@@ -395,10 +412,19 @@ function frame(now) {
 if (gl) {
   buildScene();
   canvas.addEventListener('webglcontextlost', (event) => {
-    // Without this the browser never hands the context back.
+    // Without this the browser never hands the context back. The panel listened first, so the
+    // terminal is already plain DOM on the deck: show it as the flat console right away.
     event.preventDefault();
+    // A canvas with no context paints as a blank sheet. The lab's own background shows instead.
+    canvas.classList.add('is-lost');
+    syncMode();
+    syncHud();
   });
-  canvas.addEventListener('webglcontextrestored', buildScene);
+  canvas.addEventListener('webglcontextrestored', () => {
+    canvas.classList.remove('is-lost');
+    buildScene();
+    syncMode();
+  });
 
   const markStale = () => {
     view.stale = true;
@@ -429,7 +455,9 @@ if (gl) {
   // Same convention as Studio's `window.__artery`: a handle for the console and for checks.
   window.__arteryLab = {
     panel,
-    inScene,
+    get inScene() {
+      return inScene;
+    },
     setYaw(degrees) {
       motion.yawTarget = (degrees * Math.PI) / 180;
       motion.yawBase = motion.yawTarget;

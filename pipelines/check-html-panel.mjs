@@ -4,13 +4,16 @@
 // hit-test matrix (against the reference formula from the HTML-in-Canvas docs and against an
 // independent corner projection), the view classifier, the lifecycle state machine, and the
 // upload and geometry bookkeeping of `ArteryHtmlPanel` driven through a fake canvas and fake GL.
+// `check-html-panel-lifecycle.mjs` covers the ways a panel hands its element back.
 
 import {
   ARTERY_PANEL_EVENT,
+  ARTERY_PANEL_REASON,
   ARTERY_PANEL_STATE,
   ARTERY_PANEL_VIEW,
   ArteryHtmlPanel,
   classifyArteryPanelView,
+  isArteryPanelArmed,
   isArteryPanelEvent,
   nextArteryPanelState,
   shouldArteryPanelUpload,
@@ -18,118 +21,31 @@ import {
   writeArteryPanelMvp,
   writeArteryPanelTransform,
 } from '../sdk/artery-html.js';
+import {
+  apply,
+  createReporter,
+  deg,
+  fakeDocument,
+  installClock,
+  makeHost,
+  mul,
+  mulberry32,
+  perspective,
+  referenceTransform,
+  rotateY,
+  scale,
+  sceneMvp,
+  translate,
+} from './html-panel-kit.mjs';
 
 const S = ARTERY_PANEL_STATE;
 const E = ARTERY_PANEL_EVENT;
+const R = ARTERY_PANEL_REASON;
 const V = ARTERY_PANEL_VIEW;
-
-let failures = 0;
-let passes = 0;
-
-function check(name, ok, detail = '') {
-  if (ok) {
-    passes++;
-    console.log(`PASS ${name}`);
-  } else {
-    failures++;
-    console.error(`FAIL ${name}${detail ? `: ${detail}` : ''}`);
-  }
-}
-
-// Fake DOM nodes point at each other, so describe objects by name instead of serialising them.
-function describe(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  return `[${value.kind || 'object'} ${value.id ?? '?'}]`;
-}
-
-function eq(name, actual, expected) {
-  check(name, actual === expected, actual === expected ? '' : `expected ${describe(expected)}, got ${describe(actual)}`);
-}
-
-// ---------------------------------------------------------------- column-major 4x4 helpers
-function mul(a, b) {
-  const out = new Float64Array(16);
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      let sum = 0;
-      for (let k = 0; k < 4; k++) sum += a[k * 4 + r] * b[c * 4 + k];
-      out[c * 4 + r] = sum;
-    }
-  }
-  return out;
-}
-const translate = (x, y, z) => new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
-const scale = (x, y, z) => new Float64Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
-function rotateY(a) {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  return new Float64Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
-}
-function perspective(fovy, aspect, near, far) {
-  const f = 1 / Math.tan(fovy / 2);
-  const out = new Float64Array(16);
-  out[0] = f / aspect;
-  out[5] = f;
-  out[10] = (far + near) / (near - far);
-  out[11] = -1;
-  out[14] = (2 * far * near) / (near - far);
-  return out;
-}
-function apply(m, x, y, z, w) {
-  return [
-    m[0] * x + m[4] * y + m[8] * z + m[12] * w,
-    m[1] * x + m[5] * y + m[9] * z + m[13] * w,
-    m[2] * x + m[6] * y + m[10] * z + m[14] * w,
-    m[3] * x + m[7] * y + m[11] * z + m[15] * w,
-  ];
-}
-const deg = (d) => (d * Math.PI) / 180;
-
-// The matrix exactly as the HTML-in-Canvas docs build it with DOMMatrix:
-//   toGLModel            = scale(1/w, -1/h, 1/h) · translate(-w/2, -h/2)
-//   clipToCanvasViewport = translate(cw/2, ch/2) · scale(cw/2, -ch/2, ch/2)
-//   canvasTransform      = clipToCanvasViewport · mvp · toGLModel
-function referenceTransform(mvp, w, h, cw, ch) {
-  const toGLModel = mul(scale(1 / w, -1 / h, 1 / h), translate(-w / 2, -h / 2, 0));
-  const clipToCanvas = mul(translate(cw / 2, ch / 2, 0), scale(cw / 2, -ch / 2, ch / 2));
-  return mul(clipToCanvas, mul(mvp, toGLModel));
-}
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function sceneMvp(yawDeg, { z = -3, x = 0, y = 0, w = 1.5, h = 1, aspect = 1.5 } = {}) {
-  const vp = perspective(deg(50), aspect, 0.1, 100);
-  return mul(vp, mul(translate(x, y, z), mul(rotateY(deg(yawDeg)), scale(w, h, 1))));
-}
+const { check, eq, finish } = createReporter();
+installClock();
 
 // ---------------------------------------------------------------- 1. feature gate
-function fakeDocument(mode) {
-  return {
-    createElement() {
-      const attrs = new Map();
-      const canvas = {
-        setAttribute: (k, v) => attrs.set(k, String(v)),
-        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-      };
-      if (mode === 'supported') {
-        Object.defineProperty(canvas, 'content', { get: () => (attrs.get('content') === 'drawable' ? 'drawable' : 'fallback') });
-      } else if (mode === 'fallback-only') {
-        Object.defineProperty(canvas, 'content', { get: () => 'fallback' });
-      }
-      return canvas;
-    },
-  };
-}
-
 eq('gate: no document (Node, workers) is unsupported', supportsHtmlInCanvas(undefined), false);
 eq('gate: canvas without a reflected `content` attribute is unsupported', supportsHtmlInCanvas(fakeDocument('legacy')), false);
 eq('gate: `content` that will not take "drawable" is unsupported', supportsHtmlInCanvas(fakeDocument('fallback-only')), false);
@@ -206,20 +122,60 @@ eq('view: yaw -80 is still FRONT', classifyArteryPanelView(sceneMvp(-80)), V.FRO
 eq('view: edge-on (yaw 90) is BACK', classifyArteryPanelView(sceneMvp(90)), V.BACK);
 eq('view: yaw 150 is BACK', classifyArteryPanelView(sceneMvp(150)), V.BACK);
 eq('view: yaw 180 is BACK', classifyArteryPanelView(sceneMvp(180)), V.BACK);
-eq('view: a corner behind the camera plane is BEHIND', classifyArteryPanelView(sceneMvp(75, { z: -0.3 })), V.BEHIND);
 eq('view: fully behind the camera is BEHIND', classifyArteryPanelView(sceneMvp(0, { z: 4 })), V.BEHIND);
 eq('view: far off to the side is OFFSCREEN', classifyArteryPanelView(sceneMvp(0, { x: 40 })), V.OFFSCREEN);
 eq('view: far above is OFFSCREEN', classifyArteryPanelView(sceneMvp(0, { y: 30 })), V.OFFSCREEN);
 eq('view: half off the edge is still FRONT', classifyArteryPanelView(sceneMvp(0, { x: 2.1 })), V.FRONT);
+// A panel the camera stands beside: one edge is behind the camera plane, the rest is in view.
+eq('view: a facing panel with a corner behind the camera plane is CROSSING', classifyArteryPanelView(sceneMvp(75, { z: -0.3 })), V.CROSSING);
+eq('view: the same panel turned the other way is CROSSING too', classifyArteryPanelView(sceneMvp(-75, { z: -0.3 })), V.CROSSING);
+eq('view: its back face is BACK, corner behind or not', classifyArteryPanelView(sceneMvp(105, { z: -0.3 })), V.BACK);
+eq('view: crossing the plane far outside the viewport is OFFSCREEN', classifyArteryPanelView(sceneMvp(80, { z: -0.3, x: -30, w: 12 })), V.OFFSCREEN);
+// One for each side of the viewport: the part in front of the camera is past that side, and the
+// part behind the camera sits close to the view axis, where a wrong sign in the test would show.
+eq('view: crossing and wholly past the right edge is OFFSCREEN', classifyArteryPanelView(sceneMvp(-145.4, { x: 3.1, z: 1, w: 7.046 })), V.OFFSCREEN);
+eq('view: crossing and wholly past the left edge is OFFSCREEN', classifyArteryPanelView(sceneMvp(145.4, { x: -3.1, z: 1, w: 7.046 })), V.OFFSCREEN);
+eq('view: crossing and wholly above the top edge is OFFSCREEN', classifyArteryPanelView(sceneMvp(74.1, { x: -1, z: 2.5, y: 2, w: 7.28 })), V.OFFSCREEN);
+eq('view: crossing and wholly below the bottom edge is OFFSCREEN', classifyArteryPanelView(sceneMvp(74.1, { x: -1, z: 2.5, y: -2, w: 7.28 })), V.OFFSCREEN);
+eq('view: the same panel at eye level is in view, so CROSSING', classifyArteryPanelView(sceneMvp(74.1, { x: -1, z: 2.5, w: 7.28 })), V.CROSSING);
+{
+  // Ground truth with no projection at all. The camera is at the origin, the quad's normal is
+  // (sin yaw, 0, cos yaw), and its front is seen when the camera is on the normal's side.
+  const rand = mulberry32(0xc0551);
+  let crossing = 0;
+  const wrong = [];
+  for (let i = 0; i < 4000; i++) {
+    const yaw = rand() * 360 - 180;
+    const x = rand() * 3 - 1.5;
+    const z = rand() * 3 - 1.5;
+    const w = 0.5 + rand() * 3;
+    const mvp = sceneMvp(yaw, { x, z, w });
+    let behind = 0;
+    for (const [qx, qy] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+      if (apply(mvp, qx, qy, 0, 1)[3] <= 1e-5) behind++;
+    }
+    if (behind === 0 || behind === 4) continue;
+    const side = -(Math.sin(deg(yaw)) * x + Math.cos(deg(yaw)) * z);
+    if (Math.abs(side) < 1e-3) continue; // edge-on within float noise: either answer is fine
+    crossing++;
+    const got = classifyArteryPanelView(mvp);
+    const facing = got === V.CROSSING || got === V.OFFSCREEN;
+    if (got === V.FRONT || got === V.BEHIND || facing !== side > 0) wrong.push(`yaw ${yaw.toFixed(1)} x ${x.toFixed(2)} z ${z.toFixed(2)} w ${w.toFixed(2)} -> ${got}`);
+  }
+  check(`view: facing is right for ${crossing} random panels that straddle the camera plane`, crossing > 500 && wrong.length === 0, wrong.slice(0, 3).join(' | '));
+}
 
 // ---------------------------------------------------------------- 4. state machine
 {
+  const exits = { [E.FAIL]: S.UNSUPPORTED, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED };
   const table = {
     [S.UNSUPPORTED]: { [E.DISPOSE]: S.DISPOSED },
-    [S.PENDING]: { [E.PAINTED]: S.CONCEALED, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED },
-    [S.CONCEALED]: { [E.EXPOSE]: S.LIVE, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED },
-    [S.LIVE]: { [E.CONCEAL]: S.CONCEALED, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED },
-    [S.LOST]: { [E.CONTEXT_RESTORED]: S.PENDING, [E.DISPOSE]: S.DISPOSED },
+    [S.PENDING]: { [E.PAINTED]: S.CONCEALED, ...exits },
+    [S.HIDDEN]: { [E.PAINTED]: S.CONCEALED, ...exits },
+    [S.CONCEALED]: { [E.EXPOSE]: S.LIVE, [E.CROSS]: S.DRAWN, [E.HIDE]: S.HIDDEN, ...exits },
+    [S.DRAWN]: { [E.EXPOSE]: S.LIVE, [E.CONCEAL]: S.CONCEALED, [E.HIDE]: S.HIDDEN, ...exits },
+    [S.LIVE]: { [E.CROSS]: S.DRAWN, [E.CONCEAL]: S.CONCEALED, [E.HIDE]: S.HIDDEN, ...exits },
+    [S.LOST]: { [E.CONTEXT_RESTORED]: S.PENDING, [E.FAIL]: S.UNSUPPORTED, [E.DISPOSE]: S.DISPOSED },
     [S.DISPOSED]: {},
   };
   let wrong = [];
@@ -234,9 +190,15 @@ eq('view: half off the edge is still FRONT', classifyArteryPanelView(sceneMvp(0,
   }
   check(`state: all ${pairs} state/event pairs follow the guarded table`, wrong.length === 0, wrong.join(', '));
   eq('state: a panel with no pixels cannot be exposed', nextArteryPanelState(S.PENDING, E.EXPOSE), S.PENDING);
+  eq('state: a hidden panel cannot be exposed', nextArteryPanelState(S.HIDDEN, E.EXPOSE), S.HIDDEN);
   eq('state: a lost context cannot be exposed', nextArteryPanelState(S.LOST, E.EXPOSE), S.LOST);
+  eq('state: a panel that gave up stays overlay DOM when the context comes back', nextArteryPanelState(S.UNSUPPORTED, E.CONTEXT_RESTORED), S.UNSUPPORTED);
   eq('state: disposed is final', nextArteryPanelState(S.DISPOSED, E.CONTEXT_RESTORED), S.DISPOSED);
   eq('state: unknown input keeps the current state', nextArteryPanelState(S.LIVE, 'nonsense'), S.LIVE);
+  eq('state: an inherited property name is not an event', nextArteryPanelState(S.LIVE, 'constructor'), S.LIVE);
+  const armed = Object.values(S).filter(isArteryPanelArmed).sort().join(' ');
+  eq('state: the element is in the canvas in exactly five states', armed, [S.PENDING, S.HIDDEN, S.CONCEALED, S.DRAWN, S.LIVE].sort().join(' '));
+  eq('reason: five reasons, all different', new Set(Object.values(R)).size, 5);
 }
 
 // ---------------------------------------------------------------- 5. upload decision
@@ -254,187 +216,6 @@ eq('view: half off the edge is still FRONT', classifyArteryPanelView(sceneMvp(0,
 }
 
 // ---------------------------------------------------------------- 6. ArteryHtmlPanel against fakes
-function makeHost({ size = { width: 300, height: 200 } } = {}) {
-  const calls = { requestPaint: 0, update: [], clear: 0, texImage2D: [], upload: [], deleted: 0 };
-  const listeners = new Map();
-  const attrs = new Map();
-  const canvas = {
-    width: 600,
-    height: 400,
-    clientWidth: 600,
-    clientHeight: 400,
-    children: [],
-    size,
-    throwOnSize: false,
-    setAttribute: (k, v) => attrs.set(k, String(v)),
-    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-    get content() {
-      return attrs.get('content') === 'drawable' ? 'drawable' : 'fallback';
-    },
-    appendChild(node) {
-      if (node.parentNode) node.parentNode.removeChild(node);
-      canvas.children.push(node);
-      node.parentNode = canvas;
-      node.nextSibling = null;
-      return node;
-    },
-    removeChild(node) {
-      canvas.children.splice(canvas.children.indexOf(node), 1);
-      node.parentNode = null;
-    },
-    addEventListener(type, fn) {
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type).add(fn);
-    },
-    removeEventListener(type, fn) {
-      if (listeners.has(type)) listeners.get(type).delete(fn);
-    },
-    dispatch(type, event = {}) {
-      for (const fn of [...(listeners.get(type) || [])]) fn(event);
-    },
-    listenerCount: (type) => (listeners.get(type) || new Set()).size,
-    requestPaint() {
-      calls.requestPaint++;
-    },
-    getElementImageDefaultSize() {
-      if (canvas.throwOnSize) {
-        const err = new Error('No cached paint record for element.');
-        err.name = 'InvalidStateError';
-        throw err;
-      }
-      return { width: canvas.size.width, height: canvas.size.height };
-    },
-    updateElementGeometry(element, options) {
-      calls.update.push({ element, options, transform: options.canvasTransform, copy: { ...options.canvasTransform }, preserve: options.preserveHitTestOrder === true });
-    },
-    clearElementGeometry() {
-      calls.clear++;
-    },
-  };
-
-  let nextId = 1;
-  const state = { texture: null, program: null, vao: null, buffer: null, flipY: false, premultiply: false, lost: false };
-  const gl = {
-    canvas,
-    state,
-    TEXTURE_2D: 0x0de1,
-    TEXTURE_BINDING_2D: 0x8069,
-    CURRENT_PROGRAM: 0x8b8d,
-    VERTEX_ARRAY_BINDING: 0x85b5,
-    ARRAY_BUFFER_BINDING: 0x8894,
-    ARRAY_BUFFER: 0x8892,
-    UNPACK_FLIP_Y_WEBGL: 0x9240,
-    UNPACK_PREMULTIPLY_ALPHA_WEBGL: 0x9241,
-    RGBA8: 0x8058,
-    SRGB8_ALPHA8: 0x8c43,
-    RGBA: 0x1908,
-    UNSIGNED_BYTE: 0x1401,
-    LINK_STATUS: 0x8b82,
-    getParameter(p) {
-      if (p === gl.TEXTURE_BINDING_2D) return state.texture;
-      if (p === gl.CURRENT_PROGRAM) return state.program;
-      if (p === gl.VERTEX_ARRAY_BINDING) return state.vao;
-      if (p === gl.ARRAY_BUFFER_BINDING) return state.buffer;
-      if (p === gl.UNPACK_FLIP_Y_WEBGL) return state.flipY;
-      if (p === gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) return state.premultiply;
-      return null;
-    },
-    pixelStorei(p, v) {
-      if (p === gl.UNPACK_FLIP_Y_WEBGL) state.flipY = !!v;
-      if (p === gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) state.premultiply = !!v;
-    },
-    createTexture: () => ({ kind: 'texture', id: nextId++ }),
-    bindTexture: (_t, tex) => {
-      state.texture = tex;
-    },
-    texParameteri() {},
-    texImage2D(_target, _level, format, w, h) {
-      calls.texImage2D.push({ format, w, h, texture: state.texture });
-    },
-    texElementSubImage2D(_target, _level, _x, _y, element) {
-      if (gl.throwOnUpload) throw new Error('No cached paint record for element.');
-      calls.upload.push({ element, texture: state.texture, flipY: state.flipY, premultiply: state.premultiply });
-    },
-    createShader: () => ({ kind: 'shader' }),
-    shaderSource() {},
-    compileShader() {},
-    deleteShader() {},
-    createProgram: () => ({ kind: 'program', id: nextId++ }),
-    attachShader() {},
-    linkProgram() {},
-    getProgramParameter: () => true,
-    getProgramInfoLog: () => '',
-    getUniformLocation: (_p, name) => ({ name }),
-    useProgram: (p) => {
-      state.program = p;
-    },
-    uniform1i() {},
-    uniform1f() {},
-    uniformMatrix4fv() {},
-    createVertexArray: () => ({ kind: 'vao', id: nextId++ }),
-    bindVertexArray: (v) => {
-      state.vao = v;
-    },
-    createBuffer: () => ({ kind: 'buffer', id: nextId++ }),
-    bindBuffer: (_t, b) => {
-      state.buffer = b;
-    },
-    bufferData() {},
-    enableVertexAttribArray() {},
-    vertexAttribPointer() {},
-    activeTexture() {},
-    enable() {},
-    blendFunc() {},
-    drawArrays() {
-      calls.draws = (calls.draws || 0) + 1;
-    },
-    deleteTexture() {
-      calls.deleted++;
-    },
-    deleteProgram() {
-      calls.deleted++;
-    },
-    deleteVertexArray() {
-      calls.deleted++;
-    },
-    deleteBuffer() {
-      calls.deleted++;
-    },
-    isContextLost: () => state.lost,
-  };
-
-  const overlay = {
-    children: [],
-    removeChild(node) {
-      overlay.children.splice(overlay.children.indexOf(node), 1);
-      node.parentNode = null;
-    },
-    insertBefore(node, ref) {
-      if (node.parentNode) node.parentNode.removeChild(node);
-      const at = ref ? overlay.children.indexOf(ref) : overlay.children.length;
-      overlay.children.splice(at, 0, node);
-      node.parentNode = overlay;
-      node.nextSibling = ref || null;
-    },
-  };
-  const sibling = { id: 'sibling', parentNode: overlay, nextSibling: null };
-  const elementAttrs = new Map();
-  const element = {
-    id: 'terminal',
-    inert: false,
-    offsetWidth: 300,
-    offsetHeight: 200,
-    parentNode: overlay,
-    nextSibling: sibling,
-    ownerDocument: fakeDocument('supported'),
-    setAttribute: (k, v) => elementAttrs.set(k, String(v)),
-    removeAttribute: (k) => elementAttrs.delete(k),
-    hasAttribute: (k) => elementAttrs.has(k),
-  };
-  overlay.children.push(element, sibling);
-  return { canvas, gl, calls, element, overlay, sibling };
-}
-
 const FRONT = sceneMvp(40);
 const FRONT_MOVED = sceneMvp(25);
 const BACK = sceneMvp(150);
@@ -444,6 +225,8 @@ const BACK = sceneMvp(150);
   const host = makeHost();
   const panel = new ArteryHtmlPanel(host.gl, host.element, { enabled: false });
   eq('fallback: forced off reports UNSUPPORTED', panel.state, S.UNSUPPORTED);
+  eq('fallback: and says it was switched off', panel.reason, R.DISABLED);
+  eq('fallback: it is not in the scene', panel.inScene, false);
   eq('fallback: element stays where the game put it', host.element.parentNode, host.overlay);
   eq('fallback: element is not marked drawable', host.element.hasAttribute('drawable'), false);
   eq('fallback: element stays interactive overlay DOM', host.element.inert, false);
@@ -461,6 +244,10 @@ const BACK = sceneMvp(150);
   host.element.ownerDocument = fakeDocument('legacy');
   const panel = new ArteryHtmlPanel(host.gl, host.element);
   eq('fallback: a browser without the API reports UNSUPPORTED', panel.state, S.UNSUPPORTED);
+  eq('fallback: and says the API is missing', panel.reason, R.NO_API);
+  eq('fallback: no context listeners are attached', host.canvas.listenerCount('webglcontextlost') + host.canvas.listenerCount('webglcontextrestored'), 0);
+  panel.dispose();
+  eq('fallback: dispose is quiet', panel.state, S.DISPOSED);
   eq('fallback: and keeps the overlay in place', host.element.parentNode, host.overlay);
 }
 
@@ -484,6 +271,8 @@ const BACK = sceneMvp(150);
   let uploadsSeen = 0;
   const panel = new ArteryHtmlPanel(gl, element, { onUpload: () => uploadsSeen++ });
   eq('boot: supported browser starts PENDING', panel.state, S.PENDING);
+  eq('boot: no reason to report', panel.reason, R.NONE);
+  eq('boot: the element is in the scene', panel.inScene, true);
   eq('boot: canvas opted in with content="drawable"', canvas.getAttribute('content'), 'drawable');
   eq('boot: element moved into the canvas', element.parentNode, canvas);
   eq('boot: element marked drawable', element.hasAttribute('drawable'), true);
@@ -601,12 +390,15 @@ const BACK = sceneMvp(150);
   const uploadsBefore = calls.upload.length;
   canvas.dispatch('paint', { changedElements: [] });
   eq('no snapshot: the upload is skipped without throwing', calls.upload.length, uploadsBefore);
+  eq('no snapshot: the panel stops drawing its last picture', panel.state, S.HIDDEN);
   panel.update(FRONT);
   panel.update(FRONT);
   eq('no snapshot: the panel does not spin on requestPaint()', calls.requestPaint, asked + 1);
   canvas.throwOnSize = false;
   canvas.dispatch('paint', { changedElements: [element] });
   eq('no snapshot: uploads again when the browser lists the element', calls.upload.length, uploadsBefore + 1);
+  panel.update(FRONT);
+  eq('no snapshot: and is LIVE again', panel.state, S.LIVE);
 
   // Context loss and restore.
   const textureBeforeLoss = panel.texture;
@@ -615,7 +407,7 @@ const BACK = sceneMvp(150);
   canvas.dispatch('webglcontextlost', {});
   eq('lost: panel is LOST', panel.state, S.LOST);
   eq('lost: geometry cleared', calls.clear, clearsBefore + 1);
-  eq('lost: element is inert', element.inert, true);
+  eq('lost: the element is overlay DOM again, controls and all', element.parentNode === host.overlay && element.inert === false, true);
   const askedWhileLost = calls.requestPaint;
   panel.update(FRONT);
   eq('lost: no paint is requested while the context is gone', calls.requestPaint, askedWhileLost);
@@ -626,6 +418,7 @@ const BACK = sceneMvp(150);
   gl.state.lost = false;
   canvas.dispatch('webglcontextrestored', {});
   eq('restored: panel is PENDING again', panel.state, S.PENDING);
+  eq('restored: the element is back in the canvas', element.parentNode, canvas);
   check('restored: a new texture was created', panel.texture !== textureBeforeLoss);
   panel.update(FRONT);
   eq('restored: the dirty flag re-arms requestPaint()', calls.requestPaint, askedWhileLost + 1);
@@ -639,6 +432,7 @@ const BACK = sceneMvp(150);
   eq('restored: panel is LIVE again', panel.state, S.LIVE);
   eq('restored: element is interactive again', element.inert, false);
 
+  const deletedBefore = calls.deleted;
   panel.dispose();
   eq('dispose: panel is DISPOSED', panel.state, S.DISPOSED);
   eq('dispose: element handed back to its overlay parent', element.parentNode, host.overlay);
@@ -647,7 +441,7 @@ const BACK = sceneMvp(150);
   eq('dispose: element is interactive overlay DOM again', element.inert, false);
   eq('dispose: paint listener removed', canvas.listenerCount('paint'), 0);
   eq('dispose: context listeners removed', canvas.listenerCount('webglcontextlost') + canvas.listenerCount('webglcontextrestored'), 0);
-  eq('dispose: GL objects released', calls.deleted, 4);
+  eq('dispose: GL objects released', calls.deleted, deletedBefore + 4);
   const uploadsAtDispose = calls.upload.length;
   canvas.dispatch('paint', { changedElements: [element] });
   eq('dispose: later paints do nothing', calls.upload.length, uploadsAtDispose);
@@ -663,8 +457,4 @@ const BACK = sceneMvp(150);
   eq('srgb: storage uses SRGB8_ALPHA8 when asked', host.calls.texImage2D[0].format, host.gl.SRGB8_ALPHA8);
 }
 
-if (failures > 0) {
-  console.error(`\nArtery HTML Panel Check FAILED: ${failures} of ${passes + failures} checks.`);
-  process.exit(1);
-}
-console.log(`\nArtery HTML Panel Check PASSED: ${passes} checks (feature gate, transform maths, view, state machine, upload and geometry bookkeeping).`);
+finish('Artery HTML Panel Check', 'feature gate, transform maths, view, state machine, upload and geometry bookkeeping');

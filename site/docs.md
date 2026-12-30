@@ -102,8 +102,9 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval
 `ArteryHtmlPanel` takes an element you already have on the page and draws it on a quad in the WebGL2 scene with HTML-in-Canvas. It's still real DOM, so players click its buttons, type in its fields, select its text and tab through it right where it's drawn.
 
 - **Cost:** The texture is allocated once and uploads again only when the element repaints, the canvas resizes, or a lost WebGL context comes back. An idle panel makes 0 uploads.
-- **Fallback:** The panel needs HTML-in-Canvas (checked on Chrome 159). In a browser without it, `panel.supported` is `false`, nothing is moved, and your element stays a normal overlay with the same markup.
-- **Hidden panels:** When a panel faces away from the camera or the WebGL context drops, its controls leave hit testing and the tab order until it's back in view.
+- **Fallback:** The panel needs HTML-in-Canvas (checked on Chrome 159). In a browser without it, `panel.supported` is `false`, nothing is moved, and your element stays a normal overlay with the same markup. The same goes for an element bigger than one texture (`MAX_TEXTURE_SIZE`, counted in backing-store pixels) and for one the browser hasn't painted after 2 seconds on screen: it's put back where it was as a normal overlay, and `panel.reason` reads `too-large` or `no-snapshot`.
+- **Hidden and out of view:** When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4 corners are in front again. Hide the element with `hidden`, `display: none` or `visibility: hidden` and the next frame draws nothing. Show it and it's back. One case needs a hand: a stylesheet rule that sets `visibility: hidden` from state outside the element (a class on `body`, say) raises no event, so call `panel.invalidate()` after you flip it.
+- **Lost WebGL context:** A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and `panel.inScene` reads `false`. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your `webglcontextlost` handler calls `event.preventDefault()`. Skip that and the element just stays a working overlay. Pass `onChange(panel)` to hear when any of this happens, which is also how a render-on-demand host knows to draw again.
 
 ```js
 import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
@@ -111,13 +112,19 @@ import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
 const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
 const mvp = new Float32Array(16);
 
+// Without preventDefault() the browser never hands a lost context back.
+canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+// Rebuild your own programs and buffers here. The panel rebuilds its own.
+canvas.addEventListener('webglcontextrestored', () => buildScene());
+
 function frame() {
+  requestAnimationFrame(frame);
+  if (gl.isContextLost()) return;  // the element is a plain overlay until the context is back
   // view-projection, then x, y, z, yaw, width and height in world units
   writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
   panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
   drawScene();
-  panel.draw();       // skips itself in the fallback and while the panel is hidden
-  requestAnimationFrame(frame);
+  panel.draw();       // skips itself in the fallback and while the element is hidden
 }
 ```
 

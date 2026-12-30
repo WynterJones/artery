@@ -599,9 +599,21 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                 </p>
               </div>
               <div class="docs-subcard">
-                <h3>Fallback &amp; Hidden Panels</h3>
+                <h3>Fallback</h3>
                 <p>
-                  The panel needs HTML-in-Canvas (checked on Chrome&nbsp;159). In a browser without it, <code>panel.supported</code> is <code>false</code>, nothing is moved, and your element stays a normal overlay with the same markup. When a panel faces away from the camera or the WebGL context drops, its controls leave hit testing and the tab order until it's back in&nbsp;view.
+                  The panel needs HTML-in-Canvas (checked on Chrome&nbsp;159). In a browser without it, <code>panel.supported</code> is <code>false</code>, nothing is moved, and your element stays a normal overlay with the same markup. The same goes for an element bigger than one texture (<code>MAX_TEXTURE_SIZE</code>, counted in backing-store pixels) and for one the browser hasn't painted after 2&nbsp;seconds on screen: it's put back where it was as a normal overlay, and <code>panel.reason</code> reads <code>too-large</code> or&nbsp;<code>no-snapshot</code>.
+                </p>
+              </div>
+              <div class="docs-subcard">
+                <h3>Hidden &amp; Out of View</h3>
+                <p>
+                  When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4&nbsp;corners are in front again. Hide the element with <code>hidden</code>, <code>display: none</code> or <code>visibility: hidden</code> and the next frame draws nothing. Show it and it's back. One case needs a hand: a stylesheet rule that sets <code>visibility: hidden</code> from state outside the element (a class on <code>body</code>, say) raises no event, so call <code>panel.invalidate()</code> after you flip&nbsp;it.
+                </p>
+              </div>
+              <div class="docs-subcard">
+                <h3>Lost WebGL Context</h3>
+                <p>
+                  A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and <code>panel.inScene</code> reads <code>false</code>. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your <code>webglcontextlost</code> handler calls <code>event.preventDefault()</code>. Skip that and the element just stays a working overlay. Pass <code>onChange(panel)</code> to hear when any of this happens, which is also how a render-on-demand host knows to draw&nbsp;again.
                 </p>
               </div>
             </div>
@@ -611,13 +623,19 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
 const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
 const mvp = new Float32Array(16);
 
+// Without preventDefault() the browser never hands a lost context back.
+canvas.addEventListener('webglcontextlost', (event) =&gt; event.preventDefault());
+// Rebuild your own programs and buffers here. The panel rebuilds its own.
+canvas.addEventListener('webglcontextrestored', () =&gt; buildScene());
+
 function frame() {
+  requestAnimationFrame(frame);
+  if (gl.isContextLost()) return;  // the element is a plain overlay until the context is back
   // view-projection, then x, y, z, yaw, width and height in world units
   writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
   panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
   drawScene();
-  panel.draw();       // skips itself in the fallback and while the panel is hidden
-  requestAnimationFrame(frame);
+  panel.draw();       // skips itself in the fallback and while the element is hidden
 }</code></pre>
 
             <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">

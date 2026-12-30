@@ -7,191 +7,35 @@
 //   1. `supportsHtmlInCanvas()` — the feature gate. Browsers without the API keep today's behaviour:
 //      the element stays ordinary overlay DOM where the game put it, and the panel does nothing.
 //   2. `writeArteryPanelMvp`, `writeArteryPanelTransform`, `classifyArteryPanelView` — pure maths with
-//      0 heap allocs that turn a column-major MVP into the 4x4 the browser hit-tests with.
+//      0 heap allocs that turn a column-major MVP into the 4x4 the browser hit-tests with. These and
+//      the state machine live in `artery-html-core.js` and are re-exported from here.
 //   3. `ArteryHtmlPanel` — owns one texture, uploads the element only when it repainted (or after a
 //      resize or context loss), syncs hit-test geometry once per frame, and takes the element out of
-//      hit testing, focus order and the accessibility tree while nobody can see it.
+//      hit testing, focus order and the accessibility tree while nobody can see it. Whenever it
+//      cannot draw the element (a lost context, an element too big for one texture, a first
+//      snapshot that never comes) the element goes back to being overlay DOM, controls and all.
 //
 // Verified on Chrome 159 (Metal). Any browser without the API takes the overlay fallback.
 
-export const ARTERY_PANEL_STATE = Object.freeze({
-  UNSUPPORTED: 'unsupported', // API missing or switched off: the element stays overlay DOM
-  PENDING: 'pending', // inside the canvas, waiting for its first painted snapshot
-  CONCEALED: 'concealed', // texture is current but nobody can see the panel: no hit testing, inert
-  LIVE: 'live', // drawn in the scene and interactive in place
-  LOST: 'lost', // WebGL context lost, waiting for restore
-  DISPOSED: 'disposed',
-});
+import {
+  ARTERY_PANEL_EVENT,
+  ARTERY_PANEL_REASON,
+  ARTERY_PANEL_STATE,
+  ARTERY_PANEL_VIEW,
+  classifyArteryPanelView,
+  isArteryPanelArmed,
+  nextArteryPanelState,
+  shouldArteryPanelUpload,
+  supportsHtmlInCanvas,
+  writeArteryPanelTransform,
+} from './artery-html-core.js?v=6cb939d8ff';
 
-export const ARTERY_PANEL_EVENT = Object.freeze({
-  PAINTED: 'painted',
-  EXPOSE: 'expose',
-  CONCEAL: 'conceal',
-  CONTEXT_LOST: 'context-lost',
-  CONTEXT_RESTORED: 'context-restored',
-  DISPOSE: 'dispose',
-});
-
-export const ARTERY_PANEL_VIEW = Object.freeze({
-  FRONT: 'front', // facing the camera with every corner in front of it
-  BACK: 'back', // turned away or edge-on
-  BEHIND: 'behind', // at least one corner at or behind the camera plane
-  OFFSCREEN: 'offscreen', // facing the camera but entirely outside the viewport
-});
+export * from './artery-html-core.js?v=6cb939d8ff';
 
 const S = ARTERY_PANEL_STATE;
 const E = ARTERY_PANEL_EVENT;
+const R = ARTERY_PANEL_REASON;
 const V = ARTERY_PANEL_VIEW;
-
-// Every legal move. Anything not listed keeps the current state, so a stray event can never
-// resurrect a disposed panel or expose one that has no pixels yet.
-const TRANSITIONS = Object.freeze({
-  [S.UNSUPPORTED]: Object.freeze({ [E.DISPOSE]: S.DISPOSED }),
-  [S.PENDING]: Object.freeze({ [E.PAINTED]: S.CONCEALED, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED }),
-  [S.CONCEALED]: Object.freeze({ [E.EXPOSE]: S.LIVE, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED }),
-  [S.LIVE]: Object.freeze({ [E.CONCEAL]: S.CONCEALED, [E.CONTEXT_LOST]: S.LOST, [E.DISPOSE]: S.DISPOSED }),
-  [S.LOST]: Object.freeze({ [E.CONTEXT_RESTORED]: S.PENDING, [E.DISPOSE]: S.DISPOSED }),
-  [S.DISPOSED]: Object.freeze({}),
-});
-
-export function nextArteryPanelState(state, event) {
-  const row = TRANSITIONS[state];
-  return (row && row[event]) || state;
-}
-
-export function supportsHtmlInCanvas(doc = globalThis.document) {
-  if (!doc || typeof doc.createElement !== 'function') return false;
-  const probe = doc.createElement('canvas');
-  probe.setAttribute('content', 'drawable');
-  return probe.content === 'drawable';
-}
-
-// The browser lists the top-level drawable element in `changedElements` when anything inside it
-// repainted. It knows nothing about our texture, so a resize, a restored context or a first frame
-// has to come in through the panel's own dirty flag.
-export function shouldArteryPanelUpload(dirty, changedElements, element) {
-  if (dirty) return true;
-  if (!changedElements) return false;
-  for (let i = 0; i < changedElements.length; i++) {
-    if (changedElements[i] === element) return true;
-  }
-  return false;
-}
-
-// True when an event that bubbled to the canvas started on page content drawn inside it. The real
-// element already handled it, so world input (selection, camera, fire) should ignore it.
-export function isArteryPanelEvent(event, canvas) {
-  return !!event && !!canvas && event.target !== canvas;
-}
-
-// Writes `vp * translate(x, y, z) * rotateY(yaw) * scale(width, height, 1)` into `out`.
-// The panel is the unit quad (-0.5..0.5 on X and Y, facing +Z). `out` may be `vp` itself.
-export function writeArteryPanelMvp(out, vp, x, y, z, yaw, width, height) {
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  for (let r = 0; r < 4; r++) {
-    const a0 = vp[r];
-    const a1 = vp[4 + r];
-    const a2 = vp[8 + r];
-    const a3 = vp[12 + r];
-    out[r] = (a0 * c - a2 * s) * width;
-    out[4 + r] = a1 * height;
-    out[8 + r] = a0 * s + a2 * c;
-    out[12 + r] = a0 * x + a1 * y + a2 * z + a3;
-  }
-  return out;
-}
-
-// Writes the matrix that maps the element's own CSS pixels (origin at its top-left corner) to CSS
-// pixels of the canvas, as 16 column-major numbers in the order `new DOMMatrix(array)` reads them.
-// It is `viewport * mvp * pixelsToQuad` multiplied out by hand: the browser does the perspective
-// divide, so the full projective matrix goes across untouched.
-export function writeArteryPanelTransform(out, mvp, elementWidth, elementHeight, canvasWidth, canvasHeight) {
-  const iw = 1 / elementWidth;
-  const ih = 1 / elementHeight;
-  const hw = canvasWidth * 0.5;
-  const hh = canvasHeight * 0.5;
-  // Column 0: one element pixel to the right.
-  let x = mvp[0] * iw;
-  let y = mvp[1] * iw;
-  let z = mvp[2] * iw;
-  let w = mvp[3] * iw;
-  out[0] = hw * (x + w);
-  out[1] = hh * (w - y);
-  out[2] = hh * z;
-  out[3] = w;
-  // Column 1: one element pixel down, which is -Y on the quad.
-  x = -mvp[4] * ih;
-  y = -mvp[5] * ih;
-  z = -mvp[6] * ih;
-  w = -mvp[7] * ih;
-  out[4] = hw * (x + w);
-  out[5] = hh * (w - y);
-  out[6] = hh * z;
-  out[7] = w;
-  // Column 2: depth, scaled like the docs' reference matrix so nested 3D CSS keeps its proportions.
-  x = mvp[8] * ih;
-  y = mvp[9] * ih;
-  z = mvp[10] * ih;
-  w = mvp[11] * ih;
-  out[8] = hw * (x + w);
-  out[9] = hh * (w - y);
-  out[10] = hh * z;
-  out[11] = w;
-  // Column 3: the element's top-left corner, which is (-0.5, +0.5) on the quad.
-  x = mvp[12] - 0.5 * mvp[0] + 0.5 * mvp[4];
-  y = mvp[13] - 0.5 * mvp[1] + 0.5 * mvp[5];
-  z = mvp[14] - 0.5 * mvp[2] + 0.5 * mvp[6];
-  w = mvp[15] - 0.5 * mvp[3] + 0.5 * mvp[7];
-  out[12] = hw * (x + w);
-  out[13] = hh * (w - y);
-  out[14] = hh * z;
-  out[15] = w;
-  return out;
-}
-
-const W_EPSILON = 1e-5;
-const AREA_EPSILON = 1e-5;
-
-// Where the unit quad sits relative to the camera. The browser hit-tests whatever matrix it is
-// given: it does not cull a panel that is turned away, and one that crosses the camera plane stops
-// being hit-testable anywhere (checked on Chrome 159). So the engine decides, here.
-export function classifyArteryPanelView(mvp) {
-  const ax = mvp[0] * 0.5;
-  const ay = mvp[1] * 0.5;
-  const aw = mvp[3] * 0.5;
-  const bx = mvp[4] * 0.5;
-  const by = mvp[5] * 0.5;
-  const bw = mvp[7] * 0.5;
-  const ox = mvp[12];
-  const oy = mvp[13];
-  const ow = mvp[15];
-  const w0 = ow - aw - bw;
-  const w1 = ow + aw - bw;
-  const w2 = ow + aw + bw;
-  const w3 = ow - aw + bw;
-  if (w0 <= W_EPSILON || w1 <= W_EPSILON || w2 <= W_EPSILON || w3 <= W_EPSILON) return V.BEHIND;
-  const x0 = (ox - ax - bx) / w0;
-  const y0 = (oy - ay - by) / w0;
-  const x1 = (ox + ax - bx) / w1;
-  const y1 = (oy + ay - by) / w1;
-  const x2 = (ox + ax + bx) / w2;
-  const y2 = (oy + ay + by) / w2;
-  const x3 = (ox - ax + bx) / w3;
-  const y3 = (oy - ay + by) / w3;
-  // Shoelace over the projected corners: counter-clockwise (positive) means we see the front.
-  const area = x0 * y1 - x1 * y0 + (x1 * y2 - x2 * y1) + (x2 * y3 - x3 * y2) + (x3 * y0 - x0 * y3);
-  if (area <= AREA_EPSILON) return V.BACK;
-  if (
-    (x0 < -1 && x1 < -1 && x2 < -1 && x3 < -1) ||
-    (x0 > 1 && x1 > 1 && x2 > 1 && x3 > 1) ||
-    (y0 < -1 && y1 < -1 && y2 < -1 && y3 < -1) ||
-    (y0 > 1 && y1 > 1 && y2 > 1 && y3 > 1)
-  ) {
-    return V.OFFSCREEN;
-  }
-  return V.FRONT;
-}
 
 const MATRIX_KEYS = Object.freeze([
   'm11', 'm12', 'm13', 'm14',
@@ -227,11 +71,27 @@ function compilePanelShader(gl, type, source) {
   return shader;
 }
 
+const PENDING_LIMIT_MS = 2000; // a first snapshot normally lands within a frame or two
+const HIDDEN_POLL_MS = 1000;
+const WATCH_STEP_MS = 100; // the most one frame adds to those clocks, so a background tab cannot run them out
+
+// `moveBefore` keeps focus, selection and field values across the move. It throws for nodes that
+// are not in the document, and older browsers do not have it.
+function moveNode(parent, node, before) {
+  try {
+    parent.moveBefore(node, before);
+  } catch {
+    parent.insertBefore(node, before);
+  }
+}
+
 export class ArteryHtmlPanel {
   // `element` is ordinary DOM the game already shows as an overlay. When the API is there the panel
   // moves it into the canvas and draws it in the scene. When it is not, nothing is touched.
   // Options: `enabled` (false forces the overlay fallback), `visible`, `srgb` (store as
-  // SRGB8_ALPHA8 for linear pipelines), `onUpload(panel)` (for render-on-demand hosts).
+  // SRGB8_ALPHA8 for linear pipelines), `onUpload(panel)` (new pixels landed) and `onChange(panel)`
+  // (the panel changed on its own: new pixels, an element the page hid, a context lost or
+  // restored, a fallback to the overlay). A render-on-demand host draws again from `onChange`.
   constructor(gl, element, opts = {}) {
     this.gl = gl;
     this.canvas = gl.canvas;
@@ -239,6 +99,8 @@ export class ArteryHtmlPanel {
     this.visible = opts.visible !== false;
     this.opacity = 1;
     this.onUpload = typeof opts.onUpload === 'function' ? opts.onUpload : null;
+    this.onChange = null;
+    this.reason = R.NONE;
     this.texture = null;
     this.textureWidth = 0;
     this.textureHeight = 0;
@@ -249,12 +111,16 @@ export class ArteryHtmlPanel {
     this.view = V.BEHIND;
     this._srgb = opts.srgb === true;
     this._dirty = false;
+    this._probe = false;
     this._geometryStale = true;
     this._registered = false;
     this._canvasW = 0;
     this._canvasH = 0;
     this._gridW = 0;
     this._gridH = 0;
+    this._maxTexture = 0;
+    this._waited = 0;
+    this._tick = 0;
     this._mvp = new Float32Array(16);
     this._next = new Float64Array(16);
     this._sent = new Float64Array(16);
@@ -264,7 +130,10 @@ export class ArteryHtmlPanel {
     // swap places every frame.
     this._geometryKeep = { canvasTransform: this._transform, preserveHitTestOrder: true };
     this._home = null;
+    this._wasInert = false;
+    this._refocus = null;
     this._resizeObserver = null;
+    this._mutationObserver = null;
     this._program = null;
     this._vao = null;
     this._buffer = null;
@@ -272,40 +141,34 @@ export class ArteryHtmlPanel {
     this._uOpacity = null;
 
     const canvas = this.canvas;
-    const doc = opts.document || (element && element.ownerDocument) || globalThis.document;
-    const supported =
-      opts.enabled !== false &&
+    this._doc = opts.document || (element && element.ownerDocument) || globalThis.document;
+    const hasApi =
       !!canvas &&
       typeof canvas.appendChild === 'function' &&
       typeof canvas.updateElementGeometry === 'function' &&
       typeof gl.texElementSubImage2D === 'function' &&
-      supportsHtmlInCanvas(doc);
-    this._state = supported ? S.PENDING : S.UNSUPPORTED;
-    if (!supported) return;
+      supportsHtmlInCanvas(this._doc);
+    this._state = S.UNSUPPORTED;
+    if (opts.enabled === false || !hasApi) {
+      this.reason = opts.enabled === false ? R.DISABLED : R.NO_API;
+      return;
+    }
 
     this._onPaint = (event) => this._handlePaint(event);
     this._onLost = () => this._handleLost();
     this._onRestored = () => this._handleRestored();
     this._onResize = () => this._measureCanvas();
-
-    this._home = { parent: element.parentNode, next: element.nextSibling };
-    // Opting in after the WebGL2 context exists works, so the game's markup does not have to change.
-    if (canvas.getAttribute('content') !== 'drawable') canvas.setAttribute('content', 'drawable');
-    // Inert until it is actually seen: no clicks, no Tab stop and no screen-reader entry for
-    // something that has no pixels on screen yet.
-    element.inert = true;
-    element.setAttribute('drawable', '');
-    canvas.appendChild(element);
-    canvas.addEventListener('paint', this._onPaint);
+    this._onMutate = () => {
+      this._probe = true;
+    };
     canvas.addEventListener('webglcontextlost', this._onLost);
     canvas.addEventListener('webglcontextrestored', this._onRestored);
-    if (typeof ResizeObserver === 'function') {
-      this._resizeObserver = new ResizeObserver(this._onResize);
-      this._resizeObserver.observe(canvas);
-    }
-    this._measureCanvas();
-    this._createGpu();
-    this._dirty = true;
+    // A panel starts with no context to draw on. With a live one it arms right away. Built while
+    // the context is lost, it leaves the element alone and arms when the context is back.
+    this._state = S.LOST;
+    if (!gl.isContextLost()) this._arm();
+    // Attached last, so nothing calls back into a host whose `panel` variable is not assigned yet.
+    this.onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
   }
 
   get state() {
@@ -316,22 +179,26 @@ export class ArteryHtmlPanel {
     return this._state !== S.UNSUPPORTED && this._state !== S.DISPOSED;
   }
 
+  // True while the element lives in the canvas. False means it is overlay DOM and yours to lay out.
+  get inScene() {
+    return isArteryPanelArmed(this._state);
+  }
+
   get interactive() {
     return this._state === S.LIVE;
   }
 
   // Ask for a fresh upload on the next frame, for a change the browser does not report.
   invalidate() {
-    if (this.supported) this._dirty = true;
+    if (this.inScene) this._dirty = true;
   }
 
   // Call once per frame from the existing loop with the panel's column-major MVP.
   update(mvp) {
     const state = this._state;
-    if (state === S.UNSUPPORTED || state === S.DISPOSED) return state;
+    if (!isArteryPanelArmed(state)) return state;
     const m = this._mvp;
     for (let i = 0; i < 16; i++) m[i] = mvp[i];
-    if (state === S.LOST) return state;
     // The snapshot is measured in backing-store pixels, so a resized canvas needs a new upload. The
     // browser does not always say so: resizing inside requestAnimationFrame raised no `paint` for
     // the element on Chrome 159. Two integer reads per frame catch it.
@@ -341,12 +208,12 @@ export class ArteryHtmlPanel {
       this._gridH = canvas.height;
       this._dirty = true;
     }
+    const waiting = state === S.PENDING || state === S.HIDDEN;
+    if (waiting && !this._watch(state)) return this._state;
     // `requestPaint()` is one-shot. Re-arm it here until the upload lands.
-    if (this._dirty) canvas.requestPaint();
+    if (this._dirty || this._probe) canvas.requestPaint();
     this.view = classifyArteryPanelView(m);
-    const seen = this.visible && this.view === V.FRONT;
-    if (state === S.CONCEALED && seen) this._expose();
-    else if (state === S.LIVE && !seen) this._conceal();
+    if (!waiting) this._settle(state);
     if (this._state === S.LIVE) this._syncGeometry();
     return this._state;
   }
@@ -354,7 +221,7 @@ export class ArteryHtmlPanel {
   // Draws the quad with premultiplied alpha. Leaves blending on, texture unit 0 active and its own
   // program bound, like every other Artery pass. Returns false when there is nothing to draw.
   draw() {
-    if (this._state !== S.LIVE) return false;
+    if (this._state !== S.LIVE && this._state !== S.DRAWN) return false;
     const gl = this.gl;
     gl.useProgram(this._program);
     gl.uniformMatrix4fv(this._uMVP, false, this._mvp);
@@ -373,27 +240,111 @@ export class ArteryHtmlPanel {
     const state = this._state;
     if (state === S.DISPOSED) return;
     this._state = nextArteryPanelState(state, E.DISPOSE);
+    // An unsupported panel never listened, or stopped listening when it gave up.
     if (state === S.UNSUPPORTED) return;
+    if (isArteryPanelArmed(state)) this._disarm();
+    this._unlisten();
+  }
+
+  // Moves the element into the canvas and builds the GL objects: at boot, and again each time a
+  // lost context comes back.
+  _arm() {
+    const gl = this.gl;
+    const canvas = this.canvas;
+    const element = this.element;
+    this._measureCanvas();
+    this._maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
+    // The snapshot is measured in backing-store pixels. An element that cannot fit one texture is
+    // declined here, before anything moves.
+    const scale = this._canvasW > 0 ? canvas.width / this._canvasW : 1;
+    if (this._tooLarge(element.offsetWidth * scale, element.offsetHeight * scale)) {
+      this._fail(R.TOO_LARGE);
+      return;
+    }
+    const active = this._doc ? this._doc.activeElement : null;
+    // Someone typing in the overlay keeps their place: focus goes back once the panel is live.
+    this._refocus = active && typeof element.contains === 'function' && element.contains(active) ? active : null;
+    this._home = { parent: element.parentNode, next: element.nextSibling };
+    this._wasInert = element.inert === true;
+    // Opting in after the WebGL2 context exists works, so the game's markup does not have to change.
+    if (canvas.getAttribute('content') !== 'drawable') canvas.setAttribute('content', 'drawable');
+    // Inert until it is actually seen: no clicks, no Tab stop and no screen-reader entry for
+    // something that has no pixels on screen yet.
+    element.inert = true;
+    element.setAttribute('drawable', '');
+    moveNode(canvas, element, null);
+    canvas.addEventListener('paint', this._onPaint);
+    if (typeof ResizeObserver === 'function') {
+      this._resizeObserver = new ResizeObserver(this._onResize);
+      this._resizeObserver.observe(canvas);
+    }
+    if (typeof MutationObserver === 'function') {
+      // Chrome raises no `paint` when the element turns `visibility: hidden`. A change to one of
+      // its own attributes asks for a paint, and the paint handler sees the picture is gone.
+      this._mutationObserver = new MutationObserver(this._onMutate);
+      this._mutationObserver.observe(element, { attributes: true });
+    }
+    this._createGpu();
+    this._dirty = true;
+    this._probe = false;
+    this._waited = 0;
+    this._tick = performance.now();
+    this._state = nextArteryPanelState(this._state, E.CONTEXT_RESTORED);
+    this._changed();
+  }
+
+  // Hands the element back as overlay DOM, where the game had it, and lets go of everything else.
+  _disarm() {
+    const gl = this.gl;
     const canvas = this.canvas;
     const element = this.element;
     canvas.removeEventListener('paint', this._onPaint);
-    canvas.removeEventListener('webglcontextlost', this._onLost);
-    canvas.removeEventListener('webglcontextrestored', this._onRestored);
     if (this._resizeObserver) this._resizeObserver.disconnect();
+    if (this._mutationObserver) this._mutationObserver.disconnect();
+    this._resizeObserver = null;
+    this._mutationObserver = null;
     this._unregister();
+    this._refocus = null;
     element.removeAttribute('drawable');
-    element.inert = false;
-    // Hand the element back as overlay DOM, where the game had it.
+    element.inert = this._wasInert;
     const home = this._home;
-    if (home && home.parent) {
-      home.parent.insertBefore(element, home.next && home.next.parentNode === home.parent ? home.next : null);
+    if (element.parentNode === canvas) {
+      if (home && home.parent) moveNode(home.parent, element, home.next && home.next.parentNode === home.parent ? home.next : null);
+      // It came with no parent, so it leaves as a loose node and never as a hidden canvas child.
+      else canvas.removeChild(element);
     }
-    const gl = this.gl;
+    // On a lost context these are no-ops: the objects died with it.
     gl.deleteTexture(this.texture);
     gl.deleteProgram(this._program);
     gl.deleteVertexArray(this._vao);
     gl.deleteBuffer(this._buffer);
     this.texture = null;
+    this._program = null;
+    this._vao = null;
+    this._buffer = null;
+    this.textureWidth = 0;
+    this.textureHeight = 0;
+  }
+
+  // Gives up for good: the element is overlay DOM again and the panel reads as unsupported.
+  _fail(reason) {
+    const state = this._state;
+    this._state = nextArteryPanelState(state, E.FAIL);
+    if (this._state !== S.UNSUPPORTED) return;
+    this.reason = reason;
+    if (isArteryPanelArmed(state)) this._disarm();
+    this._unlisten();
+    this._changed();
+  }
+
+  // Runs after the element and the state are settled, never part-way through a change.
+  _changed() {
+    if (this.onChange) this.onChange(this);
+  }
+
+  _unlisten() {
+    this.canvas.removeEventListener('webglcontextlost', this._onLost);
+    this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
   }
 
   _measureCanvas() {
@@ -450,29 +401,77 @@ export class ArteryHtmlPanel {
     gl.useProgram(previousProgram);
   }
 
-  _handlePaint(event) {
-    const state = this._state;
-    if (state === S.UNSUPPORTED || state === S.LOST || state === S.DISPOSED) return;
-    if (!shouldArteryPanelUpload(this._dirty, event.changedElements, this.element)) return;
-    // One attempt per request. If the element has no snapshot (display: none), the browser lists it
-    // in `changedElements` again the moment it can paint, so there is no reason to spin.
-    this._dirty = false;
-    if (this._upload() && state === S.PENDING) this._state = nextArteryPanelState(state, E.PAINTED);
-  }
-
-  _upload() {
-    const gl = this.gl;
-    const canvas = this.canvas;
-    const element = this.element;
-    let size;
-    try {
-      size = canvas.getElementImageDefaultSize(element);
-    } catch {
+  // PENDING and HIDDEN wait on the browser. Their clocks only run while frames are drawn. Returns
+  // false when the panel gave up.
+  _watch(state) {
+    const now = performance.now();
+    this._waited += Math.min(WATCH_STEP_MS, now - this._tick);
+    this._tick = now;
+    if (this._waited < (state === S.PENDING ? PENDING_LIMIT_MS : HIDDEN_POLL_MS)) return true;
+    this._waited = 0;
+    if (state === S.PENDING && this._rendered()) {
+      // On screen all this time and the browser never painted it. Overlay DOM always works.
+      this._fail(R.NO_SNAPSHOT);
       return false;
     }
-    const w = Math.ceil(size.width);
-    const h = Math.ceil(size.height);
-    if (w < 1 || h < 1) return false;
+    // Hidden on purpose, or shown again without an event: ask once more and keep waiting.
+    this._dirty = true;
+    return true;
+  }
+
+  // False while the page hides the element (display, visibility, content-visibility) or the tab is
+  // in the background. No picture is expected then, however long it takes.
+  _rendered() {
+    const element = this.element;
+    if (this._doc && this._doc.visibilityState === 'hidden') return false;
+    if (typeof element.checkVisibility === 'function') return element.checkVisibility({ visibilityProperty: true });
+    return element.offsetWidth > 0 && element.offsetHeight > 0;
+  }
+
+  _tooLarge(width, height) {
+    return this._maxTexture > 0 && (width > this._maxTexture || height > this._maxTexture);
+  }
+
+  _handlePaint(event) {
+    const state = this._state;
+    if (!isArteryPanelArmed(state)) return;
+    this._probe = false;
+    const waiting = state === S.PENDING || state === S.HIDDEN;
+    let w = 0;
+    let h = 0;
+    try {
+      const size = this.canvas.getElementImageDefaultSize(this.element);
+      w = Math.ceil(size.width);
+      h = Math.ceil(size.height);
+    } catch {
+      // No snapshot: the page hid the element, or the browser has not painted it yet.
+    }
+    if (!(w >= 1 && h >= 1)) {
+      // One attempt per request. The browser lists the element in `changedElements` again the
+      // moment it can paint, so there is no reason to spin. Chrome raises this paint in the same
+      // frame a `hidden` or `display: none` element goes away, so the next frame draws nothing.
+      this._dirty = false;
+      if (!waiting) this._hide();
+      return;
+    }
+    if (this._tooLarge(w, h)) {
+      this._fail(R.TOO_LARGE);
+      return;
+    }
+    if (!waiting && !shouldArteryPanelUpload(this._dirty, event.changedElements, this.element)) return;
+    this._dirty = false;
+    if (!this._upload(w, h)) {
+      if (!waiting) this._hide();
+      return;
+    }
+    if (waiting) this._state = nextArteryPanelState(state, E.PAINTED);
+    if (this.onUpload) this.onUpload(this);
+    this._changed();
+  }
+
+  _upload(w, h) {
+    const gl = this.gl;
+    const element = this.element;
     // The paint event fires between frames, so put back everything the host renderer may rely on.
     const previousTexture = gl.getParameter(gl.TEXTURE_BINDING_2D);
     const previousFlip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
@@ -503,22 +502,41 @@ export class ArteryHtmlPanel {
     this.height = element.offsetHeight;
     this._geometryStale = true;
     this.uploads++;
-    if (this.onUpload) this.onUpload(this);
     return true;
   }
 
-  _expose() {
-    this._state = nextArteryPanelState(this._state, E.EXPOSE);
-    this.element.inert = false;
-    this._geometryStale = true;
+  // Where a painted panel belongs this frame: LIVE in plain view, DRAWN while it crosses the camera
+  // plane (the browser cannot hit-test that, so its controls rest), CONCEALED when nobody sees it.
+  _settle(state) {
+    const view = this.view;
+    const target = !this.visible ? S.CONCEALED : view === V.FRONT ? S.LIVE : view === V.CROSSING ? S.DRAWN : S.CONCEALED;
+    const refocus = this._refocus;
+    this._refocus = null;
+    if (target === state) return;
+    this._state = nextArteryPanelState(state, target === S.LIVE ? E.EXPOSE : target === S.DRAWN ? E.CROSS : E.CONCEAL);
+    const element = this.element;
+    if (target === S.LIVE) {
+      element.inert = false;
+      this._geometryStale = true;
+      const active = this._doc ? this._doc.activeElement : null;
+      // Arming took focus away for a frame or two. Give it back, unless the player moved on.
+      if (refocus && (!active || active === this._doc.body || active === refocus)) refocus.focus({ preventScroll: true });
+    } else if (state === S.LIVE) {
+      // Clearing geometry stops clicks. `inert` also drops keyboard focus and the Tab stop, so
+      // nobody types into a form on the far side of a wall.
+      this._unregister();
+      element.inert = true;
+    }
   }
 
-  _conceal() {
-    this._state = nextArteryPanelState(this._state, E.CONCEAL);
+  // The browser has no picture of the element any more. Stop drawing the old one and wait.
+  _hide() {
+    this._state = nextArteryPanelState(this._state, E.HIDE);
     this._unregister();
-    // Clearing geometry stops clicks. `inert` also drops keyboard focus and the Tab stop, so
-    // nobody types into a form on the far side of a wall.
     this.element.inert = true;
+    this._waited = 0;
+    this._tick = performance.now();
+    this._changed();
   }
 
   _unregister() {
@@ -550,18 +568,16 @@ export class ArteryHtmlPanel {
 
   _handleLost() {
     const state = this._state;
-    if (state !== S.PENDING && state !== S.CONCEALED && state !== S.LIVE) return;
-    this._unregister();
-    this.element.inert = true;
+    if (!isArteryPanelArmed(state)) return;
     this._state = nextArteryPanelState(state, E.CONTEXT_LOST);
+    // The canvas shows nothing now. Back in the overlay, the controls work until it returns.
+    this._disarm();
+    this._changed();
   }
 
   _handleRestored() {
-    if (this._state !== S.LOST) return;
-    // Every GL object died with the old context. The browser will not list the element as changed,
-    // so the dirty flag is what gets the pixels back.
-    this._createGpu();
-    this._dirty = true;
-    this._state = nextArteryPanelState(this._state, E.CONTEXT_RESTORED);
+    // Every GL object died with the old context, and the browser will not list the element as
+    // changed. Arming again builds them and sets the dirty flag that gets the pixels back.
+    if (this._state === S.LOST && !this.gl.isContextLost()) this._arm();
   }
 }

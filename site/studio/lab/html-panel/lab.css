@@ -75,6 +75,13 @@ a:focus-visible {
   cursor: grabbing;
 }
 
+/* A canvas whose WebGL context is gone paints as a blank sheet. Until it's back, the lab's own
+   background shows and the terminal works from the deck. */
+.stage.is-lost {
+  opacity: 0;
+  cursor: auto;
+}
+
 .deck {
   position: relative;
   z-index: 1;
@@ -242,6 +249,11 @@ a:focus-visible {
   pointer-events: auto;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* `display: grid` above would beat the `hidden` attribute, and a hidden terminal has to draw nothing. */
+.terminal[hidden] {
+  display: none;
 }
 
 /* The chamfered plate sits on pseudo-elements so the corners never clip a focus ring. */

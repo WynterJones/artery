@@ -52,6 +52,7 @@ verify: test
     ./dist/artery-sdk check --sdk sdk --target studio/src
     node pipelines/check-geometry.mjs
     node pipelines/check-html-panel.mjs
+    node pipelines/check-html-panel-lifecycle.mjs
 
 # Serve Artery Studio locally on http://localhost:4888
 studio port="4888":
