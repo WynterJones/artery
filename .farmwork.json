@@ -1,8 +1,23 @@
 {
   "commands": {
-    "test": null,
     "build": null,
-    "lint": null
+    "lint": null,
+    "test": null
+  },
+  "lastGates": {
+    "date": "2026-12-30",
+    "commitSha": "b893551",
+    "allPassed": true,
+    "anyTimedOut": false,
+    "timedOutGates": [],
+    "ranCount": 1,
+    "passedCount": 1,
+    "gates": {
+      "build": "skipped",
+      "lint": "skipped",
+      "security": "passed",
+      "test": "skipped"
+    }
   },
   "name": "artery",
   "packageManager": null,

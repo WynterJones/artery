@@ -34,6 +34,12 @@ build: pipelines
 site:
     node scripts/build-site.mjs
 
+# Check the interactive homepage independently of the Studio build
+check-hero:
+    node --check site/cels/cels-apps.js
+    cels check site/cels/artery-hero.cels.json
+    cels review site/cels/artery-hero.cels.json --samples 8
+
 # Run Blood typecheck, static lint, and deterministic engine unit tests
 test:
     blood check

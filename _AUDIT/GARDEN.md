@@ -2,7 +2,7 @@
 
 > Nursery for pre-plan ideas. Ideas age naturally: **Fresh** (0–44d), **Wilting** (45–60d), and **Auto-Composted** (>60d during `farmwork_audit`).
 
-**Last Updated:** 2026-12-28
+**Last Updated:** 2026-12-30
 **Active Ideas:** 0
 **Wilting Ideas:** 0
 
@@ -25,3 +25,4 @@ _No ideas planted yet. Use `farmwork_garden` (`action: "plant"`) or add an idea 
 
 | Idea | Plan | Completed |
 |------|------|-----------|
+| Artery interactive homepage | _PLANS/ARTERY_INTERACTIVE_HOMEPAGE.md | 2026-12-30 |

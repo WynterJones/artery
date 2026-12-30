@@ -22,3 +22,4 @@
 
 ## Big Plans & Future Roadmap
 <!-- Concise big plans & future roadmap items for humans. Link Beads epics with `(beads: <id>)`; keep granular task breakdowns in Beads. -->
+- [x] Artery interactive homepage (`_PLANS/ARTERY_INTERACTIVE_HOMEPAGE.md`, beads: `artery-ciwh`)

@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-3bdb7b71d2.css" />
+  <link rel="stylesheet" href="/assets/artery-1a88d10dbb.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Artery Engine Architecture, Zero-Import WASM ABI & Pipeline Reference","url":"https://artery.wynter.ai/docs/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does artery.wasm have zero WebAssembly imports?","acceptedAnswer":{"@type":"Answer","text":"All trigonometry, PRNG, fixed-point physics, 3D curl turbulence, .cube LUT math, and 22.05 kHz PCM audio synthesis run in pure Bloodlang without libm or host callbacks, so WebAssembly.instantiate(bytes, {}) boots anywhere with zero host shims."}},{"@type":"Question","name":"How does Artery render both dark occluding smoke and bright glowing fire in one draw call?","acceptedAnswer":{"@type":"Answer","text":"Artery sorts particles in O(N) using a 16-bin camera-depth radix pass in Blood and renders them with unified Premultiplied Alpha (gl.ONE, gl.ONE_MINUS_SRC_ALPHA). Hot flames keep low soot alpha for additive HDR bloom, then smoothly gain soot opacity as they cool into 3D sunlit smoke."}},{"@type":"Question","name":"What Content-Security-Policy header is required to host Artery Studio?","acceptedAnswer":{"@type":"Answer","text":"Include 'wasm-unsafe-eval' in script-src inside your _headers file so browsers allow WebAssembly compilation without enabling unsafe-eval for JavaScript."}},{"@type":"Question","name":"Why does the particle solver use a separate RNG from gameplay simulation?","acceptedAnswer":{"@type":"Answer","text":"Keeping visual particle turbulence on its own PRNG allows particles to step smoothly at variable 60-144 Hz monitor refresh rates while 60 Hz Q16.16 gameplay simulation checksums stay bit-identical between native CLI and WebAssembly."}}]}]}</script>
 </head>
@@ -652,6 +652,6 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
       </nav>
     </div>
   </footer>
-  <script defer src="/assets/artery-5802d848fb.js"></script>
+  <script defer src="/assets/artery-2b34eb5911.js"></script>
 </body>
 </html>

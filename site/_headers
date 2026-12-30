@@ -8,6 +8,18 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/cels/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/cels/*.wasm
+  Content-Type: application/wasm
+
+/rabbit/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/rabbit/*.wasm
+  Content-Type: application/wasm
+
 /img/*
   Cache-Control: public, max-age=300, must-revalidate
 

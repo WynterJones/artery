@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Build Artery static site (/Users/wynterjones/Work/artery/site):
-// 1. Content-hashes site/src/artery.{css,js} -> site/assets/artery-<hash>.{css,js}
+// Build the Artery static site.
+// 1. Bundle the styles and content-hash site assets into site/assets/artery-<hash>.{css,js}
 // 2. Rewrites asset URLs across all HTML pages in site/
 // 3. Syncs studio/ -> site/studio/ so /studio/ serves the live 60 FPS WebGL2 + Bloodlang workbench
 
@@ -16,11 +16,25 @@ const studioSrcDir = path.join(rootDir, 'studio');
 const siteStudioDir = path.join(siteDir, 'studio');
 const assetsDir = path.join(siteDir, 'assets');
 
+// These are versioned in place, outside both generated trees. Keep the relative
+// player import (cels-apps.js?v=5) and the reference engine independent of Studio.
+for (const asset of [
+  'cels/cels-player.js', 'cels/cels-runtime.wasm', 'cels/cels-apps.js',
+  'cels/artery-hero.cels.json', 'cels/artery.wasm',
+  'cels/artery-hero.webp', 'cels/m41-raw.webp', 'cels/m41-rim.webp',
+  'rabbit/rabbit-host.js', 'rabbit/rabbit-runtime.wasm', 'rabbit/popups.css',
+]) {
+  const file = path.join(siteDir, asset);
+  if (!fs.statSync(file).size) throw new Error(`Empty homepage asset: ${asset}`);
+}
+
 function sha10(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 }
 
-const cssBuf = fs.readFileSync(path.join(siteDir, 'src', 'artery.css'));
+// The shared sheet includes narrow-screen overrides for the reference cards.
+const cssBuf = Buffer.concat(['artery-docs.css', 'artery.css', 'artery-home.css']
+  .map(name => fs.readFileSync(path.join(siteDir, 'src', name))));
 const jsBuf = fs.readFileSync(path.join(siteDir, 'src', 'artery.js'));
 const cssHash = sha10(cssBuf);
 const jsHash = sha10(jsBuf);
