@@ -23,8 +23,37 @@
   <meta name="twitter:image" content="https://artery.wynter.ai/og.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=f69a3df7b4">
+  <link rel="preload" as="image" href="./assets/brand/splash.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/brand/artery-logo-transparent.webp" fetchpriority="high">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+  <style id="artery-boot-css">
+    .artery-boot-loader{position:absolute;inset:0;z-index:65;overflow:hidden;background:#06080c;color:#f8fafc;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(16px,3.8vw,44px);user-select:none;transition:opacity 240ms ease-out,transform 240ms ease-out}
+    .artery-boot-loader[hidden]{display:none!important}
+    .artery-boot-loader.is-closing{opacity:0;transform:scale(1.018);pointer-events:none}
+    .abl-art{position:absolute;inset:0;background-position:center center;background-size:cover;background-repeat:no-repeat;opacity:.44;transform:scale(1.03);animation:ablArtDrift 8s ease-out forwards}
+    .abl-vignette{position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.22) 3px,rgba(0,0,0,.22) 4px),radial-gradient(circle at 50% 38%,rgba(8,11,16,.2) 0,rgba(6,8,12,.82) 72%,rgba(4,6,10,.96) 100%),linear-gradient(180deg,rgba(5,7,11,.35) 0,rgba(5,7,11,.18) 46%,rgba(5,7,11,.95) 100%)}
+    .abl-deck{position:relative;z-index:2;width:min(620px,100%);padding:clamp(16px,2.4vw,24px) clamp(18px,2.8vw,28px);background:linear-gradient(180deg,rgba(16,21,30,.94) 0,rgba(9,12,18,.97) 100%);border:1px solid rgba(239,68,68,.5);clip-path:polygon(0 14px,14px 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 22px 54px rgba(0,0,0,.85);display:flex;flex-direction:column;gap:12px}
+    .abl-crest-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+    .abl-logo{max-width:min(270px,60vw);max-height:78px;width:auto;height:auto;display:block;transform:rotate(-2.2deg);transform-origin:bottom left;filter:drop-shadow(0 8px 18px rgba(0,0,0,.85))}
+    .abl-pct{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(1.25rem,2.4vw,1.65rem);font-weight:700;font-variant-numeric:tabular-nums;min-width:4.2ch;text-align:right;color:var(--abl-accent,#ef4444);line-height:1;white-space:nowrap}
+    .abl-sr-progress{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);border:0;appearance:none}
+    .abl-hw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;font-weight:700;letter-spacing:.06em;color:#cbd5e1}
+    .abl-hw-tag{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+    .abl-led{width:8px;height:8px;background:var(--abl-hi,#a3e635);box-shadow:0 0 10px var(--abl-hi,#a3e635);animation:ablLedBlink 640ms steps(2,end) infinite}
+    .abl-led.is-fault{background:#ef4444;box-shadow:0 0 10px #ef4444;animation:none}
+    .abl-segments{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;height:16px;padding:2px 3px;background:rgba(4,6,10,.88);border:1px solid rgba(226,232,240,.2)}
+    .abl-seg{display:block;height:100%;transform:skewX(-16deg);background:rgba(148,163,184,.16);transition:background-color 90ms ease,box-shadow 90ms ease}
+    .abl-seg.is-boot-pulse{animation:ablPreJsPulse 1.1s ease-in-out infinite alternate}
+    .abl-seg.is-lit{background:linear-gradient(180deg,var(--abl-accent-bright,#fca5a5) 0,var(--abl-accent,#ef4444) 100%);box-shadow:0 0 10px rgba(239,68,68,.45);animation:none}
+    .abl-seg.is-head{background:var(--abl-hi,#a3e635);box-shadow:0 0 12px var(--abl-hi,#a3e635)}
+    .abl-stage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:"Chakra Petch",system-ui,-apple-system,sans-serif;font-size:.80rem;font-weight:700;letter-spacing:.04em;color:#f8fafc}
+    .abl-tip{font-family:"Inter",system-ui,-apple-system,sans-serif;font-size:.78rem;line-height:1.38;color:#cbd5e1;border-top:1px solid rgba(226,232,240,.12);padding-top:8px}
+    @keyframes ablLedBlink{0%,55%{opacity:1}56%,100%{opacity:.25}}
+    @keyframes ablPreJsPulse{from{background:rgba(239,68,68,.24)}to{background:rgba(239,68,68,.82)}}
+    @keyframes ablArtDrift{from{transform:scale(1.045)}to{transform:scale(1)}}
+    @media (prefers-reduced-motion:reduce){.abl-art,.abl-led,.abl-seg.is-boot-pulse{animation:none!important}.artery-boot-loader{transition-duration:.01ms!important}}
+  </style>
+  <link rel="stylesheet" href="./style.css?v=8807c5c648">
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Artery Studio","applicationCategory":"DeveloperApplication","operatingSystem":"WebGL2, WebAssembly","url":"https://artery.wynter.ai/studio/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}}</script>
 </head>
@@ -88,18 +117,33 @@
       </button>
     </section>
 
-    <div id="loader" role="status" aria-live="polite">
-      <div class="loader-card">
-        <img src="./assets/brand/artery-icon-transparent.png" alt="" width="76" height="76" class="loader-icon">
-        <h1>ARTERY ENGINE</h1>
-        <p id="loader-msg">Linking artery.wasm &amp;&nbsp;PS2&nbsp;rigs…</p>
-        <div class="loader-track">
-          <div id="loader-fill"></div>
+    <div id="loader" class="artery-boot-loader" role="status" aria-live="off">
+      <div class="abl-art" style="background-image:url('./assets/brand/splash.webp')"></div>
+      <div class="abl-vignette"></div>
+      <div class="abl-deck">
+        <div class="abl-crest-row">
+          <img src="./assets/brand/artery-logo-transparent.webp" alt="Artery" width="248" height="78" class="abl-logo" fetchpriority="high" decoding="async">
+          <span id="abl-pct" class="abl-pct">10%</span>
         </div>
+        <div class="abl-hw-row">
+          <span class="abl-hw-tag"><i class="abl-led"></i><span>ARTERY ENGINE v0.6 · BLOOD WASM</span></span>
+          <span>60 FPS WORKBENCH</span>
+        </div>
+        <div class="abl-segments" aria-hidden="true">
+          <i class="abl-seg is-boot-pulse"></i><i class="abl-seg is-boot-pulse"></i><i class="abl-seg"></i><i class="abl-seg"></i>
+          <i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i>
+          <i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i>
+          <i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i><i class="abl-seg"></i>
+        </div>
+        <div class="abl-stage-row">
+          <span id="loader-msg" class="abl-stage">MOUNTING ARTERY BLOOD WASM</span>
+        </div>
+        <div id="abl-tip" class="abl-tip">Cycle 10 PS2 &amp; 3D LUT shaders live while inspecting 8,192 fire &amp; smoke particles.</div>
       </div>
+      <progress class="abl-sr-progress" max="100" value="10" aria-labelledby="loader-msg"></progress>
     </div>
   </main>
 
-  <script type="module" src="./src/main.js?v=b74068edf1"></script>
+  <script type="module" src="./src/main.js?v=d2970c74f7"></script>
 </body>
 </html>

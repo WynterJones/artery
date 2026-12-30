@@ -64,7 +64,7 @@ func cmdSync(sdkDir string, targets []string, writeLock bool) error {
 	}
 
 	lock := SdkLock{
-		EngineVersion: "0.5.0",
+		EngineVersion: "0.6.0",
 		Modules:       make(map[string]string, len(mods)),
 	}
 
@@ -255,11 +255,12 @@ sync-sdk:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>%s — Powered by Artery v0.5</title>
+  <title>%s — Powered by Artery v0.6</title>
 </head>
 <body>
   <main id="arena-shell" data-artery-game="%s" data-artery-chrome="console">
     <canvas id="gl" aria-label="%s 3D viewport"></canvas>
+    <div id="boot-loader" class="artery-boot-loader" role="status" aria-live="off"></div>
   </main>
   <script type="module" src="./src/index.js"></script>
 </body>

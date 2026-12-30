@@ -16,19 +16,28 @@ import {
 import { ArteryMusicDirector } from './artery-music.js';
 import { ArteryInput } from './artery-input.js';
 import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js';
+import { ArteryBootLoader } from './artery-loader.js';
 
 const FIXED_DT = 1 / 60;
 
 async function boot() {
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud-canvas');
-  const loaderEl = document.getElementById('loader');
-  const loaderFill = document.getElementById('loader-fill');
-  const loaderMsg = document.getElementById('loader-msg');
+  const bootLoader = ArteryBootLoader.attach({
+    id: 'loader',
+    accent: '#ef4444',
+    accentBright: '#fca5a5',
+    highlight: '#a3e635',
+    initialPct: 0.10,
+    initialStage: 'MOUNTING ARTERY BLOOD WASM',
+    tips: [
+      'Cycle 10 PS2 & 3D LUT shaders live while inspecting 8,192 fire & smoke particles.',
+      'Open Models or Dialogue in the right workbench drawer to inspect 3D turntables and radio VO.',
+    ],
+  });
 
   const setProgress = (pct, msg) => {
-    if (loaderFill) loaderFill.style.width = `${Math.round(Math.max(0.08, Math.min(1, pct)) * 100)}%`;
-    if (loaderMsg && msg) loaderMsg.textContent = msg;
+    bootLoader.setProgress(pct, msg ? String(msg).toUpperCase() : null);
   };
 
   const renderer = new ArteryRenderer(glCanvas, hudCanvas);
@@ -131,8 +140,8 @@ async function boot() {
   };
   syncVfxTunables();
 
-  await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.85, `Loading ${label}…`));
-  if (loaderEl) loaderEl.hidden = true;
+  await renderer.loadAll(blood, (p, label) => setProgress(0.15 + p * 0.80, `STREAMING ${label}`));
+  setProgress(0.96, 'LOCKING WORKBENCH VIEWPORT');
   audio.init('./assets/audio');
   if (studioSave.state.settings.ambience === false) {
     audio.setAmbienceEnabled(false);
@@ -987,6 +996,7 @@ async function boot() {
   }
 
   requestAnimationFrame(frame);
+  bootLoader.finish('ARTERY WORKBENCH LOCKED · 60 FPS');
 }
 
 boot().catch((err) => {
