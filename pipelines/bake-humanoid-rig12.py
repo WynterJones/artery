@@ -65,8 +65,8 @@ def bake_rig12(glb_path: str):
     orig = bpy.context.view_layer.objects.active
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    for attr_name in ("_SKIN", "_JOINTS", "_WEIGHTS"):
-        if attr_name in orig.data.attributes:
+    for attr_name in list(orig.data.attributes.keys()):
+        if attr_name in ("_SKIN", "_JOINTS", "_WEIGHTS") or attr_name.startswith("COLOR_"):
             orig.data.attributes.remove(orig.data.attributes[attr_name])
 
     verts_co = [v.co.copy() for v in orig.data.vertices]
@@ -214,8 +214,11 @@ def bake_rig12(glb_path: str):
             else:
                 w[0] = 1.0
 
-        # Smooth torso/pelvis arm gate so waist pouches NEVER pull toward elbows/wrists, while outer A-pose hands stay 100% on Fore_L/R!
-        sh_gate = smoothstep(sh_x * 0.82, sh_x * 1.24, ax)
+        # Smooth torso/pelvis + height arm gate:
+        # - Below 0.34*H (knees/shins/wide combat boots!), arm weights are strictly 0.0!
+        # - Waist pouches stay on Pelvis/Spine while outer A-pose hands (z ~ 0.46..0.56*H, ax > 1.5*sh_x) stay 100% on Fore_L/R!
+        height_arm_gate = smoothstep(h * 0.34, h * 0.43, vz)
+        sh_gate = smoothstep(sh_x * 0.82, sh_x * 1.24, ax) * height_arm_gate
         if vz < hip_z * 1.16:
             pouch_gate = smoothstep(sh_x * 1.20, sh_x * 1.54, ax)
             low_b = smoothstep(hip_z * 1.16, hip_z * 0.92, vz)
@@ -230,21 +233,28 @@ def bake_rig12(glb_path: str):
         w[10] *= arm_gate
         if vz >= h * 0.56:
             w[1] += removed_arm
-        else:
+        elif vz >= h * 0.34:
             w[0] += removed_arm
-
-        # Prevent outer A-pose hands from ever picking up thigh weight
-        leg_gate = 1.0 - smoothstep(sh_x * 1.28, sh_x * 1.58, ax)
-        removed_leg = (w[3] + w[4] + w[5] + w[6]) * (1.0 - leg_gate)
-        w[3] *= leg_gate
-        w[4] *= leg_gate
-        w[5] *= leg_gate
-        w[6] *= leg_gate
-        if removed_leg > 0:
+        else:
             if wv.co.x < 0:
-                w[8] += removed_leg
+                w[4] += removed_arm
             else:
-                w[10] += removed_leg
+                w[6] += removed_arm
+
+        # Prevent outer A-pose hands (ONLY above 0.40*H — NEVER wide boots on the floor!) from picking up thigh weight
+        if vz > h * 0.40:
+            hand_zone = smoothstep(h * 0.40, h * 0.46, vz)
+            leg_gate = 1.0 - hand_zone * smoothstep(sh_x * 1.32, sh_x * 1.62, ax)
+            removed_leg = (w[3] + w[4] + w[5] + w[6]) * (1.0 - leg_gate)
+            w[3] *= leg_gate
+            w[4] *= leg_gate
+            w[5] *= leg_gate
+            w[6] *= leg_gate
+            if removed_leg > 0:
+                if wv.co.x < 0:
+                    w[8] += removed_leg
+                else:
+                    w[10] += removed_leg
 
         tot = sum(w)
         if tot > 1e-6:
