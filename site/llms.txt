@@ -8,6 +8,7 @@
 - [League of Light — Live PS2 3D Tactical Slot Auto-Battler](https://leagueoflight.wynter.ai/)
 - [Live 60 FPS 3D Engine Workbench (`Artery Studio`)](https://artery.wynter.ai/studio/)
 - [200-Unit Instanced Skinned Crowd Benchmark](https://artery.wynter.ai/studio/?crowd=1)
+- [Field Terminal Lab: a real HTML form drawn in the 3D scene](https://artery.wynter.ai/studio/lab/html-panel/)
 - [Full Engine & WASM ABI Documentation](https://artery.wynter.ai/docs/)
 - [Markdown Overview (`index.md`)](https://artery.wynter.ai/index.md)
 - [Terms of Use](https://artery.wynter.ai/terms/)
@@ -37,6 +38,7 @@
 - `https://artery.wynter.ai/studio/?tab=fx&fx=fx_stress6k` — 6,000-particle 60 FPS stress benchmark
 - `https://artery.wynter.ai/studio/?tab=shaders&shader=ps2_lut_amber` — PS2 Amber 3D LUT + Split A/B
 - `https://artery.wynter.ai/studio/?tab=models&model=hellbrute&wire=1` — 360-degree wireframe model inspector
+- `https://artery.wynter.ai/studio/lab/html-panel/?panel=flat` — Field Terminal Lab with the in-scene drawing switched off (what a browser without HTML-in-Canvas shows)
 
 ## CLI Quick Reference
 

@@ -583,12 +583,47 @@ just studio   # serves Artery Studio locally on port 4888</code></pre>
                     <td class="col-span" data-label="CLI / SDK Module"><code>artery-cull.js</code> &middot; <code>artery-tex-prep</code></td>
                     <td class="col-desc">6-plane Gribb&ndash;Hartmann frustum culling, channel-packed <code>_orm.jpg</code> PBR maps, and <code>32&times;256</code> <code>RGBA32F</code> hardware-instanced DQ skinned crowds at 60&nbsp;FPS.</td>
                   </tr>
+                  <tr>
+                    <td class="col-key">HTML Panels in the Scene</td>
+                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-html.js</code></td>
+                    <td class="col-desc">Draws a real page element (a form, text, links) on a quad in the WebGL2 scene with HTML-in-Canvas. It stays clickable, typeable and tabbable where it's drawn, and browsers without the API keep it as a flat&nbsp;overlay.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
+            <div class="docs-subgrid" id="html-panels">
+              <div class="docs-subcard">
+                <h3>HTML Panels in the Scene&nbsp;(<code>artery-html.js</code>)</h3>
+                <p>
+                  <code>ArteryHtmlPanel</code> takes an element you already have on the page and draws it on a quad in the scene. It's still real DOM, so players click its buttons, type in its fields, select its text and tab through it right where it's drawn. The texture is allocated once and uploads again only when the element repaints, so an idle panel makes 0&nbsp;uploads.
+                </p>
+              </div>
+              <div class="docs-subcard">
+                <h3>Fallback &amp; Hidden Panels</h3>
+                <p>
+                  The panel needs HTML-in-Canvas (checked on Chrome&nbsp;159). In a browser without it, <code>panel.supported</code> is <code>false</code>, nothing is moved, and your element stays a normal overlay with the same markup. When a panel faces away from the camera or the WebGL context drops, its controls leave hit testing and the tab order until it's back in&nbsp;view.
+                </p>
+              </div>
+            </div>
+
+            <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
+
+const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
+const mvp = new Float32Array(16);
+
+function frame() {
+  // view-projection, then x, y, z, yaw, width and height in world units
+  writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
+  panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
+  drawScene();
+  panel.draw();       // skips itself in the fallback and while the panel is hidden
+  requestAnimationFrame(frame);
+}</code></pre>
+
             <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">
               <a class="btn btn-primary btn-sm" href="/studio/?crowd=1">Open 200-Unit Crowd Lab &rarr;</a>
               <a class="btn btn-ghost btn-sm" href="/studio/?tab=audio">Open 3-Stem Music Lab</a>
+              <a class="btn btn-ghost btn-sm" href="/studio/lab/html-panel/">Open Field Terminal Lab</a>
             </div>
           </article>
 

@@ -6,6 +6,7 @@
     "artery-clips.js": "d51c32cbb668",
     "artery-cull.js": "2d703e427fd6",
     "artery-dialogue.js": "1ed75b30e0f4",
+    "artery-html.js": "366bff338c1d",
     "artery-input.js": "d31f4f0845ce",
     "artery-loader.js": "39871f882419",
     "artery-music.js": "01c3ef39f2ba",
@@ -13,6 +14,6 @@
     "artery-systems.js": "adf4e0da2768",
     "glb-rig.js": "b9a00a4023bb",
     "howler.js": "b5962c6ae174",
-    "index.js": "2a4daae54570"
+    "index.js": "d9abc05546a0"
   }
 }

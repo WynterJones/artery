@@ -13,4 +13,5 @@ export * from './artery-net.js';
 export * from './artery-clips.js';
 export * from './artery-anim.js';
 export * from './artery-cull.js';
+export * from './artery-html.js';
 export * from './glb-rig.js';

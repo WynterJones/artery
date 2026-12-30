@@ -17,6 +17,7 @@ Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `
 - **Homepage:** Keep the angled sticker and one dominant Studio action. Align the promise beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
 - **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right `44px` live FPS KPI strip + `Studio` toggle button; right-side collapsible `360px` Studio Workbench (`\` toggles, vertical 7-tab icon rail + spacious preset list + live sliders + bottom stats footer); bottom-center tactile game command bar.
 - **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `42px` `Studio` button and opens as a clean bottom sheet (`max-height: 60dvh`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
+- **Field Terminal Lab (`/studio/lab/html-panel/`):** One WebGL2 scene with a single diegetic terminal (a real form) drawn on a steel slab, plus a chamfered status plate with three fixed-width readouts and two `44px` actions. Without HTML-in-Canvas the same terminal sits flat over the slab and the two scene actions hide. The sway starts paused under reduced motion and holds while the pointer or keyboard focus is on the terminal. Every control stays `>= 44px` with a lime `:focus-visible` ring, there's zero horizontal overflow from `320px` up, and a viewport too short for the terminal scrolls instead of clipping the form.
 - **Interactive states:** Every preset row supports active solid-fill selection, live parameter sliders with `Reset` and `Copy Preset JSON`, visible `:focus-visible` outlines, `Escape` / `\` drawer close (preserving native `Tab` focus traversal), and `prefers-reduced-motion` instant transitions.
 
 ## Acceptance
@@ -90,4 +91,27 @@ expect inspector_toggle.clipped == 0
 target slice_bar #slice-switcher
 expect slice_bar.count == 1
 expect slice_bar.clipped == 0
+```
+
+```bloodline /studio/lab/html-panel/
+target stage_canvas #stage
+expect stage_canvas.count == 1
+
+target hud_title .hud-title
+expect hud_title.count == 1
+expect hud_title.clipped == 0
+
+target hud_readouts .hud-readout
+expect hud_readouts.count == 3
+expect hud_readouts.clipped == 0
+
+target terminal #terminal
+expect terminal.count == 1
+
+target terminal_field #callsign
+expect terminal_field.count == 1
+
+target terminal_send #terminal-send
+expect terminal_send.count == 1
+expect terminal_send.height >= 44px
 ```

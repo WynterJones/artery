@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Field Terminal Lab — Artery Studio</title>
+  <meta name="description" content="A real text field, button and link drawn inside a 3D scene in Artery. Type, click and tab straight into the world. Browsers without the feature get the same terminal as a flat console.">
+  <meta name="theme-color" content="#0a0c0e">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://artery.wynter.ai/studio/lab/html-panel/">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/brand/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../../assets/brand/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Artery">
+  <meta property="og:title" content="Field Terminal Lab — Artery Studio">
+  <meta property="og:description" content="A real text field, button and link drawn inside a 3D scene. Type, click and tab straight into the world.">
+  <meta property="og:url" content="https://artery.wynter.ai/studio/lab/html-panel/">
+  <meta property="og:image" content="https://artery.wynter.ai/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./lab.css">
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+</head>
+<body>
+  <main id="lab" class="lab" data-panel="flat">
+    <header class="hud" id="hud">
+      <div class="hud-top">
+        <a class="hud-brand" href="../../" aria-label="Back to Artery Studio">
+          <img src="../../assets/brand/artery-logo-transparent.webp" alt="Artery" width="124" height="39" decoding="async">
+        </a>
+        <h1 class="hud-title">Field Terminal Lab</h1>
+      </div>
+      <dl class="hud-readouts">
+        <div class="hud-readout">
+          <dt>Screen</dt>
+          <dd id="hud-mode">Flat console</dd>
+        </div>
+        <div class="hud-readout">
+          <dt>Redraws</dt>
+          <dd id="hud-redraws">0000</dd>
+        </div>
+        <div class="hud-readout">
+          <dt>Controls</dt>
+          <dd id="hud-controls">Live</dd>
+        </div>
+      </dl>
+      <div class="hud-actions" id="hud-actions">
+        <button type="button" class="lab-btn" id="btn-turn">Turn terminal</button>
+        <button type="button" class="lab-btn" id="btn-sway">Pause sway</button>
+      </div>
+    </header>
+
+    <canvas id="stage" class="stage" aria-label="3D scene with a field terminal you can type into"></canvas>
+
+    <div class="deck" id="deck">
+      <section class="terminal" id="terminal" aria-labelledby="terminal-title">
+        <header class="terminal-head">
+          <h2 id="terminal-title">Field Terminal 04</h2>
+          <p class="terminal-lamp"><span class="lamp" aria-hidden="true"></span>Link up</p>
+        </header>
+        <form class="terminal-form" id="terminal-form" novalidate>
+          <label for="callsign">Callsign</label>
+          <div class="terminal-row">
+            <input id="callsign" name="callsign" type="text" maxlength="12" required placeholder="Your callsign" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-describedby="callsign-hint terminal-status">
+            <button type="submit" class="terminal-send" id="terminal-send">Transmit</button>
+          </div>
+          <p class="terminal-hint" id="callsign-hint">Up to 12 letters or numbers.</p>
+        </form>
+        <dl class="terminal-log">
+          <div>
+            <dt>Sent</dt>
+            <dd id="sent-count">000</dd>
+          </div>
+          <div>
+            <dt>Last</dt>
+            <dd id="last-callsign">None yet</dd>
+          </div>
+        </dl>
+        <p class="terminal-status" id="terminal-status" role="status"></p>
+        <a class="terminal-link" href="/docs/#html-panels">How this screen works</a>
+      </section>
+    </div>
+  </main>
+  <noscript><p class="lab-noscript">Turn on JavaScript to run the Field Terminal Lab.</p></noscript>
+  <script type="module" src="./lab.js"></script>
+</body>
+</html>

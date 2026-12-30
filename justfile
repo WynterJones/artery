@@ -46,11 +46,12 @@ test:
     blood lint
     blood test
 
-# Run deterministic native <-> WASM simulation checksum, pipeline, SDK lock & 3D coplanar/UV geometry verification
+# Run deterministic native <-> WASM simulation checksum, pipeline, SDK lock, 3D coplanar/UV geometry & in-scene HTML panel verification
 verify: test
     ./dist/artery verify
     ./dist/artery-sdk check --sdk sdk --target studio/src
     node pipelines/check-geometry.mjs
+    node pipelines/check-html-panel.mjs
 
 # Serve Artery Studio locally on http://localhost:4888
 studio port="4888":

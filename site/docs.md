@@ -97,6 +97,32 @@ Static hosts serving `artery.wasm` must allow WebAssembly compilation via `'wasm
 Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://stats.wynter.ai https://wynter.ai;
 ```
 
+## 8. HTML Panels in the Scene (`artery-html.js`)
+
+`ArteryHtmlPanel` takes an element you already have on the page and draws it on a quad in the WebGL2 scene with HTML-in-Canvas. It's still real DOM, so players click its buttons, type in its fields, select its text and tab through it right where it's drawn.
+
+- **Cost:** The texture is allocated once and uploads again only when the element repaints, the canvas resizes, or a lost WebGL context comes back. An idle panel makes 0 uploads.
+- **Fallback:** The panel needs HTML-in-Canvas (checked on Chrome 159). In a browser without it, `panel.supported` is `false`, nothing is moved, and your element stays a normal overlay with the same markup.
+- **Hidden panels:** When a panel faces away from the camera or the WebGL context drops, its controls leave hit testing and the tab order until it's back in view.
+
+```js
+import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
+
+const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
+const mvp = new Float32Array(16);
+
+function frame() {
+  // view-projection, then x, y, z, yaw, width and height in world units
+  writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
+  panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
+  drawScene();
+  panel.draw();       // skips itself in the fallback and while the panel is hidden
+  requestAnimationFrame(frame);
+}
+```
+
+Live demo: https://artery.wynter.ai/studio/lab/html-panel/ (add `?panel=flat` to see the fallback).
+
 ---
 
 Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com
