@@ -311,6 +311,151 @@ export function scanUvStretch(tris, maxAspectRatio = 14.0) {
   return Array.from(issues.values());
 }
 
+/**
+ * Deterministic 2-axis orthographic ray-opacity & see-through hole scanner (`front_XY` along Z, `side_ZY` along X).
+ * Catches AI 3D blind-axis tunnels (e.g. hollow altar pedestals), torn UV-seam decimation cracks, and missing back/side walls:
+ *   1. Flood-fills exterior air from the 1-cell padded border of an N x N silhouette raster to count unreachable interior see-through holes.
+ *   2. When `solidCore: true` (altars, plinths, pedestals, obelisks, solid blocks), also verifies the central core region
+ *      (`[coreU0..coreU1] x [coreV0..coreV1]` within the evaluated vertical band) is >= `minCoreFill` opaque on BOTH axes!
+ */
+export function scanSeeThroughHoles(tris, opts = {}) {
+  const {
+    gridSize = 64,
+    minYFrac = 0.0,
+    maxYFrac = 1.0,
+    solidCore = false,
+    coreU = [0.24, 0.76],
+    coreV = [0.08, 0.86],
+    maxEnclosedHoleRatio = 0.015,
+    minCoreFill = 0.96,
+  } = opts;
+
+  if (!tris || tris.length === 0) {
+    return { ok: false, views: {}, defects: ['empty triangle list'] };
+  }
+
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (const T of tris) {
+    for (const p of T.p) {
+      if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+      if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+    }
+  }
+  const spanY = Math.max(1e-4, maxY - minY);
+  const yLo = minY + spanY * minYFrac;
+  const yHi = minY + spanY * maxYFrac;
+  const bandY = Math.max(1e-4, yHi - yLo);
+
+  const views = {};
+  const defects = [];
+
+  for (const [viewName, uAx, uMin, uMax] of [
+    ['front_XY', 0, minX, maxX],
+    ['side_ZY',  2, minZ, maxZ],
+  ]) {
+    const N = gridSize;
+    const spanU = Math.max(1e-4, uMax - uMin);
+    const grid = new Uint8Array(N * N);
+
+    for (const T of tris) {
+      const u0 = ((T.p[0][uAx] - uMin) / spanU) * N;
+      const v0 = ((T.p[0][1]   - yLo)  / bandY) * N;
+      const u1 = ((T.p[1][uAx] - uMin) / spanU) * N;
+      const v1 = ((T.p[1][1]   - yLo)  / bandY) * N;
+      const u2 = ((T.p[2][uAx] - uMin) / spanU) * N;
+      const v2 = ((T.p[2][1]   - yLo)  / bandY) * N;
+
+      const iu0 = Math.max(0, Math.floor(Math.min(u0, u1, u2)));
+      const iu1 = Math.min(N - 1, Math.ceil(Math.max(u0, u1, u2)));
+      const iv0 = Math.max(0, Math.floor(Math.min(v0, v1, v2)));
+      const iv1 = Math.min(N - 1, Math.ceil(Math.max(v0, v1, v2)));
+      if (iu0 > iu1 || iv0 > iv1) continue;
+
+      const det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+      if (Math.abs(det) < 1e-6) continue;
+      const invDet = 1.0 / det;
+
+      for (let iv = iv0; iv <= iv1; iv++) {
+        const py = iv + 0.5;
+        for (let iu = iu0; iu <= iu1; iu++) {
+          if (grid[iv * N + iu]) continue;
+          const px = iu + 0.5;
+          const w1 = ((px - u0) * (v2 - v0) - (u2 - u0) * (py - v0)) * invDet;
+          const w2 = ((u1 - u0) * (py - v0) - (px - u0) * (v1 - v0)) * invDet;
+          const w0 = 1.0 - w1 - w2;
+          if (w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4) {
+            grid[iv * N + iu] = 1;
+          }
+        }
+      }
+    }
+
+    // Flood-fill exterior air from a 1-cell padded (N+2) x (N+2) frame
+    const P = N + 2;
+    const ext = new Uint8Array(P * P);
+    const q = new Int32Array(P * P);
+    let qHead = 0, qTail = 0;
+    ext[0] = 1;
+    q[qTail++] = 0;
+    while (qHead < qTail) {
+      const idx = q[qHead++];
+      const pv = (idx / P) | 0;
+      const pu = idx - pv * P;
+      for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nu = pu + du, nv = pv + dv;
+        if (nu < 0 || nu >= P || nv < 0 || nv >= P) continue;
+        const nIdx = nv * P + nu;
+        if (ext[nIdx]) continue;
+        if (nu >= 1 && nu <= N && nv >= 1 && nv <= N && grid[(nv - 1) * N + (nu - 1)] === 1) continue;
+        ext[nIdx] = 1;
+        q[qTail++] = nIdx;
+      }
+    }
+
+    let filledCells = 0;
+    let enclosedHoles = 0;
+    for (let iv = 0; iv < N; iv++) {
+      for (let iu = 0; iu < N; iu++) {
+        if (grid[iv * N + iu]) {
+          filledCells++;
+        } else if (!ext[(iv + 1) * P + (iu + 1)]) {
+          enclosedHoles++;
+        }
+      }
+    }
+    const totalInterior = Math.max(1, filledCells + enclosedHoles);
+    const enclosedHoleRatio = enclosedHoles / totalInterior;
+
+    let coreFilled = 0, coreTotal = 0;
+    const cu0 = Math.floor(coreU[0] * N), cu1 = Math.ceil(coreU[1] * N);
+    const cv0 = Math.floor(coreV[0] * N), cv1 = Math.ceil(coreV[1] * N);
+    for (let iv = Math.max(0, cv0); iv < Math.min(N, cv1); iv++) {
+      for (let iu = Math.max(0, cu0); iu < Math.min(N, cu1); iu++) {
+        coreTotal++;
+        if (grid[iv * N + iu]) coreFilled++;
+      }
+    }
+    const coreFillRatio = coreFilled / Math.max(1, coreTotal);
+
+    views[viewName] = {
+      filledCells,
+      enclosedHoles,
+      enclosedHoleRatio: Number(enclosedHoleRatio.toFixed(4)),
+      coreFillRatio: Number(coreFillRatio.toFixed(4)),
+    };
+
+    if (enclosedHoleRatio > maxEnclosedHoleRatio) {
+      defects.push(`${viewName} enclosed see-through holes ${(enclosedHoleRatio * 100).toFixed(1)}% > ${(maxEnclosedHoleRatio * 100).toFixed(1)}% (${enclosedHoles} cells)`);
+    }
+    if (solidCore && coreFillRatio < minCoreFill) {
+      defects.push(`${viewName} solid-core opacity ${(coreFillRatio * 100).toFixed(1)}% < ${(minCoreFill * 100).toFixed(1)}% (open arch/tunnel gap)`);
+    }
+  }
+
+  return { ok: defects.length === 0, views, defects };
+}
+
 // Helper for procedural `[cx, cy, cz, sx, sy, sz]` box rigs (matching League of Light stage props)
 function addBoxesToTris(tris, rigName, matName, boxes, worldOffset = [0, 0, 0], uvScale = 0.32, legacyUnitUv = false) {
   const faces = [
@@ -354,10 +499,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // 1. Audit individual architectural & weapon GLBs
   const glbSpecs = [
     { file: 'military_bridge.glb',   eps: 0.012, minArea: 0.004, checkUv: true },
-    { file: 'military_barracks.glb', eps: 0.012, minArea: 0.004, checkUv: true },
-    { file: 'demon_castle.glb',      eps: 0.012, minArea: 0.004, checkUv: true },
-    { file: 'tank.glb',              eps: 0.012, minArea: 0.002, checkUv: false },
-    { file: 'slot_machine.glb',      eps: 0.008, minArea: 0.0015, checkUv: false },
+    { file: 'military_barracks.glb', eps: 0.012, minArea: 0.004, checkUv: true,  checkHoles: { maxEnclosedHoleRatio: 0.02 } },
+    { file: 'demon_castle.glb',      eps: 0.012, minArea: 0.004, checkUv: true,  checkHoles: { maxEnclosedHoleRatio: 0.02 } },
+    { file: 'tank.glb',              eps: 0.012, minArea: 0.002, checkUv: false, checkHoles: { maxEnclosedHoleRatio: 0.015 } },
+    { file: 'slot_machine.glb',      eps: 0.008, minArea: 0.0015, checkUv: false, checkHoles: { solidCore: true, maxYFrac: 0.85, coreU: [0.28, 0.62], minCoreFill: 0.88 } },
     { file: 'assault_rifle.glb',     eps: 0.0012, minArea: 0.00015, checkUv: false },
     { file: 'hell_cleaver.glb',      eps: 0.0015, minArea: 0.00025, checkUv: false },
   ];
@@ -368,17 +513,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const tris = extractGlbTriangles(full);
     const overlaps = scanCoplanarOverlaps(tris, { planeEps: spec.eps, minOverlapArea: spec.minArea });
     const uvIssues = spec.checkUv ? scanUvStretch(tris) : [];
-    if (overlaps.length || uvIssues.length) {
-      totalErrors += overlaps.length + uvIssues.length;
-      console.error(`FAIL ${spec.file}: ${overlaps.length} coplanar overlaps, ${uvIssues.length} UV-stretch issues`);
+    const holeAudit = spec.checkHoles ? scanSeeThroughHoles(tris, spec.checkHoles) : { ok: true, defects: [] };
+    if (overlaps.length || uvIssues.length || !holeAudit.ok) {
+      totalErrors += overlaps.length + uvIssues.length + holeAudit.defects.length;
+      console.error(`FAIL ${spec.file}: ${overlaps.length} coplanar overlaps, ${uvIssues.length} UV-stretch issues, ${holeAudit.defects.length} see-through hole defects`);
       for (const o of overlaps) {
         console.error(`  [coplanar] ${o.pair} (${o.mats}) n=${JSON.stringify(o.normal)} d=${o.planeD} diff=${o.minPlaneDiff}m area=${o.totalOverlapArea.toFixed(3)}m^2`);
       }
       for (const u of uvIssues) {
         console.error(`  [uv-stretch] ${u.groupId} (${u.matName}) anisotropy=${u.maxAnisotropy}:1`);
       }
+      for (const hd of holeAudit.defects) {
+        console.error(`  [see-through] ${hd}`);
+      }
     } else {
-      console.log(`PASS ${spec.file}: ${tris.length} tris, 0 coplanar overlaps, 0 UV-stretch issues`);
+      console.log(`PASS ${spec.file}: ${tris.length} tris, 0 coplanar overlaps, 0 UV-stretch issues, 0 see-through holes`);
     }
   }
 

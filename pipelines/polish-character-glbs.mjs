@@ -269,7 +269,7 @@ function triNormalAndArea(p0, p1, p2) {
 }
 
 export function cleanAndDespikeMesh(mesh, opts = {}) {
-  const { spikePasses = 4, creaseDeg = 180, minCompTris = 35 } = opts;
+  const { spikePasses = 4, creaseDeg = 180, minCompTris = 35, capSmallHolesMaxEdges = 14, maxHolePerim = 0.28 } = opts;
   const QUANT = 10000;
 
   const keyToTopo = new Map();
@@ -557,6 +557,71 @@ export function cleanAndDespikeMesh(mesh, opts = {}) {
       deduped.push({ c: tri.c, t: [a, b, c] });
     }
     activeTris = deduped;
+  }
+
+  // Cap micro-pinholes & decimation seam cracks (closed boundary loops of 3..capSmallHolesMaxEdges edges with perimeter <= maxHolePerim)
+  // so torn AI/Decimate facets never leave see-through pinholes while leaving intentional open armor hems untouched.
+  if (capSmallHolesMaxEdges >= 3) {
+    const undirCnt = new Map();
+    const dirMap = new Map();
+    for (const tri of activeTris) {
+      const [t0, t1, t2] = tri.t;
+      const [c0, c1, c2] = tri.c;
+      for (const [u, v, cu, cv] of [[t0, t1, c0, c1], [t1, t2, c1, c2], [t2, t0, c2, c0]]) {
+        const ek = edgeKey(u, v);
+        undirCnt.set(ek, (undirCnt.get(ek) || 0) + 1);
+        dirMap.set(`${u}->${v}`, [cu, cv]);
+      }
+    }
+    // Boundary edge (u -> v) in an existing CCW triangle needs opposite direction (v -> u) to seal the hole with matching winding!
+    const nextHole = new Map();
+    let branchy = false;
+    const outDeg = new Map();
+    for (const [dk, [cu, cv]] of dirMap) {
+      const [uStr, vStr] = dk.split('->');
+      const u = Number(uStr), v = Number(vStr);
+      if (undirCnt.get(edgeKey(u, v)) === 1) {
+        outDeg.set(v, (outDeg.get(v) || 0) + 1);
+        nextHole.set(v, { to: u, fromC: cv, toC: cu });
+      }
+    }
+    const visited = new Set();
+    for (const [startV] of nextHole) {
+      if (visited.has(startV) || (outDeg.get(startV) || 0) !== 1) continue;
+      const loop = [];
+      let cur = startV;
+      let valid = true;
+      while (cur !== undefined && !visited.has(cur) && loop.length <= capSmallHolesMaxEdges) {
+        if ((outDeg.get(cur) || 0) !== 1) { valid = false; break; }
+        visited.add(cur);
+        const step = nextHole.get(cur);
+        if (!step) { valid = false; break; }
+        loop.push({ v: cur, to: step.to, c: step.fromC });
+        cur = step.to;
+        if (cur === startV) break;
+      }
+      if (!valid || cur !== startV || loop.length < 3 || loop.length > capSmallHolesMaxEdges) continue;
+      let perim = 0;
+      for (const s of loop) {
+        const p0 = topoPos[s.v], p1 = topoPos[s.to];
+        perim += Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+      }
+      if (perim > maxHolePerim) continue;
+      if (loop.length === 3) {
+        const [s0, s1, s2] = loop;
+        if (triNormalAndArea(topoPos[s0.v], topoPos[s1.v], topoPos[s2.v]).area > 1e-9) {
+          activeTris.push({ c: [s0.c, s1.c, s2.c], t: [s0.v, s1.v, s2.v] });
+        }
+      } else {
+        for (let k = 1; k + 1 < loop.length; k++) {
+          const s0 = loop[0], s1 = loop[k], s2 = loop[k + 1];
+          if (triNormalAndArea(topoPos[s0.v], topoPos[s1.v], topoPos[s2.v]).area > 1e-9) {
+            activeTris.push({ c: [s0.c, s1.c, s2.c], t: [s0.v, s1.v, s2.v] });
+          }
+        }
+      }
+    }
+    void branchy;
   }
 
   const cosCrease = Math.cos((creaseDeg * Math.PI) / 180);
@@ -977,8 +1042,11 @@ export function auditCharacterGlb(glbPath) {
   for (const [, cnt] of setGroups) if (cnt > 1) dupDoubleSided += cnt - 1;
 
   let severeKnifeSpikes = 0;
+  let openBoundaryEdges = 0;
   for (const [, fis] of edgeFaces) {
-    if (fis.length === 2) {
+    if (fis.length === 1) {
+      openBoundaryEdges++;
+    } else if (fis.length === 2) {
       const n0 = faceN[fis[0]], n1 = faceN[fis[1]];
       const d = n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2];
       if (d < -0.75) severeKnifeSpikes++;
@@ -992,6 +1060,7 @@ export function auditCharacterGlb(glbPath) {
     zeroArea,
     dupDoubleSided,
     severeKnifeSpikes,
+    openBoundaryEdges,
     splitNormalVerts,
     bytes: fs.statSync(glbPath).size,
   };

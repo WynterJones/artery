@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseGlbMesh, cleanAndDespikeMesh, writeCleanGlb } from './polish-character-glbs.mjs';
+import { extractGlbTriangles, scanSeeThroughHoles } from './check-geometry.mjs';
 
 const TRELLIS_VERSION = 'e8f6c45206993f297372f5436b90350817bd9b4a0d52d2a76df50c1c8afa2b3c';
 const HUNYUAN_REP_VERSION = 'b1b9449a1277e10402781c5d41eb30c0a0683504fb23fab591ca9dfc2aabe1cb';
@@ -36,7 +37,8 @@ const previewOut = flag('preview', null);
 const name = flag('name', 'asset');
 const matOverride = flag('mat', null);
 const provider = flag('provider', 'auto'); // 'auto' | 'trellis' | 'replicate-hunyuan' | 'hunyuan-free' | 'sculpt'
-const archetype = flag('archetype', 'biped'); // 'beast' | 'caster' | 'winged_boss' | 'biped'
+const archetype = flag('archetype', 'biped'); // 'beast' | 'caster' | 'winged_boss' | 'biped' | 'prop_solid'
+const solidCoreFlag = args.includes('--solid-core') || archetype === 'prop_solid' || /altar|pedestal|monolith|obelisk|plinth|pillar|crate|chest|cabinet/i.test(name);
 const targetTris = Number(flag('tris', '3600'));
 const targetHeight = Number(flag('height', '2.0'));
 const rotZDeg = flag('rot-z-deg', null); // optional explicit Z rotation override in degrees
@@ -320,11 +322,10 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
     await bpy.ops.object.transform_apply({ location: true, scale: true });
     recalcBB();
 
-    // Only weld ultra-close duplicate vertices when projecting fresh UVs; on pre-unwrapped 360° UV meshes,
-    // welding across UV island seams would merge seam UVs, so keep UV seams crisp!
-    if (${JSON.stringify(resolvedUvMode)} !== 'keep') {
-      await ba.mesh.bmesh_ops({ object: obj.name, ops: [{ op: 'merge_by_distance', distance: 0.0005 }] });
-    }
+    // ALWAYS weld coincident 3D vertices before DECIMATE! In Blender BMesh, UVs live on per-face BMLoops
+    // (not BMVerts), so merge_by_distance preserves crisp split UV island seams while preventing DECIMATE
+    // from tearing disconnected UV chart borders open into physical see-through holes!
+    await ba.mesh.bmesh_ops({ object: obj.name, ops: [{ op: 'merge_by_distance', distance: 0.0004 }] });
     if (${JSON.stringify(isObj)}) {
       // Organic Laplacian surface smoothing removes grid steps while preserving horns, claws, spikes & wing arches!
       const sm = obj.modifiers.new('SmoothSculpt', 'SMOOTH');
@@ -343,6 +344,38 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
       mod.decimate_type = 'COLLAPSE';
       mod.ratio = Math.max(0.004, Math.min(1.0, ${targetTris} / curTris));
       await bpy.ops.object.modifier_apply({ modifier: 'Dec' });
+    }
+    // Seal any small open boundary pinholes left by single-view AI sculpts or decimation
+    try {
+      await ba.mesh.bmesh_ops({ object: obj.name, ops: [{ op: 'holes_fill', sides: 24 }] });
+    } catch {}
+
+    // Solid architectural/prop block guard: if single-view AI 3D left an open blind-axis tunnel through a solid pedestal/altar,
+    // seal the interior volume with an inset watertight masonry core block so background floors never show through!
+    if (${JSON.stringify(solidCoreFlag)}) {
+      recalcBB();
+      const coreSx = Math.max(0.08, (maxX - minX) * 0.72);
+      const coreSy = Math.max(0.08, (maxY - minY) * 0.78);
+      const coreSz = Math.max(0.08, (maxZ - minZ) * 0.74);
+      const coreCx = (minX + maxX) * 0.5;
+      const coreCy = (minY + maxY) * 0.5;
+      const coreCz = minZ + coreSz * 0.5 + 0.012;
+      await bpy.ops.mesh.primitive_cube_add({ size: 1.0, location: [coreCx, coreCy, coreCz] });
+      const coreObj = C.active_object;
+      coreObj.scale = [coreSx, coreSy, coreSz];
+      await bpy.ops.object.transform_apply({ location: false, rotation: true, scale: true });
+      if (coreObj.data.uv_layers.length > 0) {
+        const cuv = coreObj.data.uv_layers.active.data;
+        for (let li = 0; li < cuv.length; li++) {
+          const p = cuv[li].uv;
+          cuv[li].uv = [0.12 + (p[0] % 1) * 0.14, 0.08 + (p[1] % 1) * 0.10];
+        }
+      }
+      bpy.ops.object.select_all({ action: 'DESELECT' });
+      obj.select_set(true);
+      coreObj.select_set(true);
+      C.view_layer.objects.active = obj;
+      await bpy.ops.object.join();
     }
     for (const p of obj.data.polygons) p.use_smooth = true;
 
@@ -529,7 +562,20 @@ async function main() {
     minCompTris: 30,
   });
   writeCleanGlb(finalPath, name, matOverride || ('tex_' + name), polished.corners, polished.tris);
-  console.log(`[4/4] Wrote ${polished.tris.length} clean manifold PS2 triangles (${polished.corners.length} welded smooth corners).`);
+  const auditTris = extractGlbTriangles(finalPath);
+  const holeReport = scanSeeThroughHoles(auditTris, {
+    solidCore: solidCoreFlag,
+    maxYFrac: solidCoreFlag ? 0.78 : 1.0,
+    maxEnclosedHoleRatio: solidCoreFlag ? 0.015 : 0.08,
+    minCoreFill: 0.95,
+  });
+  console.log(
+    `[4/4] Wrote ${polished.tris.length} clean manifold PS2 triangles (${polished.corners.length} welded smooth corners) | ` +
+    `opacity XY=${((1 - holeReport.views.front_XY.enclosedHoleRatio) * 100).toFixed(1)}% ZY=${((1 - holeReport.views.side_ZY.enclosedHoleRatio) * 100).toFixed(1)}%.`,
+  );
+  if (!holeReport.ok) {
+    throw new Error(`See-through mesh defect on ${finalPath}: ${holeReport.defects.join('; ')}`);
+  }
 }
 
 main().catch((err) => {
