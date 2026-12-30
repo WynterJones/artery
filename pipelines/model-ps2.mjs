@@ -470,7 +470,7 @@ function optimizeWithBaku(rawPath, resolvedUvMode, activeTexPath) {
   try {
     const out = execFileSync('ba', [
       '--session', session, 'script.run',
-      '--json', JSON.stringify({ code: script, root: arteryRoot }),
+      '--json', JSON.stringify({ code: script, root: outDir }),
     ], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     const parsed = JSON.parse(out);
     if (parsed.ok === false || parsed.error) throw new Error(JSON.stringify(parsed.error || parsed));

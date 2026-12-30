@@ -23,13 +23,15 @@ import (
 )
 
 type BeatSpec struct {
-	ID       string `json:"id"`
-	VoiceID  string `json:"voice_id"`
-	Shot     string `json:"shot"`
-	Title    string `json:"title"`
-	Subtitle string `json:"subtitle"`
-	TtsText  string `json:"tts_text"`
-	PauseMs  int    `json:"pause_ms"`
+	ID           string `json:"id"`
+	VoiceID      string `json:"voice_id"`
+	OpenAiVoice  string `json:"openai_voice,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Shot         string `json:"shot"`
+	Title        string `json:"title"`
+	Subtitle     string `json:"subtitle"`
+	TtsText      string `json:"tts_text"`
+	PauseMs      int    `json:"pause_ms"`
 }
 
 type SceneSpec struct {
@@ -60,60 +62,123 @@ type PackedScene struct {
 	Beats      []PackedBeat `json:"beats"`
 }
 
-func fetchTtsBeat(apiKey, voiceID, modelID, text, dstPath string) error {
+func fetchOpenAiBeat(openAiKey, openAiVoice, instructions, text, dstPath string) error {
+	voicesToTry := []string{openAiVoice, "onyx", "coral"}
+	client := &http.Client{Timeout: 60 * time.Second}
+	var lastErr error
+	for _, voiceName := range voicesToTry {
+		if voiceName == "" {
+			continue
+		}
+		payload := map[string]any{
+			"model":           "gpt-4o-mini-tts",
+			"voice":           voiceName,
+			"input":           text,
+			"response_format": "mp3",
+		}
+		if instructions != "" {
+			payload["instructions"] = instructions
+		}
+		bodyBytes, _ := json.Marshal(payload)
+		for attempt := 0; attempt < 4; attempt++ {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt*1400) * time.Millisecond)
+			}
+			req, err := http.NewRequest("POST", "https://api.openai.com/v1/audio/speech", bytes.NewReader(bodyBytes))
+			if err != nil {
+				return err
+			}
+			req.Header.Set("Authorization", "Bearer "+openAiKey)
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := client.Do(req)
+			if err != nil {
+				lastErr = err
+				continue
+			}
+			data, readErr := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if readErr != nil {
+				lastErr = readErr
+				continue
+			}
+			if resp.StatusCode == 429 || resp.StatusCode >= 500 {
+				lastErr = fmt.Errorf("OpenAI TTS HTTP %d: %s", resp.StatusCode, string(data))
+				continue
+			}
+			if resp.StatusCode == 400 {
+				lastErr = fmt.Errorf("OpenAI TTS HTTP 400 (%s): %s", voiceName, string(data))
+				break
+			}
+			if resp.StatusCode != 200 {
+				return fmt.Errorf("OpenAI TTS HTTP %d: %s", resp.StatusCode, string(data))
+			}
+			return os.WriteFile(dstPath, data, 0o644)
+		}
+	}
+	return lastErr
+}
+
+func fetchTtsBeat(apiKey, openAiKey, voiceID, openAiVoice, instructions, modelID, text, dstPath string) error {
 	if st, err := os.Stat(dstPath); err == nil && st.Size() > 1024 {
 		return nil
 	}
-	payload := map[string]any{
-		"text":     text,
-		"model_id": modelID,
-		"voice_settings": map[string]any{
-			"stability":         0.42,
-			"similarity_boost":  0.80,
-			"style":             0.48,
-			"use_speaker_boost": true,
-		},
-	}
-	bodyBytes, _ := json.Marshal(payload)
-	url := fmt.Sprintf("https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_128", voiceID)
+	var elevenErr error
+	if apiKey != "" {
+		payload := map[string]any{
+			"text":     text,
+			"model_id": modelID,
+			"voice_settings": map[string]any{
+				"stability":         0.42,
+				"similarity_boost":  0.80,
+				"style":             0.48,
+				"use_speaker_boost": true,
+			},
+		}
+		bodyBytes, _ := json.Marshal(payload)
+		url := fmt.Sprintf("https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_128", voiceID)
 
-	client := &http.Client{Timeout: 60 * time.Second}
-	var lastErr error
-	for attempt := 0; attempt < 4; attempt++ {
-		if attempt > 0 {
-			time.Sleep(time.Duration(attempt*1500) * time.Millisecond)
-		}
-		req, err := http.NewRequest("POST", url, bytes.NewReader(bodyBytes))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("xi-api-key", apiKey)
-		req.Header.Set("Content-Type", "application/json")
+		client := &http.Client{Timeout: 60 * time.Second}
+		for attempt := 0; attempt < 3; attempt++ {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt*1500) * time.Millisecond)
+			}
+			req, err := http.NewRequest("POST", url, bytes.NewReader(bodyBytes))
+			if err != nil {
+				elevenErr = err
+				break
+			}
+			req.Header.Set("xi-api-key", apiKey)
+			req.Header.Set("Content-Type", "application/json")
 
-		resp, err := client.Do(req)
-		if err != nil {
-			lastErr = err
-			continue
+			resp, err := client.Do(req)
+			if err != nil {
+				elevenErr = err
+				continue
+			}
+			data, readErr := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if readErr != nil {
+				elevenErr = readErr
+				continue
+			}
+			if resp.StatusCode == 429 || resp.StatusCode >= 500 {
+				elevenErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(data))
+				continue
+			}
+			if resp.StatusCode != 200 {
+				elevenErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(data))
+				break
+			}
+			return os.WriteFile(dstPath, data, 0o644)
 		}
-		data, readErr := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if readErr != nil {
-			lastErr = readErr
-			continue
-		}
-		if resp.StatusCode == 429 || resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(data))
-			continue
-		}
-		if resp.StatusCode != 200 {
-			return fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(data))
-		}
-		if err := os.WriteFile(dstPath, data, 0o644); err != nil {
-			return err
-		}
-		return nil
 	}
-	return lastErr
+	if openAiKey != "" {
+		return fetchOpenAiBeat(openAiKey, openAiVoice, instructions, text, dstPath)
+	}
+	if elevenErr != nil {
+		return elevenErr
+	}
+	return fmt.Errorf("neither ELEVENLABS_API_KEY nor OPENAI_API_KEY succeeded")
 }
 
 func runCmd(name string, args ...string) error {
@@ -170,6 +235,7 @@ func main() {
 	}
 
 	apiKey := os.Getenv("ELEVENLABS_API_KEY")
+	openAiKey := os.Getenv("OPENAI_API_KEY")
 
 	// Stage 1: Synthesize all missing TTS beats with 3 parallel workers
 	sem := make(chan struct{}, 3)
@@ -188,8 +254,8 @@ func main() {
 			if st, err := os.Stat(rawPath); err == nil && st.Size() > 1024 {
 				continue
 			}
-			if apiKey == "" {
-				fmt.Fprintf(os.Stderr, "artery-vo-pack: missing cached %s and ELEVENLABS_API_KEY not set\n", rawPath)
+			if apiKey == "" && openAiKey == "" {
+				fmt.Fprintf(os.Stderr, "artery-vo-pack: missing cached %s and neither ELEVENLABS_API_KEY nor OPENAI_API_KEY set\n", rawPath)
 				os.Exit(1)
 			}
 			wg.Add(1)
@@ -197,8 +263,8 @@ func main() {
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
-				fmt.Printf("[vo] synthesizing General Vance beat: %s...\n", beat.ID)
-				if err := fetchTtsBeat(apiKey, vid, m.ModelID, beat.TtsText, rawPath); err != nil {
+				fmt.Printf("[vo] synthesizing beat: %s...\n", beat.ID)
+				if err := fetchTtsBeat(apiKey, openAiKey, vid, beat.OpenAiVoice, beat.Instructions, m.ModelID, beat.TtsText, rawPath); err != nil {
 					mu.Lock()
 					if fetchErr == nil {
 						fetchErr = err
