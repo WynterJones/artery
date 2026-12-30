@@ -266,7 +266,7 @@ export class ArteryClipMixer {
     this._currQr = new Float32Array(64);
     this._currQd = new Float32Array(64);
     this._unitProxy = {
-      id: 0, kind: 0, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0,
+      id: 0, kind: 0, rigSpecKey: null, alive: true, x: 0, z: 0, yaw: 0, turretYaw: 0,
       animState: 0, animT: 0, recoil: 0, flash: 0,
     };
   }
@@ -277,8 +277,9 @@ export class ArteryClipMixer {
     }
     let st = this.slots.get(unit.id);
     const curState = unit.alive === false ? 6 : (unit.animState ?? 0);
+    const curSpec = unit.rigSpecKey || null;
     if (!st) {
-      st = { prevState: curState, currState: curState, switchAt: timeSec, lastSeen: timeSec };
+      st = { prevState: curState, currState: curState, kind: unit.kind, rigSpecKey: curSpec, switchAt: timeSec, lastSeen: timeSec };
       this.slots.set(unit.id, st);
       if (this.slots.size > 320) {
         // Evict stale dead unit entries to bound memory strictly
@@ -290,6 +291,14 @@ export class ArteryClipMixer {
     }
 
     st.lastSeen = timeSec;
+    if (st.kind !== unit.kind || st.rigSpecKey !== curSpec) {
+      st.kind = unit.kind;
+      st.rigSpecKey = curSpec;
+      st.prevState = curState;
+      st.currState = curState;
+      st.switchAt = timeSec;
+      return evalRawFn(unit, timeSec, outQr, outQd);
+    }
     if (curState !== st.currState) {
       st.prevState = st.currState;
       st.currState = curState;
@@ -303,7 +312,7 @@ export class ArteryClipMixer {
 
     const rigType = evalRawFn(unit, timeSec, this._currQr, this._currQd);
     const p = this._unitProxy;
-    p.id = unit.id; p.kind = unit.kind; p.alive = st.prevState !== 6;
+    p.id = unit.id; p.kind = unit.kind; p.rigSpecKey = curSpec; p.alive = st.prevState !== 6;
     p.yaw = unit.yaw || 0; p.turretYaw = unit.turretYaw || 0;
     p.animState = st.prevState; p.animT = unit.animT || 0;
     p.recoil = unit.recoil || 0; p.flash = unit.flash || 0;

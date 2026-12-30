@@ -139,15 +139,15 @@ export const DIALOGUE_PACK = {
           "text": "Good thing the M41 Bulldog drifts on turbine nitro. How do we break their canyon block, General?",
           "choices": [
             {
-              "label": "Drop a Canyon Artillery Salvo ahead of the hull",
-              "tag": "ARTILLERY",
+              "label": "Artillery Salvo",
+              "tag": "+SHELL BARRAGE",
               "effectCode": 3,
               "effectLabel": "CANYON ARTILLERY",
               "next": "c3"
             },
             {
-              "label": "Switch to Close-Up Chase Camera and punch nitro",
-              "tag": "CHASE CAM",
+              "label": "Nitro Chase",
+              "tag": "+CLOSE CAM",
               "effectCode": 4,
               "effectLabel": "CLOSE-UP CHASE CAM",
               "next": "c3"
@@ -215,16 +215,16 @@ export const DIALOGUE_PACK = {
           },
           "choices": [
             {
-              "label": "Call in an HE Airstrike on the Hellbrute pack",
-              "tag": "HE STRIKE",
+              "label": "HE Airstrike",
+              "tag": "+BLAST SALVO",
               "effectCode": 1,
               "effectLabel": "HE AIRSTRIKE SALVO",
               "setFlag": "picked_he",
               "next": "s4_he"
             },
             {
-              "label": "Ignite a Napalm Firestorm column on center span",
-              "tag": "NAPALM FX",
+              "label": "Napalm Storm",
+              "tag": "+BURN ZONE",
               "effectCode": 2,
               "effectLabel": "NAPALM FIRESTORM",
               "setFlag": "picked_napalm",

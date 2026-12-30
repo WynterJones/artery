@@ -3,16 +3,16 @@
 
 export const ARTERY_SDK_VERSION = '0.7.0';
 
-export * from './artery-boot-cards.js?v=71acdb901f';
-export * from './artery-loader.js?v=71acdb901f';
-export * from './artery-audio.js?v=71acdb901f';
-export * from './artery-music.js?v=71acdb901f';
-export * from './artery-dialogue.js?v=71acdb901f';
-export * from './artery-systems.js?v=71acdb901f';
-export * from './artery-input.js?v=71acdb901f';
-export * from './artery-net.js?v=71acdb901f';
-export * from './artery-clips.js?v=71acdb901f';
-export * from './artery-anim.js?v=71acdb901f';
-export * from './artery-cull.js?v=71acdb901f';
-export * from './artery-html.js?v=71acdb901f';
-export * from './glb-rig.js?v=71acdb901f';
+export * from './artery-boot-cards.js?v=f8dfe744a2';
+export * from './artery-loader.js?v=f8dfe744a2';
+export * from './artery-audio.js?v=f8dfe744a2';
+export * from './artery-music.js?v=f8dfe744a2';
+export * from './artery-dialogue.js?v=f8dfe744a2';
+export * from './artery-systems.js?v=f8dfe744a2';
+export * from './artery-input.js?v=f8dfe744a2';
+export * from './artery-net.js?v=f8dfe744a2';
+export * from './artery-clips.js?v=f8dfe744a2';
+export * from './artery-anim.js?v=f8dfe744a2';
+export * from './artery-cull.js?v=f8dfe744a2';
+export * from './artery-html.js?v=f8dfe744a2';
+export * from './glb-rig.js?v=f8dfe744a2';
