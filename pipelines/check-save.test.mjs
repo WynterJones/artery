@@ -213,3 +213,18 @@ test('leaving the page keeps a change the game forgot to mark, and writes nothin
   assert.equal(saves.flush('visibility'), false);
   assert.equal(make(store).saves.state.campaign.activeStage, 4);
 });
+
+test('a game can say what a new player starts with, and an old save gets the new fields', () => {
+  const store = new Store();
+  const { saves } = make(store, { defaults: { best: 0, settings: { quiet: false } } });
+  assert.equal(saves.state.best, 0);
+  assert.deepEqual([saves.state.settings.quiet, saves.state.settings.muted], [false, false]);
+  assert.ok(saves.state.campaign, 'and keeps the fields every save has');
+  saves.state.best = 120;
+  saves.markDirty('best');
+  assert.equal(saves.flush(), true);
+  const later = make(store, { defaults: { best: 0, runs: [] } }).saves;
+  assert.deepEqual([later.state.best, later.state.runs], [120, []]);
+  later.state.runs.push(1);
+  assert.deepEqual(make(new Store(), { defaults: { runs: [] } }).saves.state.runs, []);
+});

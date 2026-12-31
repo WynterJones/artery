@@ -1,9 +1,6 @@
 // Artery Engine SDK — Unified Gamepad, Mobile Twin-Stick Touch, Haptics & Dynamic HUD Glyphs (`artery-input.js`)
-// Unifies Keyboard/Mouse, Xbox/XInput, PS5 DualSense, and Mobile Twin-Stick Touch into one zero-GC polling frame:
-//   - Automatic device detection (`keyboard` | `xbox` | `dualsense` | `touch`) + live `[data-artery-glyph]` DOM updates
-//   - Dual-motor controller rumble (`rumble(intensity, durationMs)`) via `GamepadHapticActuator`
-//   - One action map per kind of play (`useActions`), with keys the player can change and save
-//   - Diegetic Gunmetal Floating Twin-Stick Touch Deck for 3rd-person vehicle/action slices on mobile & tablets
+// Unifies Keyboard/Mouse, Xbox/XInput, PS5 DualSense, and Mobile Touch into one zero-GC polling frame, with one
+// action map per kind of play (`useActions`), rumble, and `[data-artery-glyph]` prompts that follow the device.
 
 import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js';
 import { mountActionDeck, mountTwinStick } from './artery-touch.js';
@@ -282,17 +279,15 @@ export class ArteryInput {
       : false;
     this.useActions(opts.actions);
 
-    if (typeof window !== 'undefined') {
-      this.tabGuard = new ArteryTabGuard({
-        saveManager: this.saveManager,
-        gameplayActive: opts.gameplayActive ?? true,
-        onMetaFlush: () => this.releaseKeys(),
-      });
-      this._bindDomListeners();
-      this.refreshGlyphs();
-    } else {
-      this.tabGuard = null;
-    }
+    this.tabGuard = null;
+    if (typeof window === 'undefined') return;
+    this.tabGuard = new ArteryTabGuard({
+      saveManager: this.saveManager,
+      gameplayActive: opts.gameplayActive ?? true,
+      onMetaFlush: () => this.releaseKeys(),
+    });
+    this._bindDomListeners();
+    this.refreshGlyphs();
   }
 
   _bindDomListeners() {
@@ -319,7 +314,9 @@ export class ArteryInput {
     // Mouse buttons count as keys, except on the page's own controls
     const forGame = (e) => e.pointerType === 'mouse' && this._usesMouse && !e.target?.closest?.('button, a, input, select, textarea, label, dialog');
     window.addEventListener('pointerdown', (e) => {
-      if (!this._rebindPending || !forGame(e)) return;
+      if (!this._rebindPending) return;
+      // Pressing anything else on the page means they changed their mind
+      if (!forGame(e)) return this.cancelRebind();
       e.preventDefault();
       e.stopImmediatePropagation();
       this._finishRebind(`Mouse${e.button}`);
@@ -472,6 +469,11 @@ export class ArteryInput {
     this._rebindPending = { action, cb };
   }
 
+  // Call it when the list of keys closes, or the next key pressed in the game is taken for an answer
+  cancelRebind() {
+    if (this._rebindPending) this._finishRebind('Escape');
+  }
+
   _finishRebind(code) {
     const { action, cb } = this._rebindPending;
     this._rebindPending = null;
@@ -483,9 +485,7 @@ export class ArteryInput {
 
   setRumbleEnabled(on) {
     this.rumbleEnabled = Boolean(on);
-    if (this.saveManager) {
-      this.saveManager.updateSettings({ rumbleEnabled: this.rumbleEnabled });
-    }
+    this.saveManager?.updateSettings({ rumbleEnabled: this.rumbleEnabled });
     if (this.rumbleEnabled) this.rumble(0.45, 90);
     return this.rumbleEnabled;
   }
@@ -495,14 +495,11 @@ export class ArteryInput {
   }
 
   refreshGlyphs(root = typeof document !== 'undefined' ? document : null) {
-    if (!root || !root.querySelectorAll) return;
-    const els = root.querySelectorAll('[data-artery-glyph]');
-    for (const el of els) {
+    for (const el of root?.querySelectorAll?.('[data-artery-glyph]') ?? []) {
       const act = el.getAttribute('data-artery-glyph');
       if (!act) continue;
-      const fmt = el.getAttribute('data-artery-glyph-fmt') || 'plain';
       const g = this.getGlyph(act);
-      el.textContent = fmt === 'bracket' ? `[${g}]` : g;
+      el.textContent = el.getAttribute('data-artery-glyph-fmt') === 'bracket' ? `[${g}]` : g;
     }
   }
 
@@ -556,10 +553,10 @@ export class ArteryInput {
     if (this.onAction) this._announce(performance.now());
 
     // Combine Keyboard WASD/Arrows + Left Stick + Touch Left Stick into `this.moveStick`
-    const kx = (this._keysDown.has('KeyD') || this._keysDown.has('ArrowRight') ? 1 : 0)
-             - (this._keysDown.has('KeyA') || this._keysDown.has('ArrowLeft')  ? 1 : 0);
-    const ky = (this._keysDown.has('KeyS') || this._keysDown.has('ArrowDown')  ? 1 : 0)
-             - (this._keysDown.has('KeyW') || this._keysDown.has('ArrowUp')    ? 1 : 0);
+    const looks = this.actions.arrows === 'look', held = (code) => (this._keysDown.has(code) ? 1 : 0);
+    const ax = held('ArrowRight') - held('ArrowLeft'), ay = held('ArrowDown') - held('ArrowUp');
+    const kx = looks ? held('KeyD') - held('KeyA') : (held('KeyD') || held('ArrowRight')) - (held('KeyA') || held('ArrowLeft'));
+    const ky = looks ? held('KeyS') - held('KeyW') : (held('KeyS') || held('ArrowDown')) - (held('KeyW') || held('ArrowUp'));
 
     let mx = kx, my = ky;
     if (this._gpLeft.mag > 0.04) { mx = this._gpLeft.x; my = this._gpLeft.y; }
@@ -573,6 +570,10 @@ export class ArteryInput {
       this.aimStick.x = this._touchRight.x;
       this.aimStick.y = this._touchRight.y;
       this.aimStick.mag = this._touchRight.mag;
+    } else if (looks && (ax || ay)) {
+      this.aimStick.x = ax;
+      this.aimStick.y = ay;
+      this.aimStick.mag = 1;
     } else {
       this.aimStick.x = this._gpRight.x;
       this.aimStick.y = this._gpRight.y;

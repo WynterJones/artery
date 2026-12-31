@@ -5,24 +5,24 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=5d37b85ff4';
-import { ArteryPipelineManager } from './pipelines.js?v=5d37b85ff4';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=12d19132d5';
+import { ArteryPipelineManager } from './pipelines.js?v=12d19132d5';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
   buildTexturedSlotDrumGroups,
-} from './artery-anim.js?v=5d37b85ff4';
+} from './artery-anim.js?v=12d19132d5';
 import {
   SLICE_FIRE_LIGHTS,
   SLICE_FIRE_COLS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=5d37b85ff4';
-import { ArteryFrameHealth } from './artery-perf.js?v=5d37b85ff4';
-import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=5d37b85ff4';
+} from './environments.js?v=12d19132d5';
+import { ArteryFrameHealth } from './artery-perf.js?v=12d19132d5';
+import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=12d19132d5';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -31,6 +31,14 @@ function m4Persp(o, fov, aspect, near, far) {
   o[0]=f/aspect; o[5]=f; o[10]=(far+near)/(near-far); o[11]=-1; o[14]=2*far*near/(near-far);
   return o;
 }
+// Slide a sun's view by less than a shadow pixel, so the same spot in the world always lands on the same
+// place in a pixel. Without this the edges crawl whenever the camera moves.
+export function lockTexels(vp, size) {
+  const half = size / 2;
+  vp[12] = Math.round(vp[12] * half) / half;
+  vp[13] = Math.round(vp[13] * half) / half;
+}
+
 function m4Ortho(o, l, r, b, t, n, f) {
   o.fill(0);
   o[0]=2/(r-l); o[5]=2/(t-b); o[10]=-2/(f-n);
@@ -230,7 +238,7 @@ flat in int vIsRigged;
 
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
-uniform sampler2D uShadowMap;
+uniform highp sampler2DShadow uShadowMap;
 uniform sampler2D uOrmMap;
 uniform float uUseTex;
 uniform float uNormalStrength;
@@ -298,7 +306,7 @@ float calcShadow(vec4 sc, float ndl) {
   vec2 texel = vec2(1.0 / 2048.0);
   for (int x = -1; x <= 1; x++)
     for (int y = -1; y <= 1; y++)
-      sh += (proj.z - bias <= texture(uShadowMap, proj.xy + vec2(x, y) * texel).r) ? 1.0 : 0.0;
+      sh += texture(uShadowMap, vec3(proj.xy + vec2(x, y) * texel, proj.z - bias)); // each read blends four pixels
   return sh / 9.0;
 }
 
@@ -1262,8 +1270,10 @@ export class ArteryRenderer {
     this.shadTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.shadTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, this.shadSize, this.shadSize, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.shadFbo = gl.createFramebuffer();
@@ -1427,9 +1437,9 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm, orm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=5d37b85ff4`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=5d37b85ff4`),
-        this._loadTex(`./assets/tex/${file}_orm.jpg?v=5d37b85ff4`).catch(() => this.defaultOrm),
+        this._loadTex(`./assets/tex/${file}.jpg?v=12d19132d5`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=12d19132d5`),
+        this._loadTex(`./assets/tex/${file}_orm.jpg?v=12d19132d5`).catch(() => this.defaultOrm),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1453,7 +1463,7 @@ export class ArteryRenderer {
       this.orms[alias] = this.orms[src];
     }
 
-    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=5d37b85ff4', true);
+    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=12d19132d5', true);
     this.normals.tex_slot_emblems = this.flatNorm;
     this.orms.tex_slot_emblems = this.defaultOrm;
 
@@ -1463,18 +1473,18 @@ export class ArteryRenderer {
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
       slotRawGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=5d37b85ff4'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=5d37b85ff4'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=5d37b85ff4'),
-      loadRiggedGlb('./assets/models/marine.glb?v=5d37b85ff4',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=5d37b85ff4'),
-      loadRiggedGlb('./assets/models/tank.glb?v=5d37b85ff4',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=5d37b85ff4',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=5d37b85ff4'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=5d37b85ff4',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=5d37b85ff4', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=5d37b85ff4',    { rotateZtoX: true, rigId: 'archDemon' }),
-      loadRiggedGlb('./assets/models/slot_machine.glb?v=5d37b85ff4'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=12d19132d5'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=12d19132d5'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=12d19132d5'),
+      loadRiggedGlb('./assets/models/marine.glb?v=12d19132d5',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=12d19132d5'),
+      loadRiggedGlb('./assets/models/tank.glb?v=12d19132d5',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=12d19132d5',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=12d19132d5'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=12d19132d5',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=12d19132d5', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=12d19132d5',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/slot_machine.glb?v=12d19132d5'),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1853,17 +1863,7 @@ export class ArteryRenderer {
       this.pipeline.nearPlane = near;
       this.pipeline.farPlane = far;
 
-      const sd = lightRig.sunDir;
-      const shHalfX = 36.0;
-      const texelWorld = (shHalfX * 2.0) / this.shadSize;
-      const snapX = Math.round(this.camPos[0] / texelWorld) * texelWorld;
-      this.lightEyeScratch[0] = snapX + sd[0] * 56;
-      this.lightEyeScratch[1] = sd[1] * 56;
-      this.lightEyeScratch[2] = sd[2] * 56;
-      this.lightCtrScratch[0] = snapX; this.lightCtrScratch[1] = 0; this.lightCtrScratch[2] = 0;
-      m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
-      m4Ortho(this.lightProj, -shHalfX, shHalfX, -28.0, 28.0, 4.0, 136.0);
-      m4Mul(this.lightVP, this.lightProj, this.lightView);
+      this._sunFollows(lightRig.sunDir, this.camPos[0], this.camPos[2], 36.0, 28.0);
       return;
     }
 
@@ -1918,18 +1918,18 @@ export class ArteryRenderer {
     this.pipeline.nearPlane = near;
     this.pipeline.farPlane = far;
 
-    const sd = lightRig.sunDir;
-    const shHalfX = sliceId === 0 ? 46.0 : 34.0;
-    const shHalfY = sliceId === 0 ? 34.0 : 24.0;
-    const texelWorld = (shHalfX * 2.0) / this.shadSize;
-    const snapX = Math.round(this.effTarget[0] / texelWorld) * texelWorld;
-    this.lightEyeScratch[0] = snapX + sd[0] * 56;
-    this.lightEyeScratch[1] = sd[1] * 56;
-    this.lightEyeScratch[2] = sd[2] * 56;
-    this.lightCtrScratch[0] = snapX; this.lightCtrScratch[1] = 0; this.lightCtrScratch[2] = 0;
-    m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
-    m4Ortho(this.lightProj, -shHalfX, shHalfX, -shHalfY, shHalfY, 4.0, 136.0);
+    this._sunFollows(lightRig.sunDir, this.effTarget[0], this.effTarget[2], sliceId === 0 ? 46.0 : 34.0, sliceId === 0 ? 34.0 : 24.0);
+  }
+
+  // Shadows from the sun over a patch of ground around x, z
+  _sunFollows(sun, x, z, halfX, halfY) {
+    const eye = this.lightEyeScratch, at = this.lightCtrScratch;
+    eye[0] = x + sun[0] * 56; eye[1] = sun[1] * 56; eye[2] = z + sun[2] * 56;
+    at[0] = x; at[1] = 0; at[2] = z;
+    m4Look(this.lightView, eye, at, 0, 1, 0);
+    m4Ortho(this.lightProj, -halfX, halfX, -halfY, halfY, 4.0, 136.0);
     m4Mul(this.lightVP, this.lightProj, this.lightView);
+    lockTexels(this.lightVP, this.shadSize);
   }
 
   _drawRigPass(rig, model, isShadow, unit = null, forceDebugZero = false) {

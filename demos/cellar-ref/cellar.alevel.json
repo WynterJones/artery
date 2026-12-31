@@ -1,5 +1,5 @@
 {
-  "schema": "artery.level.v2",
+  "schema": "artery.level.v3",
   "id": "cellar-ref",
   "title": "Cellar reference",
   "navGrid": [
@@ -18,6 +18,25 @@
     "cols": 32,
     "rows": 24
   },
+  "groundY": 0,
+  "ramps": [
+    {
+      "id": "stair",
+      "axis": "x",
+      "climb": [
+        1,
+        4,
+        5,
+        5
+      ],
+      "across": [
+        9,
+        11.4
+      ],
+      "base": 0,
+      "top": 1.6
+    }
+  ],
   "solids": [
     {
       "id": "wall_west",

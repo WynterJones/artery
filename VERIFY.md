@@ -11,6 +11,7 @@
 - [x] **L7 · Saves, Replays & Time:** a save only counts as saved after the browser accepts it, a refused or damaged one is reported and recoverable, and a recording ends on the same tick with the same checksum at 30, 60 and 144 frames a second, across a pause and past the old 2,048 command limit (`check-save`, `check-replay`, `check-core-session`).
 - [x] **L8 · Controls, Sound, Pixels & Frames:** no key or pad button does two jobs in one map, every first-person action has a touch button, each warning has a sound and a visible cue, packed pixel art comes back pixel for pixel, and frame health names what caused a stall (`check-input`, `check-audio`, `check-pixel`, `check-perf`).
 - [x] **L9 · Every Branch Played:** `just playtest-studio` passes every branch and the live run, and is no worse than `pipelines/playtest/studio.accepted.json`.
+- [x] **L10 · Enemies & Light:** the same seed plays the same fight, only two attack at once, someone who hides between shots still gets his shot off, and a squad told of trouble goes to look (`check-mind`, `check-field`). Shadows are read back at known spots on a real GPU by `just bell-shadows` in Blackward, marks reuse a fixed pool (`check-impacts`) and Studio's sun edges hold still while the camera moves (`check-sun`).
 
 ## Needs a Person
 

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -146,6 +147,7 @@ func TestWholeRun(t *testing.T) {
 	broken := false
 	var lock sync.Mutex
 	sessions := 0
+	token := "AR2." + strings.Repeat("recording", 200) // far longer than one printed value
 	real := play
 	defer func() { play = real }()
 	play = func(_, _ string, steps []string) (*session, error) {
@@ -181,7 +183,11 @@ func TestWholeRun(t *testing.T) {
 				s.Shots = append(s.Shots, path)
 			}
 			if strings.HasPrefix(step, "eval JSON.stringify(") {
-				s.Out = append(s.Out, step+` => {"throughCover":0,"replay":"AR2.x"}`)
+				s.Out = append(s.Out, step+` => {"throughCover":0}`)
+			}
+			var from, to int
+			if n, _ := fmt.Sscanf(step, "eval String(window.__report?.replay??'').slice(%d,%d)", &from, &to); n == 2 {
+				s.Out = append(s.Out, step+" => "+token[min(from, len(token)):min(to, len(token))])
 			}
 		}
 		return s, nil
@@ -221,7 +227,7 @@ func TestWholeRun(t *testing.T) {
 		t.Fatal("one bad branch must not hide the others", err, r)
 	}
 	f := r.Runs[2].Failure
-	if !slices.Equal(f.Shortest, []string{"press r", "expect leaning"}) || f.Replay != "AR2.x" || len(f.Frames) != 1 {
+	if !slices.Equal(f.Shortest, []string{"press r", "expect leaning"}) || f.Replay != token || len(f.Frames) != 1 {
 		t.Fatalf("%+v", f)
 	}
 	if len(r.Compared) != 1 || !strings.Contains(r.Compared[0], "lean") {
@@ -229,5 +235,40 @@ func TestWholeRun(t *testing.T) {
 	}
 	if r, err = start("-only", "hide"); err != nil || len(r.Runs) != 1 || !slices.Equal(r.Untested, []string{base, "lean", live}) {
 		t.Fatal(err, r)
+	}
+}
+
+// Long helpers live in their own file, and only setup may load one.
+func TestHelperFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s.json")
+	for name, body := range map[string]string{
+		"help.js":   "window.a = 1\n// ready\ntrue\n",
+		"s.json":    `{"Goal":"g","Setup":["click #go","eval @help.js"],"Sequence":["shot a"]}`,
+		"gone.json": `{"Goal":"g","Setup":["eval @missing.js"],"Sequence":["shot a"]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, _, err := load(path, false)
+	if err != nil || s.Setup[1] != "eval window.a = 1\n// ready\ntrue" {
+		t.Fatalf("%q %v", s.Setup, err)
+	}
+	if _, _, err = load(filepath.Join(dir, "gone.json"), false); err == nil {
+		t.Error("a missing helper has to stop the run")
+	}
+}
+
+func TestReportThatWasCutOff(t *testing.T) {
+	step := reportStep("game()")
+	if n, err := numbers([]string{step + ` => {"damage":3}`}, step); err != nil || n["damage"] != 3 {
+		t.Error(n, err)
+	}
+	if n, err := numbers([]string{step + " => null"}, step); err != nil || n != nil {
+		t.Error("a game without a report is fine", n, err)
+	}
+	if _, err := numbers([]string{step + ` => {"damage":3,"wro…`}, step); err == nil {
+		t.Error("half a report has to be noticed")
 	}
 }

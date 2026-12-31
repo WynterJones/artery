@@ -13,11 +13,12 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 )
 
 const (
-	schema     = "artery.level.v2"
+	schema     = "artery.level.v3"
 	wallHeight = 3.0
 	maxCells   = 1 << 18
 	// The core's flow field is a fixed 64x32 grid of one metre cells with a movable origin.
@@ -28,15 +29,31 @@ const (
 
 var rules = []string{"move", "sight", "shot"}
 
+// RampSpec rises between the first two marks, stays flat to the third and falls to the fourth.
+// Write x0 to x3 with zMin and zMax for one that climbs along X. For either axis, write
+// axis, climb (four marks) and across (its two sides).
 type RampSpec struct {
-	ID   string  `json:"id"`
-	X0   float64 `json:"x0"`
-	X1   float64 `json:"x1"`
-	X2   float64 `json:"x2"`
-	X3   float64 `json:"x3"`
-	ZMin float64 `json:"zMin"`
-	ZMax float64 `json:"zMax"`
-	YTop float64 `json:"yTop"`
+	ID     string    `json:"id"`
+	X0     float64   `json:"x0"`
+	X1     float64   `json:"x1"`
+	X2     float64   `json:"x2"`
+	X3     float64   `json:"x3"`
+	ZMin   float64   `json:"zMin"`
+	ZMax   float64   `json:"zMax"`
+	Axis   string    `json:"axis,omitempty"`
+	Climb  []float64 `json:"climb,omitempty"`
+	Across []float64 `json:"across,omitempty"`
+	YTop   float64   `json:"yTop"`
+}
+
+// Ramp is a RampSpec with every default filled in. Base is the ground it stands on.
+type Ramp struct {
+	ID     string     `json:"id"`
+	Axis   string     `json:"axis"`
+	Climb  [4]float64 `json:"climb"`
+	Across [2]float64 `json:"across"`
+	Base   float64    `json:"base"`
+	Top    float64    `json:"top"`
 }
 
 // ObstacleSpec is a box standing on the ground. Height defaults to a wall, Floor to the ground
@@ -67,6 +84,7 @@ type LevelManifest struct {
 	Title     string         `json:"title"`
 	BoundsXZ  [4]float64     `json:"boundsXZ"`
 	CellSize  float64        `json:"cellSize,omitempty"`
+	GroundY   float64        `json:"groundY,omitempty"` // height of the lowest floor
 	Ramps     []RampSpec     `json:"ramps"`
 	Obstacles []ObstacleSpec `json:"obstacles"`
 	Zones     []ZoneSpec     `json:"zones"`
@@ -116,6 +134,8 @@ type CompiledLevel struct {
 	RampCnt    int           `json:"rampCount"`
 	ZoneCnt    int           `json:"zoneCount"`
 	Grid       Grid          `json:"grid"`
+	GroundY    float64       `json:"groundY"`
+	Ramps      []Ramp        `json:"ramps"`
 	Solids     []Solid       `json:"solids"`
 	Cells      []Cell        `json:"cells"`
 	Source     LevelManifest `json:"manifest"`
@@ -130,32 +150,58 @@ func finite(values ...float64) bool {
 	return true
 }
 
-// groundAt matches nav_sample_height_q in core/src/nav_level.blood.
-func groundAt(ramps []RampSpec, x, z float64) float64 {
-	best := 0.0
+func resolveRamp(r RampSpec, base float64) (Ramp, error) {
+	out := Ramp{ID: r.ID, Axis: "x", Climb: [4]float64{r.X0, r.X1, r.X2, r.X3}, Across: [2]float64{r.ZMin, r.ZMax}, Base: base, Top: r.YTop}
+	if r.Axis != "" || r.Climb != nil || r.Across != nil {
+		if r.Axis != "x" && r.Axis != "z" || len(r.Climb) != 4 || len(r.Across) != 2 {
+			return out, fmt.Errorf("ramp %q needs an axis of x or z, four climb marks and two across", r.ID)
+		}
+		if r.X0 != 0 || r.X1 != 0 || r.X2 != 0 || r.X3 != 0 || r.ZMin != 0 || r.ZMax != 0 {
+			return out, fmt.Errorf("ramp %q mixes climb with x0 to x3, use one or the other", r.ID)
+		}
+		out.Axis, out.Climb, out.Across = r.Axis, [4]float64(r.Climb), [2]float64(r.Across)
+	}
+	c := out.Climb
+	if !finite(append(c[:], out.Across[0], out.Across[1], out.Top)...) || !(c[0] <= c[1] && c[1] <= c[2] && c[2] <= c[3]) || c[0] == c[3] || out.Across[0] >= out.Across[1] {
+		return out, fmt.Errorf("invalid ramp bounds on %q", r.ID)
+	}
+	if out.Top <= base {
+		return out, fmt.Errorf("ramp %q has to end above the ground at %g", r.ID, base)
+	}
+	return out, nil
+}
+
+// groundAt matches nav_sample_height_q in core/src/nav_level.blood for ramps along X from zero.
+func groundAt(ramps []Ramp, ground, x, z float64) float64 {
+	best := ground
 	for _, r := range ramps {
-		if z < r.ZMin || z > r.ZMax || x < r.X0 || x > r.X3 {
+		along, side := x, z
+		if r.Axis == "z" {
+			along, side = z, x
+		}
+		c := r.Climb
+		if side < r.Across[0] || side > r.Across[1] || along < c[0] || along > c[3] {
 			continue
 		}
-		h := r.YTop
-		if x < r.X1 {
-			h *= (x - r.X0) / (r.X1 - r.X0)
-		} else if x > r.X2 {
-			h *= (r.X3 - x) / (r.X3 - r.X2)
+		t := 1.0
+		if along < c[1] {
+			t = (along - c[0]) / (c[1] - c[0])
+		} else if along > c[2] {
+			t = (c[3] - along) / (c[3] - c[2])
 		}
-		best = math.Max(best, h)
+		best = math.Max(best, r.Base+(r.Top-r.Base)*t)
 	}
 	return best
 }
 
 // A prop on a slope starts at the lowest ground it covers, so nothing slips under it.
-func groundUnder(ramps []RampSpec, o ObstacleSpec) float64 {
+func groundUnder(ramps []Ramp, ground float64, o ObstacleSpec) float64 {
 	low := math.Inf(1)
 	for i := 0; i <= 4; i++ {
 		for j := 0; j <= 4; j++ {
 			x := o.MinX + (o.MaxX-o.MinX)*float64(i)/4
 			z := o.MinZ + (o.MaxZ-o.MinZ)*float64(j)/4
-			low = math.Min(low, groundAt(ramps, x, z))
+			low = math.Min(low, groundAt(ramps, ground, x, z))
 		}
 	}
 	return low
@@ -193,10 +239,16 @@ func compile(lvl LevelManifest) (CompiledLevel, error) {
 	if err != nil {
 		return CompiledLevel{}, err
 	}
-	for _, r := range lvl.Ramps {
-		if !finite(r.X0, r.X1, r.X2, r.X3, r.ZMin, r.ZMax, r.YTop) || !(r.X0 <= r.X1 && r.X1 <= r.X2 && r.X2 <= r.X3) || r.ZMin >= r.ZMax {
-			return fail("invalid ramp bounds on %q", r.ID)
+	if !finite(lvl.GroundY) {
+		return fail("groundY has to be a number")
+	}
+	ramps := []Ramp{}
+	for _, spec := range lvl.Ramps {
+		r, err := resolveRamp(spec, lvl.GroundY)
+		if err != nil {
+			return CompiledLevel{}, err
 		}
+		ramps = append(ramps, r)
 	}
 	for _, z := range lvl.Zones {
 		if !slices.Contains([]string{"cover", "checkpoint", "hazard", "dialogue"}, z.Kind) {
@@ -236,7 +288,7 @@ func compile(lvl LevelManifest) (CompiledLevel, error) {
 		if o.Floor != nil {
 			s.Floor = *o.Floor
 		} else {
-			s.Floor = groundUnder(lvl.Ramps, o)
+			s.Floor = groundUnder(ramps, lvl.GroundY, o)
 		}
 		s.Top = s.Floor + height
 		if !finite(s.Floor, s.Top) || height <= 0 {
@@ -291,7 +343,7 @@ func compile(lvl LevelManifest) (CompiledLevel, error) {
 		Schema: schema, ID: lvl.ID, Title: lvl.Title,
 		NavGrid: [2]int{grid.Cols, grid.Rows}, BlockedCnt: blocked,
 		RampCnt: len(lvl.Ramps), ZoneCnt: len(lvl.Zones),
-		Grid: grid, Solids: solids, Cells: cells, Source: lvl,
+		Grid: grid, GroundY: lvl.GroundY, Ramps: ramps, Solids: solids, Cells: cells, Source: lvl,
 	}, nil
 }
 
@@ -330,7 +382,8 @@ func demo() LevelManifest {
 
 func run() error {
 	in := flag.String("in", "", "Input .level.json")
-	out := flag.String("out", "", "Compiled .alevel.json to write")
+	out := flag.String("out", "", "Compiled level to write, .json or .js")
+	slim := flag.Bool("slim", false, "Leave out the cells and the source, for shipping. Only the Studio overlay draws them")
 	useDemo := flag.Bool("demo", false, "Compile the Iron Canyon level from Studio")
 	flag.Parse()
 
@@ -349,17 +402,29 @@ func run() error {
 		return err
 	}
 	if *out != "" {
-		enc, err := json.MarshalIndent(comp, "", "  ")
+		shipped := comp
+		encode := func() ([]byte, error) { return json.MarshalIndent(shipped, "", "  ") }
+		if *slim {
+			shipped.Cells = []Cell{}
+			shipped.Source.Obstacles, shipped.Source.Ramps = []ObstacleSpec{}, []RampSpec{}
+			encode = func() ([]byte, error) { return json.Marshal(shipped) }
+		}
+		enc, err := encode()
 		if err != nil {
 			return err
+		}
+		// Browsers differ on importing JSON. A module works in all of them.
+		if ext := filepath.Ext(*out); ext == ".js" || ext == ".mjs" {
+			enc = append([]byte("// Compiled by artery-level-pack. Edit the .level.json, not this.\nexport default "), append(enc, ';')...)
 		}
 		if err := os.WriteFile(*out, append(enc, '\n'), 0o644); err != nil {
 			return err
 		}
 	}
 	core := "fits"
-	if comp.Grid.Cols > coreCols || comp.Grid.Rows > coreRows || comp.Grid.CellSize != 1 {
-		core = "too big for the core flow field, use artery-space.js"
+	alongZ := slices.ContainsFunc(comp.Ramps, func(r Ramp) bool { return r.Axis == "z" })
+	if comp.Grid.Cols > coreCols || comp.Grid.Rows > coreRows || comp.Grid.CellSize != 1 || comp.GroundY != 0 || alongZ {
+		core = "no, use artery-space.js"
 	}
 	fmt.Printf("OK artery-level-pack · %s · nav=%dx%d origin=%g,%g blocked=%d ramps=%d zones=%d core=%s\n",
 		comp.ID, comp.Grid.Cols, comp.Grid.Rows, comp.Grid.Origin[0], comp.Grid.Origin[1], comp.BlockedCnt, comp.RampCnt, comp.ZoneCnt, core)

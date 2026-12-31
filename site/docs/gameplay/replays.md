@@ -40,3 +40,9 @@ A missing or damaged part is refused, and `replay.lastError` says why. So is a r
 ## Catch a bug with one
 
 Record every playtest. When something goes wrong, keep the token with the report and you can watch the same mistake as often as you need.
+
+```js
+const soFar = replay.snapshot(tick, engine.checksum());
+```
+
+`snapshot` gives you the token without stopping, so a player can send a report and keep playing.

@@ -1,8 +1,8 @@
 ---
 title: SDK modules
-summary: Version 0.10.0, with every file and what it gives you.
+summary: Version 0.11.0, with every file and what it gives you.
 ---
-Import just the file you need. `index.js` exports everything except the first-person kit, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -16,23 +16,28 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-clock.js` | `ArteryFixedClock` | [Fixed step](/docs/core/fixed-step/) |
 | `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](/docs/render/crowds/) |
 | `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](/docs/audio/dialogue-scenes/) |
+| `artery-ear.js` | `placeSound`, also in `artery-audio.js` | [Sounds with a direction](/docs/audio/sound-effects/#sounds-with-a-direction) |
 | `artery-fps.js` | `locomotion`, `firearm`, `threats` | [First person](/docs/gameplay/first-person/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](/docs/render/html-panels/) |
+| `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](/docs/gameplay/input/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](/docs/gameplay/juice/) |
 | `artery-loader.js` | `ArteryBootLoader` | [Loading screen](/docs/ship/loading-screen/) |
 | `artery-loops.js` | `ArteryRpgLoop`, `ArteryFpsLoop`, `ArterySideScrollerLoop` | [Genre loops](/docs/gameplay/genre-loops/) |
+| `artery-mind.js` | `ArterySquad`, `ArteryMind`, `Mood`, `Tactic` | [Enemies that think](/docs/gameplay/enemies/) |
 | `artery-music.js` | `ArteryMusicDirector` | [Music](/docs/audio/adaptive-music/) |
 | `artery-net.js` | `ArteryNetRoom`, `renderQrSvg` | [Rooms](/docs/gameplay/rooms/) |
 | `artery-perf.js` | `ArteryFrameHealth` | [Frame health](/docs/ship/frame-health/) |
 | `artery-pixel.js` | `loadPixelArt`, `pixelTexture`, `pixelQuad`, `contactShadow` | [Pixel art](/docs/art/textures/#pixel-art) |
 | `artery-replay.js` | `ArteryReplayRecorder` | [Replays](/docs/gameplay/replays/) |
+| `artery-routes.js` | Route search, used by `artery-space.js` | [Walls, sight and shots](/docs/core/level-space/) |
 | `artery-save.js` | `ArterySaveManager`, `SaveStatus` | [Saves](/docs/gameplay/saves/) |
+| `artery-shadows.js` | `shadowKit` | [Shadows](/docs/render/shadows/) |
 | `artery-snes-shader.js` | `computeArterySnesFboSize`, `GLSL_ARTERY_SNES_POST_SNIPPET` | [16-bit look](/docs/render/16-bit-look/) |
 | `artery-space.js` | `ArterySpace`, `ArteryPursuer`, `loopToFieldYaw` | [Walls, sight and shots](/docs/core/level-space/) |
 | `artery-systems.js` | `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Ranks and profiles](/docs/gameplay/ranks-and-profiles/) |
-| `artery-touch.js` | `mountTwinStick`, `mountActionDeck`, used by the input module | [Touch controls](/docs/gameplay/touch-controls/) |
+| `artery-touch.js` | `onPress`, `mountTwinStick`, `mountActionDeck` | [Touch controls](/docs/gameplay/touch-controls/) |
 | `artery-viewmodel.js` | `pistolRig` | [First person](/docs/gameplay/first-person/) |
 | `glb-rig.js` | `loadRiggedGlb`, `parseGlbBuffer` | [Load a model](/docs/characters/load-models/) |
 | `howler.js` | Howler 2.2.4, used by the audio module | [Sound effects](/docs/audio/sound-effects/) |

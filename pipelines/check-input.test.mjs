@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { ArteryInput, DEFAULT_ARTERY_KEYMAP } from '../sdk/artery-input.js';
 import { DEFAULT_ACTIONS, FIRST_PERSON_ACTIONS, defineActions, findConflicts, settleKeys } from '../sdk/artery-actions.js';
 import { ArteryFixedClock } from '../sdk/artery-clock.js';
+import { onPress } from '../sdk/artery-touch.js';
 
 // A page with a keyboard, a mouse and a pad
 function page() {
@@ -82,6 +83,14 @@ test('changing a key refuses a taken one and says who has it', () => {
     assert.equal(input.setKeyBinding('pause', 'KeyO'), false);
     input.beginRebind('aim', () => {});
     p.fire('pointerdown', { pointerType: 'mouse', button: 1 });
+    assert.equal(input.keymap.aim, 'Mouse1');
+    // Closing the list, or pressing something else on the page, leaves the key as it was
+    const answers = [], ask = () => input.beginRebind('aim', (...a) => answers.push(a));
+    ask(); input.cancelRebind(); input.cancelRebind();
+    ask(); p.fire('pointerdown', { pointerType: 'mouse', button: 0, target: { closest: () => true } });
+    ask(); p.fire('pointerdown', { pointerType: 'touch', button: 0 });
+    p.key('KeyG'); p.up('KeyG');
+    assert.deepEqual(answers, Array(3).fill(['Mouse1', true, null]));
     assert.equal(input.keymap.aim, 'Mouse1');
     // Each map remembers its own keys
     input.useActions(null);
@@ -195,4 +204,32 @@ test('the key press that changes a control is not also a press in the game', () 
     p.key('KeyT', 2);
     assert.equal(heard, 1);
   } finally { p.close(); }
+});
+
+test('arrow keys walk, or look around when the map says so', () => {
+  const p = page();
+  try {
+    for (const arrows of ['move', 'look']) {
+      const input = new ArteryInput({ actions: defineActions({ id: `arrows-${arrows}`, arrows, actions: {} }) });
+      p.key('ArrowRight'); p.key('KeyW'); input.poll();
+      const { moveStick: m, aimStick: a } = input;
+      if (arrows === 'move') assert.ok(m.x > 0.7 && m.y < -0.7 && a.mag === 0);
+      else assert.deepEqual([m.x, m.y, a.x, a.y, a.mag], [0, -1, 1, 0, 1]);
+    }
+    assert.throws(() => defineActions({ id: 'bad', arrows: 'fly', actions: {} }), /arrows can move or look/);
+  } finally { p.close(); }
+});
+
+test('a button of your own answers a second finger, and never answers twice', () => {
+  const on = {}, btn = { addEventListener: (name, fn) => { on[name] = fn; } };
+  let count = 0;
+  onPress(btn, () => count++);
+  const after = (...events) => { count = 0; for (const [name, e] of events) on[name](e); return count; };
+  const touch = ['pointerdown', { pointerType: 'touch' }], mouse = ['pointerdown', { pointerType: 'mouse' }], click = ['click', { detail: 1 }], enter = ['click', { detail: 0 }];
+  assert.equal(after(touch), 1); // the thumb's on the stick, so no click ever comes
+  assert.equal(after(touch, click), 1);
+  assert.equal(after(mouse, click), 1);
+  assert.equal(after(enter), 1);
+  assert.equal(after(touch, enter), 2);
+  assert.equal(after(touch, mouse, click), 2);
 });

@@ -53,3 +53,20 @@ test('authored poses remain finite and deterministic through seek and release',(
   const a=throwOrigin({x:1,z:0,aim:0},0),b=throwOrigin({x:1,z:0,aim:Math.PI},0)
   assert(Math.abs(a.x+b.x-2)<.001&&Math.abs(a.z+b.z)<.001)
 })
+test('with a squad, only one may wind up at a time, and a lost nerve stops the attack',()=>{
+  const states={ACTIVE:1,WIND:2},eye={x:0,y:1.5,z:0},released=[]
+  const squad={busy:null,rand:()=>.5,takeTurn(m,seconds){if(this.busy?.turn>0)return false;m.turn=seconds;this.busy=m;return true}}
+  const foes=[-1,1].map(x=>({x,z:-3,delay:0,state:1,mind:{squad,turn:0,shaken:false,finish(){this.turn=0}}}))
+  const {attack}=threats({
+    profile:()=>({reach:5,wind:.5,rest:9,start:0,speedOfApproach:1}),sight:()=>true,
+    move:()=>assert.fail('the squad does the walking'),mind:(_,a)=>a.mind,release:(_,a)=>released.push(a.x)
+  })
+  const step=()=>{for(const a of foes){a.mind.turn=Math.max(0,a.mind.turn-1/60);attack({},a,eye,1/60,states)}}
+  step();assert.deepEqual(foes.map(a=>a.state),[2,1])
+  for(let i=0;i<31;i++)step()
+  assert.deepEqual(released,[-1])
+  step();assert.equal(foes[1].state,2)
+  foes[1].mind.shaken=true;step()
+  assert.equal(foes[1].state,1);assert.equal(foes[1].mind.turn,0)
+  assert.deepEqual(released,[-1])
+})

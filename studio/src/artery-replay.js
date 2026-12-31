@@ -287,6 +287,14 @@ export class ArteryReplayRecorder {
     return this.exportToken();
   }
 
+  // Everything so far as a token, while the recording carries on. For a bug report or a clip.
+  snapshot(tick = this._lastTick, checksum = null) {
+    const copy = Object.assign(new ArteryReplayRecorder(this), this, { events: this.events.slice() });
+    const token = copy.stopRecording(tick, checksum);
+    this.lastError = copy.lastError;
+    return token;
+  }
+
   // The recording as separate parts, for storage or messages with a size limit. Any order works
   // on the way back in. Empty when there's nothing complete to export.
   exportParts(partChars = PART_CHARS) {

@@ -301,3 +301,24 @@ test('a run that restarts itself from inside a step starts clean, without repeat
   clock.advance(10_216, () => ran++);
   assert.deepEqual([ran, clock.tick], [7, 6], 'and time carries on from there');
 });
+
+test('a snapshot is a whole recording, and the recording carries on', () => {
+  const r = new ArteryReplayRecorder({ gameId: 'case' }), read = new ArteryReplayRecorder({ gameId: 'case' });
+  r.startRecording(7);
+  r.recordCommand(10, 'draw');
+  const early = r.snapshot(40, 111);
+  assert.equal(r.recording, true);
+  r.recordCommand(50, 'fire', [0.25]);
+  const late = r.snapshot(90, 222);
+  assert.equal(r.stopRecording(90, 222), late);
+  assert.ok(read.importToken(early));
+  assert.deepEqual([read.seed, read.finalTick, read.expectedChecksum, read.events], [7, 40, 111, [[10, 'draw'], [30, '_end']]]);
+  assert.ok(read.importToken(late));
+  assert.deepEqual([read.finalTick, read.expectedChecksum, read.events], [90, 222, [[10, 'draw'], [40, 'fire', 0.25], [40, '_end']]]);
+  // A broken recording says so here too
+  r.startRecording(1);
+  r.recordCommand(9, 'draw');
+  r.recordCommand(3, 'draw');
+  assert.equal(r.snapshot(20), '');
+  assert.match(r.lastError, /restarted/);
+});

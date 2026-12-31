@@ -29,7 +29,7 @@ Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-id
 
 ## What the SDK takes care of
 
-SDK 0.10.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
+SDK 0.11.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
 
 - [Crowds](https://artery.wynter.ai/docs/render/crowds/) of up to 256 animated characters. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1).
 - [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) put a real form on a surface in the 3D scene. [Try the terminal](https://artery.wynter.ai/studio/lab/html-panel/). Browsers without HTML-in-Canvas show it flat on top.
@@ -38,6 +38,8 @@ SDK 0.10.0 copies into your game with `artery-sdk init --dir ./my-game --slug my
 - [Keyboard, gamepad and touch](https://artery.wynter.ai/docs/gameplay/input/) share one set of actions.
 - [One level](https://artery.wynter.ai/docs/core/level-space/) for feet, eyes, bullets, cameras and enemies who walk around corners.
 - [A first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/) with leaning, crouching, a pistol and enemies who warn you first.
+- [Enemies that think](https://artery.wynter.ai/docs/gameplay/enemies/). They see, hear, hide, take turns and lose their nerve.
+- [Shadows and bullet marks](https://artery.wynter.ai/docs/render/shadows/) for Three.js games.
 - [Auto-save](https://artery.wynter.ai/docs/gameplay/saves/) that keeps the save before, [room codes](https://artery.wynter.ai/docs/gameplay/rooms/) for two players and [replays](https://artery.wynter.ai/docs/gameplay/replays/) that fit in a link.
 - [Adaptive music](https://artery.wynter.ai/docs/audio/adaptive-music/) from three loops that stay in time.
 - [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) and [title cards](https://artery.wynter.ai/docs/ship/boot-cards/).
@@ -47,7 +49,7 @@ SDK 0.10.0 copies into your game with `artery-sdk init --dir ./my-game --slug my
 ## Games built with Artery
 
 - [League of Light](https://leagueoflight.wynter.ai/) turns a Vegas slot machine into a way to deploy marines and tanks across a burning bridge.
-- [BLACKWARD](https://blackward.wynter.ai/) sends you into three first-person raids to track down 11 missing residents.
+- [BLACKWARD](https://blackward.wynter.ai/) is a first-person police case. Follow the smell down to the cellar at 17 Bell Street and bring five suspects out alive.
 - [GangstaBricks](https://gangstabricks.wynter.ai/) is a 2D pixel-art street RPG. Run jobs for Sal on Mulberry Street and take all ten blocks.
 - [Dead Reckoning](https://deadreckoning.wynter.ai/) is turn-based tactics on a floating island. Read the red tiles, plan your moves and swing a wrecked sedan’s headlights to blind a wolf.
 

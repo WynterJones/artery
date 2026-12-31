@@ -1,7 +1,7 @@
 // Artery loading screen (`artery-loader.js`): the game's key art and real progress from the first paint,
 // with the standard Wynter.ai and Artery title cards playing over it on a fresh visit.
 
-import { ArteryBootCards } from './artery-boot-cards.js?v=5d37b85ff4';
+import { ArteryBootCards } from './artery-boot-cards.js?v=12d19132d5';
 
 export const ARTERY_BOOT_CSS = `
 .artery-boot-loader {

@@ -38,7 +38,41 @@ test('the compiled files are current, and the canyon matches the boxes the core 
 });
 
 test('an old compiled level is refused by name', () => {
-  assert.throws(() => new ArterySpace({ schema: 'artery.level.v1' }), /v2, got artery\.level\.v1/);
+  assert.throws(() => new ArterySpace({ schema: 'artery.level.v1' }), /v3, got artery\.level\.v1/);
+});
+
+test('a level compiled before ramps had an axis still loads, and answers the same', () => {
+  for (const file of [CELLAR, 'studio/assets/levels/iron-canyon.alevel.json']) {
+    const now = read(file), { ramps, groundY, ...rest } = now, a = new ArterySpace(now), b = new ArterySpace({ ...rest, schema: 'artery.level.v2' });
+    assert.ok(ramps.length);
+    for (let x = a.minX + 0.3; x < a.maxX; x += 0.83) for (let z = a.minZ + 0.3; z < a.maxZ; z += 0.79) {
+      assert.equal(a.floorAt(x, z), b.floorAt(x, z));
+      assert.equal(a.blocked(x, z), b.blocked(x, z));
+    }
+  }
+});
+
+test('looking around finds the room behind any doorway a body fits through, wherever the door is', () => {
+  const wall = (minX, maxX) => ({ id: `w${minX}`, minX, maxX, minZ: -0.1, maxZ: 0.1, floor: 0, top: 3, material: 'brick', move: true, sight: true, shot: true });
+  for (const width of [0.7, 0.8, 0.9]) for (let i = 0; i < 25; i++) {
+    const at = -1 + i * 0.0837, door = { ...wall(at, at + width), id: 'door' };
+    const space = new ArterySpace({
+      schema: 'artery.level.v3', id: 'two rooms', groundY: 0, ramps: [], cells: [], solids: [wall(-6, at), door, wall(at + width, 6)],
+      grid: { origin: [-6, -5], cellSize: 0.5, cols: 24, rows: 20 }, manifest: { boundsXZ: [-6, -5, 6, 5] },
+    });
+    const from = { x: 0, z: -3 }, across = () => space.explore(from, { radius: 0.27, reach: 12 }, (p) => p.z > 1);
+    assert.equal(across(), null, 'closed');
+    space.setSolid('door', false);
+    const way = across();
+    assert.ok(way, `${width} m at ${at}`);
+    // It crosses the wall inside the doorway, and it's no detour
+    const cross = way.path.findIndex((p) => p.z > -0.1), a = way.path[cross - 1] ?? from, b = way.path[cross];
+    const x = b.z > 0.1 ? a.x + (b.x - a.x) * (0 - a.z) / (b.z - a.z) : b.x;
+    assert.ok(x > at - 0.1 && x < at + width + 0.1, `through the wall at ${x}`);
+    const walk = space.findPath(from, way, 0.27);
+    const direct = [from, ...walk].reduce((n, p, k, all) => n + (k ? Math.hypot(p.x - all[k - 1].x, p.z - all[k - 1].z) : 0), 0);
+    assert.ok(way.length > direct - 0.3 && way.length < direct * 1.2 + 0.7, `${way.length} against ${direct}`);
+  }
 });
 
 test('every query gives the same answer after the whole level moves', () => {
@@ -358,4 +392,54 @@ test('knowing there is no way costs next to nothing after the first look', () =>
   assert.equal(opened, 0);
   assert.ok(space.findPath(to, from), 'jumping down is a way out');
   assert.ok(opened > 0);
+});
+
+// The same cellar twice: once with stairs along X, once turned so they run along Z.
+const turned = (axis) => {
+  const box = (id, a, b, c, d, more) => (axis === 'z' ? { id, minX: b, minZ: a, maxX: d, maxZ: c, ...more } : { id, minX: a, minZ: b, maxX: c, maxZ: d, ...more });
+  return compile({
+    id: `cellar-${axis}`, groundY: -3.3, boundsXZ: axis === 'z' ? [-6, -27, 6, 6] : [-27, -6, 6, 6],
+    ramps: [{ id: 'house', axis, climb: [-16, -10, 6, 6], across: [-6, 6], yTop: 0 }],
+    obstacles: [
+      box('stair_left', -16, -6, -10, -1), box('stair_right', -16, 1, -10, 6),
+      box('wall_left', -16.1, -6, -15.9, -1, { floor: -3.3 }), box('wall_right', -16.1, 1, -15.9, 6, { floor: -3.3 }),
+      box('lintel', -16.1, -1, -15.9, 1, { floor: -0.9, height: 0.9 }),
+      box('furnace', -25, 1, -23, 3, { floor: -3.3, height: 2.2 }),
+    ],
+  });
+};
+
+test('stairs down to a cellar work the same along either axis', () => {
+  const [byX, byZ] = ['x', 'z'].map((a) => new ArterySpace(turned(a)));
+  const flip = (p) => ({ x: p.z, y: p.y, z: p.x });
+  const rand = random(11);
+  let hidden = 0, moved = 0;
+  for (let i = 0; i < 400; i++) {
+    const a = { x: -26 + rand() * 31, z: -5 + rand() * 10 }, b = { x: -26 + rand() * 31, z: -5 + rand() * 10 };
+    near(byX.floorAt(a.x, a.z), byZ.floorAt(a.z, a.x));
+    a.y = byX.floorAt(a.x, a.z) + 1.5;
+    b.y = byX.floorAt(b.x, b.z) + 1.2;
+    assert.equal(byX.blocked(a.x, a.z), byZ.blocked(a.z, a.x));
+    assert.equal(byX.sight(a, b), byZ.sight(flip(a), flip(b)));
+    assert.equal(byX.clearWalk(a, b), byZ.clearWalk(flip(a), flip(b)));
+    if (!byX.sight(a, b)) hidden++;
+    const one = { ...a }, two = flip(a);
+    byX.move(one, 0.4, 0);
+    byZ.move(two, 0, 0.4);
+    near(one.x, two.z);
+    if (one.x !== a.x) moved++;
+  }
+  assert.ok(hidden > 50 && moved > 100);
+});
+
+test('from the kitchen to the furnace: down the stairs, under the lintel, and nothing seen through the floor', () => {
+  const space = new ArterySpace(turned('z'));
+  near(space.floorAt(0, -13), -1.65);
+  const at = { x: 0, z: 2 }, chaser = new ArteryPursuer(space, { speed: 3 });
+  for (let i = 0; i < 1200 && Math.hypot(at.x - 2, at.z + 25.6) > 0.15; i++) chaser.step(at, { x: 2, z: -25.6 }, 1 / 60);
+  near(Math.hypot(at.x - 2, at.z + 25.6), 0, 0.15);
+  const eye = { x: 0, y: 1.55, z: -8 }, low = { x: 0, y: -1.8, z: -20 };
+  assert.equal(space.sight(eye, low), false, 'the lintel and the floor above are in the way');
+  assert.equal(space.sight({ x: 0, y: space.floorAt(0, -14.5) + 1, z: -14.5 }, low), true, 'and from low on the stairs it opens up');
+  assert.equal(space.sweep({ x: 0, y: -1, z: -13 }, { x: 0, y: -4, z: -13 }).id, 'ground');
 });

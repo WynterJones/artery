@@ -15,6 +15,8 @@ saves.state.campaign.activeStage = 2;
 saves.markDirty('stage');
 ```
 
+Pass `defaults` for your own fields, like `defaults: { best: 0 }`. A new player starts with them, and a field you add later shows up in old saves too.
+
 Change `state`, then call `markDirty()`. Writes wait 320 ms so a busy fight saves once, not fifty times. Leaving the page saves right away.
 
 `onSavePulse` runs after the browser has stored the save, so it's safe to show a saved icon there.

@@ -37,6 +37,8 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 
 `WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
 
+In a first-person game, pass `arrows: 'look'` to `defineActions`. The arrows then fill `aimStick`, so someone without a mouse can still look around.
+
 `reset` has a key of its own, so reaching for reload can't restart a match.
 
 ## Your own actions
@@ -86,6 +88,8 @@ input.beginRebind('reload', (code, cancelled, conflict) => {
 ```
 
 The next key they press is saved, unless something else has it. Then nothing changes and `conflict` names the owner. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
+
+Clicking anywhere else on the page calls the change off. Call `cancelRebind()` when your key list closes, or the next key they press in the game is taken for an answer.
 
 ## Rumble
 

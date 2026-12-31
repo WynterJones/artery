@@ -1,7 +1,7 @@
 // The one way into the core simulation. Whatever the player, a room or a replay asks for goes
 // through here, so a recording holds everything the battle was told and nothing can slip past it.
 
-import { ArteryFixedClock } from './artery-clock.js?v=5d37b85ff4';
+import { ArteryFixedClock } from './artery-clock.js?v=12d19132d5';
 
 const COMMANDS = {
   move: (b, [x, z, attack]) => b.cmdMove(x, z, Boolean(attack)),

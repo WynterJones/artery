@@ -19,7 +19,7 @@
 
 1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign (Sector 04 Overpass, Shattered Gorge Bailey Bridge Weld, Abyssal Citadel). Uses 9-clip Dual-Quaternion IK skinning, 8-shot 3D story cinema, 3-stem adaptive music, gamepad haptics, and 4-letter QR Co-Op rooms.
 2. **GangstaBricks (Live — https://gangstabricks.wynter.ai/):** 2D pixel-art street RPG and arcade campaign, drawn in WebGL2 with the Artery SDK for loading, saves and console chrome.
-3. **BLACKWARD (Live — https://blackward.wynter.ai/):** First-person cel-pixel raids to track down 11 missing residents. Its title screen and menus were painted first, then built from layers of that painting over a live 3D street.
+3. **BLACKWARD (Live — https://blackward.wynter.ai/):** A first-person police case. Follow the smell down to the cellar at 17 Bell Street and bring five suspects out alive. It runs on the SDK's enemy squads, compiled level, shadows, fixed clock and replays.
 4. **Dead Reckoning (Live — https://deadreckoning.wynter.ai/):** Free turn-based tactics on an 8x8 floating island. Enemies show their attacks as red tiles, shoves send them off the edge and a wrecked sedan's headlights blind whatever stands in two lanes.
 
 ## Engine Pipelines
@@ -34,7 +34,7 @@
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
 
-9. **`@artery/sdk` 0.10.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, one compiled level for movement, sight, shots, cameras and routes, a first-person kit, a fixed 60 Hz clock, keyboard, gamepad and touch input with a map per kind of play, auto-saves that report a failed write, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
+9. **`@artery/sdk` 0.11.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, one compiled level for movement, sight, shots, cameras and routes, a first-person kit, enemies who see, hear, hide, take turns and lose their nerve, shadows and bullet marks for Three.js, a fixed 60 Hz clock, keyboard, gamepad and touch input with a map per kind of play, auto-saves that report a failed write, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
 
 ## Studio Deep-Link Query Parameters
 
@@ -90,6 +90,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 - [2D running and jumping](https://artery.wynter.ai/docs/render/2d-movement.md): A platform character with forgiving jumps built in.
 - [Screen looks and color grades](https://artery.wynter.ai/docs/render/shaders.md): Ten finished looks, five of them graded by a 3D color table from the core.
 - [Lighting setups](https://artery.wynter.ai/docs/render/lighting.md): Five starting points for sun, sky and fog.
+- [Shadows and bullet marks](https://artery.wynter.ai/docs/render/shadows.md): Cast shadows from a torch or a ceiling bulb in Three.js, and leave marks where shots land.
 - [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look.md): Chunky pixels that don't shimmer when a 3D camera turns.
 - [Draw a crowd](https://artery.wynter.ai/docs/render/crowds.md): Up to 256 animated characters, with everyone off screen skipped.
 - [HTML panels in the scene](https://artery.wynter.ai/docs/render/html-panels.md): Put a real form, menu or text on a surface in your 3D world.
@@ -107,6 +108,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 - [Game feel](https://artery.wynter.ai/docs/gameplay/juice.md): Late jumps, early presses, hit pauses and camera kick in one small class.
 - [Start from a genre](https://artery.wynter.ai/docs/gameplay/genre-loops.md): Working rules for an action RPG, a shooter and a side-scroller.
 - [First-person kit](https://artery.wynter.ai/docs/gameplay/first-person.md): Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
+- [Enemies that think](https://artery.wynter.ai/docs/gameplay/enemies.md): Give them eyes, ears and nerve, and let them take turns, use cover and work together.
 - [Keyboard and gamepad](https://artery.wynter.ai/docs/gameplay/input.md): Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
 - [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls.md): Two sticks for vehicles, or one stick and a button for every action.
 - [Stop accidental exits](https://artery.wynter.ai/docs/gameplay/tab-guard.md): Catch a stray Command W or swipe back before it ends a run.
@@ -149,7 +151,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.10.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.11.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

@@ -11,11 +11,11 @@ help:
 # Build every Artery Go pipeline binary into dist/
 pipelines:
     mkdir -p dist
-    go build -o dist/artery-sdk ./pipelines/sdk-pack/main.go
+    go build -trimpath -o dist/artery-sdk ./pipelines/sdk-pack/main.go
     go build -trimpath -o dist/artery-playtest ./pipelines/playtest/main.go
     go build -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
     go build -o dist/artery-music-pack ./pipelines/music-pack/main.go
-    go build -o dist/artery-level-pack ./pipelines/level-pack/main.go
+    go build -trimpath -o dist/artery-level-pack ./pipelines/level-pack/main.go
     (cd pipelines/tex-prep && go build -o ../../dist/artery-tex-prep .)
     go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
     (cd pipelines/art-pack && go build -trimpath -o ../../dist/artery-art .)

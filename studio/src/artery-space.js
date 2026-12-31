@@ -4,7 +4,9 @@
 // Each solid says what it stops: `move`, `sight` and `shot`. Its height decides the rest, so a low
 // table stops feet while eyes and a high throw go over it.
 
-export const LEVEL_SCHEMA = 'artery.level.v2';
+import { WAYS, findDoors, pop, push } from './artery-routes.js';
+
+export const LEVEL_SCHEMA = 'artery.level.v3';
 const BODY_HEIGHT = 1.8;
 const EPS = 1e-7;
 // The steepest climb the core allows (HeightField3D.max_grade_q), and the tallest kerb or ramp side
@@ -13,9 +15,6 @@ const MAX_GRADE = 0.85;
 const STEP_UP = 0.2;
 // A body that slides along walls can cross a ramp's side this far from the line it was planned on.
 const SIDE_ROOM = 0.14;
-// The eight ways out of a grid square, and the bit each has in a node's `ways`
-const WAYS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([dc, dr]) => ({ dc, dr, far: Math.hypot(dc, dr) }));
-
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Two yaw conventions meet in this SDK. The field kit (artery-fps.js, and Three.js cameras) faces -Z
@@ -32,31 +31,43 @@ const boxPlanes = (s) => [
   [0, -1, 0, -s.floor], [0, 1, 0, s.top],
   [0, 0, -1, -s.minZ], [0, 0, 1, s.maxZ],
 ];
-function rampPlanes(r) {
-  const planes = [[0, 1, 0, r.yTop], [0, 0, -1, -r.zMin], [0, 0, 1, r.zMax]];
-  const slope = (run, nx, edge) => {
-    if (run <= 0) return [nx, 0, 0, nx * edge];
-    const k = r.yTop / run, len = Math.hypot(k, 1);
-    return [(nx * k) / len, 1 / len, 0, (nx * k * edge) / len];
+// A ramp climbs along one axis: `climb` holds the four marks where it starts, levels out, starts down
+// and ends, and `across` its two sides. It's solid all the way down.
+const oldRamp = ({ id, x0 = 0, x1 = 0, x2 = 0, x3 = 0, zMin = 0, zMax = 0, yTop }) => ({ id, axis: 'x', climb: [x0, x1, x2, x3], across: [zMin, zMax], base: 0, top: yTop });
+function readRamp(r) {
+  const alongZ = r.axis === 'z', [c0, c1, c2, c3] = r.climb, [lo, hi] = r.across, rise = r.top - r.base;
+  const side = (n, d) => (alongZ ? [n, 0, 0, d] : [0, 0, n, d]);
+  const slope = (run, n, edge) => {
+    const k = run > 0 ? rise / run : 0, len = Math.hypot(k, 1);
+    if (run <= 0) return alongZ ? [0, 0, n, n * edge] : [n, 0, 0, n * edge];
+    const d = (n * k * edge + r.base) / len;
+    return alongZ ? [0, 1 / len, (n * k) / len, d] : [(n * k) / len, 1 / len, 0, d];
   };
-  return [...planes, slope(r.x1 - r.x0, -1, r.x0), slope(r.x3 - r.x2, 1, r.x3)];
+  return {
+    id: r.id, alongZ, c0, c1, c2, c3, lo, hi, base: r.base, top: r.top, rise,
+    minX: alongZ ? lo : c0, maxX: alongZ ? hi : c3, minZ: alongZ ? c0 : lo, maxZ: alongZ ? c3 : hi,
+    xEdges: alongZ ? [lo, hi] : r.climb, zEdges: alongZ ? r.climb : [lo, hi],
+    planes: [[0, 1, 0, r.top], side(-1, -lo), side(1, hi), slope(c1 - c0, -1, c0), slope(c3 - c2, 1, c3)],
+    // Too steep to climb, on the way up from the start and from the end. An end with no length is a
+    // ledge, not a slope.
+    steepUp: c1 > c0 && rise > (c1 - c0) * MAX_GRADE, steepDown: c3 > c2 && rise > (c3 - c2) * MAX_GRADE,
+  };
 }
-const GROUND = [[0, 1, 0, 0]];
 
 export class ArterySpace {
   constructor(level) {
-    if (level?.schema !== LEVEL_SCHEMA) {
+    // v2 files hold the same thing, with ramps only as they were written
+    if (level?.schema !== LEVEL_SCHEMA && level?.schema !== 'artery.level.v2') {
       throw new Error(`Expected ${LEVEL_SCHEMA}, got ${level?.schema}. Compile the level again with artery-level-pack.`);
     }
     this.id = level.id;
     this.grid = level.grid;
     this.cells = level.cells;
     [this.minX, this.minZ, this.maxX, this.maxZ] = level.manifest.boundsXZ;
-    this.ramps = (level.manifest.ramps || []).filter((r) => r.yTop > 0).map((r) => ({
-      ...r, planes: rampPlanes(r), xEdges: [r.x0, r.x1, r.x2, r.x3], zEdges: [r.zMin, r.zMax],
-      // Slopes too steep to climb. An end with no length is a ledge, not a slope.
-      steep: [[r.x0, r.x1], [r.x2, r.x3]].filter(([from, to]) => to > from && r.yTop > (to - from) * MAX_GRADE),
-    }));
+    this.groundY = level.groundY ?? 0;
+    this.ramps = (level.ramps || level.manifest.ramps.map(oldRamp)).map(readRamp);
+    this._sides = [this.ramps.some((q) => !q.alongZ), this.ramps.some((q) => q.alongZ)];
+    this._ground = [[0, 1, 0, this.groundY]];
     this.solids = level.solids.map((s) => ({ ...s, on: true, planes: boxPlanes(s) }));
     this._byId = new Map(this.solids.map((s) => [s.id, s]));
     this._nav = new Map();
@@ -73,15 +84,30 @@ export class ArterySpace {
     }
   }
 
-  // Ground height, the same as nav_sample_height_q in the core.
+  // Ground height. For ramps along X from zero it's the same as nav_sample_height_q in the core.
   floorAt(x, z) {
-    let best = 0;
+    let best = this.groundY;
     for (const r of this.ramps) {
-      if (z < r.zMin || z > r.zMax || x < r.x0 || x > r.x3) continue;
-      const h = x < r.x1 ? r.yTop * (x - r.x0) / (r.x1 - r.x0) : x <= r.x2 ? r.yTop : r.yTop * (r.x3 - x) / (r.x3 - r.x2);
+      const u = r.alongZ ? z : x, v = r.alongZ ? x : z;
+      if (v < r.lo || v > r.hi || u < r.c0 || u > r.c3) continue;
+      const h = u < r.c1 ? r.base + r.rise * (u - r.c0) / (r.c1 - r.c0) : u <= r.c2 ? r.top : r.base + r.rise * (r.c3 - u) / (r.c3 - r.c2);
       if (h > best) best = h;
     }
     return best;
+  }
+
+  // Would moving this way at this spot go up a slope too steep to climb?
+  _tooSteep(x, z, dx, dz) {
+    const y = this.floorAt(x, z);
+    for (const r of this.ramps) {
+      const u = r.alongZ ? z : x, v = r.alongZ ? x : z, du = r.alongZ ? dz : dx;
+      if (v < r.lo || v > r.hi) continue;
+      const up = r.steepUp && du > EPS && u > r.c0 && u < r.c1, down = r.steepDown && du < -EPS && u > r.c2 && u < r.c3;
+      if (!up && !down) continue;
+      const h = up ? r.base + r.rise * (u - r.c0) / (r.c1 - r.c0) : r.base + r.rise * (r.c3 - u) / (r.c3 - r.c2);
+      if (h >= y - EPS) return true;
+    }
+    return false;
   }
 
   // Can feet get from a to b without climbing something too steep or too tall? Heights only change
@@ -90,8 +116,9 @@ export class ArterySpace {
     const dx = bx - ax, dz = bz - az;
     let marks = null, steep = false;
     for (const r of this.ramps) {
-      if (Math.max(ax, bx) < r.x0 - room || Math.min(ax, bx) > r.x3 + room || Math.max(az, bz) < r.zMin || Math.min(az, bz) > r.zMax) continue;
-      if (r.steep.length) steep = true;
+      const wideX = r.alongZ ? 0 : room, wideZ = r.alongZ ? room : 0;
+      if (Math.max(ax, bx) < r.minX - wideX || Math.min(ax, bx) > r.maxX + wideX || Math.max(az, bz) < r.minZ - wideZ || Math.min(az, bz) > r.maxZ + wideZ) continue;
+      if (r.steepUp || r.steepDown) steep = true;
       for (const [edges, from, run] of [[r.xEdges, ax, dx], [r.zEdges, az, dz]]) {
         if (!run) continue;
         for (const edge of edges) {
@@ -103,17 +130,22 @@ export class ArterySpace {
     if (!marks && !steep) return true;
     const at = (marks || [0, 1]).sort((m, n) => m - n);
     const near = Math.min(1e-5 / (Math.hypot(dx, dz) || 1), 0.25);
-    const floor = (t, side = 0) => this.floorAt((t === 1 ? bx : ax + dx * t) + side, t === 1 ? bz : az + dz * t);
+    const floor = (t, sx = 0, sz = 0) => this.floorAt((t === 1 ? bx : ax + dx * t) + sx, (t === 1 ? bz : az + dz * t) + sz);
+    const jumps = (t, before, after, sx, sz) => {
+      const y = floor(t, sx, sz);
+      return y - floor(before, sx, sz) > STEP_UP + EPS || floor(after, sx, sz) - y > STEP_UP + EPS;
+    };
+    // Crossing a ramp's side, the height depends on how far along it you are
+    const besideX = room && dz && this._sides[0], besideZ = room && dx && this._sides[1];
     for (let i = 0; i < at.length; i++) {
       const t = at[i], before = Math.max(0, t - near), after = Math.min(1, t + near);
-      for (let side = 0; side < (room && dz ? 3 : 1); side++) {
-        const off = side === 0 ? 0 : side === 1 ? room : -room, y = floor(t, off);
-        if (y - floor(before, off) > STEP_UP + EPS || floor(after, off) - y > STEP_UP + EPS) return false;
-      }
+      if (jumps(t, before, after, 0, 0)) return false;
+      if (besideX && (jumps(t, before, after, room, 0) || jumps(t, before, after, -room, 0))) return false;
+      if (besideZ && (jumps(t, before, after, 0, room) || jumps(t, before, after, 0, -room))) return false;
       if (!steep || i + 1 === at.length || at[i + 1] - t < near * 4) continue;
       // Between two marks the ground is straight, or bends upward where two ramps meet
-      const end = at[i + 1] - near, back = Math.max(after, end - Math.max(near * 2, (at[i + 1] - t) * 0.01));
-      if (end > back && floor(end) - floor(back) > Math.abs(dx) * (end - back) * MAX_GRADE + EPS) return false;
+      const end = at[i + 1] - near;
+      if (this._tooSteep(ax + dx * end, az + dz * end, dx, dz)) return false;
     }
     return true;
   }
@@ -186,7 +218,7 @@ export class ArterySpace {
       const at = this._enter(planes, from, to, radius);
       if (at < t) { t = at; solid = owner; plane = this._plane; }
     };
-    test(GROUND, null);
+    test(this._ground, null);
     for (const r of this.ramps) test(r.planes, null);
     for (const s of this.solids) if (s.on && s[rule]) test(s.planes, s);
     if (t > 1) return null;
@@ -214,10 +246,11 @@ export class ArterySpace {
   // Can a body walk straight there?
   clearWalk(a, b, radius = 0.27) {
     if (!this._climbs(a.x, a.z, b.x, b.z, SIDE_ROOM)) return false;
-    let low = 0, high = 0;
+    let low = this.groundY, high = low;
     if (this.ramps.length) {
       const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2));
       low = Infinity;
+      high = -Infinity;
       for (let i = 0; i <= steps; i++) {
         const y = this.floorAt(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps);
         low = Math.min(low, y);
@@ -261,7 +294,7 @@ export class ArterySpace {
     const cols = Math.ceil((this.maxX - this.minX) / size - EPS), rows = Math.ceil((this.maxZ - this.minZ) / size - EPS);
     const n = cols * rows;
     const g = {
-      radius, size, cols, rows, open: new Uint8Array(n).fill(1), ways: new Uint8Array(n).fill(255), area: new Int32Array(n), drops: null,
+      radius, size, cols, rows, open: new Uint8Array(n).fill(1), ways: new Uint8Array(n).fill(255), area: new Int32Array(n), drops: null, doors: null,
       cost: new Float32Array(n), from: new Int32Array(n), stamp: new Uint32Array(n), run: 0, heap: [],
       x: (i) => this.minX + (i % cols + 0.5) * size,
       z: (i) => this.minZ + (Math.floor(i / cols) + 0.5) * size,
@@ -290,9 +323,11 @@ export class ArterySpace {
     };
     const reach = size + SIDE_ROOM;
     for (const r of this.ramps) {
-      for (const x of new Set(r.xEdges)) this._nodesIn(g, x, r.zMin, x, r.zMax, reach, step);
-      for (const z of r.zEdges) this._nodesIn(g, r.x0, z, r.x3, z, reach, step);
-      for (const [from, to] of r.steep) this._nodesIn(g, from, r.zMin, to, r.zMax, reach, step);
+      for (const x of new Set(r.xEdges)) this._nodesIn(g, x, r.minZ, x, r.maxZ, reach, step);
+      for (const z of new Set(r.zEdges)) this._nodesIn(g, r.minX, z, r.maxX, z, reach, step);
+      for (const [steep, from, to] of [[r.steepUp, r.c0, r.c1], [r.steepDown, r.c2, r.c3]]) {
+        if (steep) this._nodesIn(g, ...(r.alongZ ? [r.lo, from, r.hi, to] : [from, r.lo, to, r.hi]), reach, step);
+      }
     }
     this._nav.set(key, g);
     return g;
@@ -309,7 +344,7 @@ export class ArterySpace {
   _refresh(g, s) {
     if (!s.move) return;
     this._nodesIn(g, s.minX, s.minZ, s.maxX, s.maxZ, g.radius, (i) => { g.open[i] = this._depth(g.x(i), g.z(i), g.radius, true) === 0 ? 1 : 0; });
-    g.drops = null;
+    g.drops = g.doors = null;
   }
 
   // Number the areas you can walk around in freely, and note the ledges that lead from one down to
@@ -378,6 +413,16 @@ export class ArterySpace {
   // The first path for a size of body builds its grids. Do that while the level loads instead.
   prepare(radius = 0.27) {
     for (const size of this._sizes(radius)) this._areas(this._graph(radius, size));
+    this._doors(this._graph(radius, this._sizes(radius)[0]));
+  }
+
+  // Doorways only the finest grid can see, as links between the nodes of this one
+  _doors(g) {
+    if (g.doors) return g.doors;
+    const fine = this._graph(g.radius, this._sizes(g.radius).at(-1));
+    this._areas(g);
+    this._areas(fine);
+    return (g.doors = findDoors(g, fine));
   }
 
   // Corners to walk through, ending at the target or the nearest place the body fits. Null when
@@ -396,11 +441,61 @@ export class ArterySpace {
     return null;
   }
 
-  _search(g, from, to, radius, avoid, near) {
+  // Look around on foot: every place a body can walk to, nearest first. `visit` gets the place and
+  // how far the walk is, and returns true to stop there. You get that place back with the corners to
+  // walk through, or null. `through` can close places: they're visited, but nobody walks past them.
+  explore(from, { radius = 0.27, reach = 10, through = null } = {}, visit) {
+    const g = this._graph(radius, this._sizes(radius)[0]), doors = this._doors(g), start = this._entry(g, from, radius);
+    if (start < 0) return null;
+    const run = ++g.run, { cost, stamp, heap } = g, place = { x: 0, z: 0 };
+    heap.length = 0;
+    cost[start] = Math.hypot(g.x(start) - from.x, g.z(start) - from.z);
+    stamp[start] = run;
+    g.from[start] = -1;
+    push(heap, cost[start], start);
+    while (heap.length) {
+      const [f, at] = pop(heap);
+      if (f > cost[at] + 1e-3) continue;
+      place.x = g.x(at);
+      place.z = g.z(at);
+      if (visit(place, f)) {
+        const path = [];
+        // Corners only. Straight runs of nodes say nothing new.
+        for (let i = at, dx = 0, dz = 0; i >= 0; i = g.from[i]) {
+          const up = g.from[i], ux = up < 0 ? 0 : g.x(up) - g.x(i), uz = up < 0 ? 0 : g.z(up) - g.z(i);
+          if (i === at || Math.abs(ux - dx) > EPS || Math.abs(uz - dz) > EPS) path.push({ x: g.x(i), z: g.z(i) });
+          const door = up >= 0 && doors.get(up)?.find((d) => d.to === i);
+          if (door) path.push({ x: door.x, z: door.z });
+          dx = ux;
+          dz = uz;
+        }
+        return { x: g.x(at), z: g.z(at), length: f, path: path.reverse() };
+      }
+      if (through && !through(place, f)) continue;
+      const reachNext = (next, length) => {
+        const c = cost[at] + length;
+        if (c > reach || (stamp[next] === run && c >= cost[next] - 1e-6)) return;
+        cost[next] = c;
+        stamp[next] = run;
+        g.from[next] = at;
+        push(heap, c, next);
+      };
+      this._around(g, at, reachNext);
+      if (doors.size) for (const d of doors.get(at) || []) reachNext(d.to, d.length);
+    }
+    return null;
+  }
+
+  // The node a body standing here walks out from
+  _entry(g, from, radius) {
     let start = this._nearest(g, from, (p) => this.clearWalk(from, p, radius));
     // Pushed into a wall, or beside one. Any way out will do.
     if (start < 0) start = this._nearest(g, from, (p) => this.clearWalk(from, p, 0));
-    if (start < 0) start = this._nearest(g, from, () => true);
+    return start < 0 ? this._nearest(g, from, () => true) : start;
+  }
+
+  _search(g, from, to, radius, avoid, near) {
+    const start = this._entry(g, from, radius);
     if (start < 0) return null;
     this._areas(g);
     const home = g.area[start], drops = g.drops[home];
@@ -414,35 +509,12 @@ export class ArterySpace {
       return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
     };
     heap.length = 0;
-    const push = (f, i) => {
-      let at = heap.push([f, i]) - 1;
-      while (at) {
-        const up = (at - 1) >> 1;
-        if (heap[up][0] <= heap[at][0]) break;
-        [heap[up], heap[at]] = [heap[at], heap[up]];
-        at = up;
-      }
-    };
-    const pop = () => {
-      const top = heap[0], last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let at = 0; ;) {
-          let next = at * 2 + 1;
-          if (next + 1 < heap.length && heap[next + 1][0] < heap[next][0]) next++;
-          if (next >= heap.length || heap[at][0] <= heap[next][0]) break;
-          [heap[next], heap[at]] = [heap[at], heap[next]];
-          at = next;
-        }
-      }
-      return top;
-    };
     cost[start] = 0;
     stamp[start] = run;
     g.from[start] = -1;
-    push(guess(start), start);
+    push(heap, guess(start), start);
     while (heap.length) {
-      const [f, at] = pop();
+      const [f, at] = pop(heap);
       if (at === goal) break;
       if (f > cost[at] + guess(at) + 1e-3) continue;
       this._around(g, at, (next, length) => {
@@ -452,7 +524,7 @@ export class ArterySpace {
         cost[next] = c;
         stamp[next] = run;
         g.from[next] = at;
-        push(c + guess(next), next);
+        push(heap, c + guess(next), next);
       });
     }
     if (stamp[goal] !== run) return null;

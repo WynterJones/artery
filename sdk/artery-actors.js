@@ -1,7 +1,7 @@
 // A metre-scale, +Z-facing biped for Three.js. Anchor props under the hands.
 // Pose samples are absolute so seeking a replay never depends on the last drawn frame.
-export const Action=Object.freeze({READY:0,AIM:1,SWING:2,THROW:3,YIELD:4,BOUND:5,FALL:6})
-const {READY,AIM,SWING,THROW,YIELD,BOUND,FALL}=Action
+export const Action=Object.freeze({READY:0,AIM:1,SWING:2,THROW:3,YIELD:4,BOUND:5,FALL:6,WAVER:7})
+const {READY,AIM,SWING,THROW,YIELD,BOUND,FALL,WAVER}=Action
 // Time, wrist relative to shoulder (XYZ), wrist pitch, chest twist, lean.
 const tracks={
   [READY]:[[0,-.09,-.52,.28,-.48,0,.05]],
@@ -15,7 +15,9 @@ const tracks={
     [1,-.22,.036,.46,0,.22,.12]],
   [YIELD]:[[0,-.28,.36,.08,0,0,.036]],
   [BOUND]:[[0,.174,-.46,-.22,.16,0,.16]],
-  [FALL]:[[0,-.42,-.35,.09,0,0,0]]
+  [FALL]:[[0,-.42,-.35,.09,0,0,0]],
+  // Weapon hanging, free hand up between them and you, weight on the back foot.
+  [WAVER]:[[0,-.17,-.5,.2,-.72,.16,-.13]]
 }
 const smooth=t=>t*t*(3-2*t)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -77,7 +79,7 @@ export function biped(T){
     hand.rotation.set(-pitch,0,0)
     hand.quaternion.premultiply(q)
   }
-  function pose({action=READY,phase=0,recovery=0,release=0,stride=0,walking=0,breath=0,hit=0}={}){
+  function pose({action=READY,phase=0,recovery=0,release=0,stride=0,walking=0,breath=0,hit=0,crouch=0,run=0}={}){
     const values=sampleAction(action,phase)
     if(recovery>0){
       const ready=tracks[READY][0]
@@ -88,17 +90,20 @@ export function biped(T){
     if(action===AIM)phase*=1-smooth(recovery)
     const pulse=action===AIM?Math.sin(Math.PI*release):0
     const gait=walking*Math.sin(stride)
-    pelvis.position.y=.89-.054*Math.abs(gait)+breath*.006
+    // Both knees fold by the same amount, so the feet stay on the floor all the way down.
+    const fold=crouch*.94,drop=.814*(1-Math.cos(fold))+.05*crouch
+    pelvis.position.y=.89-.054*Math.abs(gait)*(1+.5*run)+breath*.006-drop
     pelvis.rotation.y=gait*.11
-    chest.rotation.set(lean+.026*breath-.25*hit,twist-gait*.16,hit*.18,'YXZ')
-    head.rotation.set(-lean*.48+.018*breath,-twist*.78,.028*breath)
+    chest.rotation.set(lean+.026*breath-.25*hit+.3*crouch+.24*run,twist-gait*.16*(1+run),hit*.18,'YXZ')
+    head.rotation.set(-lean*.48+.018*breath-.26*crouch-.18*run,-twist*.78,.028*breath)
     for(const limb of sides){
       const {s,thigh,shin}=limb
       const knee=Math.max(0,-s*gait)*.68
-      thigh.rotation.set(-s*gait*.54-knee*.38-.1+.085*s,0,s*.105)
-      shin.rotation.x=.18+knee
+      thigh.rotation.set(-s*gait*(.54+.3*run)-knee*.38-.1+.085*s-fold,0,s*(.105+.12*crouch))
+      shin.rotation.x=.18+knee*(1+.5*run)+fold*2
       if(s<0)reach(limb,x,y+pulse*.085,z-pulse*.11,pitch+pulse*.31)
       else if(action===YIELD||action===BOUND||action===FALL)reach(limb,-x,y,z,pitch)
+      else if(action===WAVER)reach(limb,.2+.02*Math.sin(breath*9),.21+.02*breath,.4,.35)
       else if(action===AIM)reach(limb,mix(.09,-.33,phase),mix(-.52,-.005,phase),mix(.28,.48,phase),0)
       else reach(limb,.09+.14*Math.abs(twist),-.52+Math.abs(twist)*.61,.26+gait*.16,0)
     }

@@ -35,8 +35,10 @@ const list = (v) => (v === undefined || v === null ? [] : [v].flat());
 //   pad    a standard gamepad button number, or a list
 //   touch  'tap', 'hold' or 'toggle' for an on-screen button
 //   fixed  players can't change it
-export function defineActions({ id, actions }) {
+// `arrows: 'look'` turns the head with the arrow keys instead of walking, for playing without a mouse.
+export function defineActions({ id, arrows = 'move', actions }) {
   if (!id) throw new Error('An action map needs an id');
+  if (arrows !== 'move' && arrows !== 'look') throw new Error(`${id}: arrows can move or look, not ${arrows}`);
   const out = {};
   for (const [name, a] of Object.entries(actions)) {
     if (a.touch && !['tap', 'hold', 'toggle'].includes(a.touch)) throw new Error(`${id}: ${name} has an unknown touch mode, ${a.touch}`);
@@ -46,7 +48,7 @@ export function defineActions({ id, actions }) {
       touch: a.touch || null, touchLabel: a.touchLabel || label.toUpperCase(), fixed: Boolean(a.fixed),
     });
   }
-  const map = Object.freeze({ id, names: Object.freeze(Object.keys(out)), actions: Object.freeze(out) });
+  const map = Object.freeze({ id, arrows, names: Object.freeze(Object.keys(out)), actions: Object.freeze(out) });
   const [first] = findConflicts(map);
   if (first) throw new Error(`${id}: ${first.actions.join(' and ')} both use ${first.input}`);
   return map;

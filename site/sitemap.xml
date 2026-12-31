@@ -34,6 +34,7 @@
   <url><loc>https://artery.wynter.ai/docs/render/2d-movement/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/shaders/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/lighting/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/render/shadows/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/16-bit-look/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/crowds/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panels/</loc><priority>0.6</priority></url>
@@ -45,6 +46,7 @@
   <url><loc>https://artery.wynter.ai/docs/gameplay/juice/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/genre-loops/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/first-person/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/gameplay/enemies/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/input/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/touch-controls/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/tab-guard/</loc><priority>0.6</priority></url>

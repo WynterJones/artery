@@ -13,6 +13,7 @@ Thumbs.db
 node_modules/
 *.log
 _SCRATCH/
+/tmp/
 .bloodline/
 studio/assets/raw_glb/
 studio/assets/qa_previews/

@@ -17,3 +17,7 @@ Check new models under `studio_daylight` first. The dramatic setups hide problem
 ## Shadows
 
 The sun casts one 2048 by 2048 shadow map. Keep the lit area close around the action. Stretching that map over a whole level is what makes shadows blocky.
+
+The map follows the camera in whole shadow pixels, so edges stay still while you move. If you write your own, `lockTexels` in `studio/src/renderer.js` does that part.
+
+For torches and ceiling lamps in a Three.js game, use the [shadow kit](https://artery.wynter.ai/docs/render/shadows/).

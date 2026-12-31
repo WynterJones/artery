@@ -1,7 +1,7 @@
 // Draws the compiled level the game loads over the scene it renders: what's blocked, how tall it is,
 // the way from one unit to another, and whether they can see and shoot each other.
 
-import { ArterySpace } from './artery-space.js?v=5d37b85ff4';
+import { ArterySpace } from './artery-space.js?v=12d19132d5';
 
 const BLOCKED = [1.0, 0.26, 0.18], EDGE = [1.0, 0.55, 0.2], RAMP = [0.3, 0.8, 1.0], ROUTE = [0.29, 0.87, 0.5];
 const SEEN = [0.55, 1.0, 0.6], HIDDEN = [1.0, 0.2, 0.16];
@@ -17,9 +17,10 @@ function boxLines(s) {
 }
 
 function rampLines(r) {
-  const out = [], y = r.yTop + 0.05;
-  for (const z of [r.zMin, r.zMax]) out.push(line(r.x0, 0.05, z, r.x1, y, z, RAMP), line(r.x1, y, z, r.x2, y, z, RAMP), line(r.x2, y, z, r.x3, 0.05, z, RAMP));
-  for (const [x, h] of [[r.x0, 0.05], [r.x1, y], [r.x2, y], [r.x3, 0.05]]) out.push(line(x, h, r.zMin, x, h, r.zMax, RAMP));
+  const out = [], low = r.base + 0.05, top = r.top + 0.05, marks = [[r.c0, low], [r.c1, top], [r.c2, top], [r.c3, low]];
+  const seg = (u0, y0, v0, u1, y1, v1) => (r.alongZ ? line(v0, y0, u0, v1, y1, u1, RAMP) : line(u0, y0, v0, u1, y1, v1, RAMP));
+  for (const v of [r.lo, r.hi]) for (let i = 0; i < 3; i++) out.push(seg(marks[i][0], marks[i][1], v, marks[i + 1][0], marks[i + 1][1], v));
+  for (const [u, y] of marks) out.push(seg(u, y, r.lo, u, y, r.hi));
   return out;
 }
 

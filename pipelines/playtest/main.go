@@ -229,31 +229,59 @@ func keep(dir string, shots []string) ([]string, error) {
 	return files, nil
 }
 
-// Numbers the game reports about its own run. A string called replay comes back separately.
-func numbers(out []string, step string) (map[string]float64, string) {
-	for i := len(out) - 1; i >= 0; i-- {
-		value, ok := strings.CutPrefix(out[i], step+" => ")
-		if !ok {
-			continue
-		}
-		var fields map[string]any
-		if json.Unmarshal([]byte(value), &fields) != nil {
-			return nil, ""
-		}
-		found := map[string]float64{}
-		for k, v := range fields {
-			if n, ok := v.(float64); ok {
-				found[k] = n
-			}
-		}
-		replay, _ := fields["replay"].(string)
-		return found, replay
-	}
-	return nil, ""
+// Numbers the game reports about its own run. The browser cuts a printed value off after a few hundred
+// characters, so a replay is left out here and read back in pieces when it's needed.
+func reportStep(expression string) string {
+	return "eval JSON.stringify(window.__report=(" + expression + "),(_,v)=>typeof v==='string'?undefined:v)"
 }
 
-func reportStep(expression string) string {
-	return "eval JSON.stringify(" + expression + ")"
+const piece, pieces = 240, 64
+
+func replaySteps() (steps []string) {
+	for i := range pieces {
+		steps = append(steps, fmt.Sprintf("eval String(window.__report?.replay??'').slice(%d,%d)", i*piece, (i+1)*piece))
+	}
+	return steps
+}
+
+func printed(out []string, step string) (string, bool) {
+	for i := len(out) - 1; i >= 0; i-- {
+		if value, ok := strings.CutPrefix(out[i], step+" => "); ok {
+			return value, true
+		}
+	}
+	return "", false
+}
+
+func numbers(out []string, step string) (map[string]float64, error) {
+	value, ok := printed(out, step)
+	if !ok || value == "null" || value == "undefined" {
+		return nil, nil // this game doesn't report anything
+	}
+	var fields map[string]any
+	if err := json.Unmarshal([]byte(value), &fields); err != nil {
+		return nil, fmt.Errorf("couldn't read the game's report, keep it to a few short numbers: %.80s", value)
+	}
+	found := map[string]float64{}
+	for k, v := range fields {
+		if n, ok := v.(float64); ok {
+			found[k] = n
+		}
+	}
+	return found, nil
+}
+
+// A replay that doesn't fit is no use, so it's all of it or nothing.
+func replay(out []string) string {
+	var token strings.Builder
+	for _, step := range replaySteps() {
+		part, _ := printed(out, step)
+		token.WriteString(part)
+	}
+	if token.Len() >= piece*pieces {
+		return ""
+	}
+	return token.String()
 }
 
 // One branch, start to finish, in its own session.
@@ -271,7 +299,8 @@ func test(dir, url, view, name string, s scenario, steps []string) evidence {
 		e.Status, e.Failure = "blocked", &failure{Step: "browser", Why: err.Error()}
 		return e
 	}
-	e.Numbers, _ = numbers(r.Out, tail)
+	var unread error
+	e.Numbers, unread = numbers(r.Out, tail)
 	shotsHere := r.Shots
 	if len(r.Fail) > 0 && r.Fail[0].Shot != "" {
 		shotsHere = append(shotsHere, r.Fail[0].Shot)
@@ -282,6 +311,10 @@ func test(dir, url, view, name string, s scenario, steps []string) evidence {
 	}
 	if len(r.Fail) > 0 {
 		e.Status, e.Failure = "fail", &failure{Step: r.Fail[0].At, Why: r.Fail[0].Why}
+		return e
+	}
+	if unread != nil {
+		e.Status, e.Failure = "fail", &failure{Step: "report", Why: unread.Error()}
 		return e
 	}
 	if shots < 2 || len(r.Shots) != shots {
@@ -353,8 +386,8 @@ func explain(dir, url, view string, s scenario, e *evidence, tries int) {
 		}
 	}
 	tail := reportStep(s.Report)
-	if r, err := play(url, view, append(steps, tail)); err == nil {
-		_, e.Failure.Replay = numbers(r.Out, tail)
+	if r, err := play(url, view, slices.Concat(steps, []string{tail}, replaySteps())); err == nil {
+		e.Failure.Replay = replay(r.Out)
 		e.Failure.Frames, _ = keep(dir, r.Shots)
 	}
 }
@@ -485,6 +518,16 @@ func load(path string, ai bool) (scenario, []string, error) {
 	}
 	if s.Report == "" {
 		s.Report = defaultReport
+	}
+	for i, step := range s.Setup {
+		if name, ok := strings.CutPrefix(step, "eval @"); ok {
+			// Helpers can live in a file beside the scenario, where they're readable
+			code, err := os.ReadFile(filepath.Join(filepath.Dir(path), name))
+			if err != nil {
+				return s, nil, err
+			}
+			s.Setup[i] = "eval " + strings.TrimSpace(string(code))
+		}
 	}
 	if s.Setup, err = expand(s.Setup); err != nil {
 		return s, nil, err

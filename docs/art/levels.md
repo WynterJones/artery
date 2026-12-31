@@ -18,6 +18,8 @@ summary: Describe floors, walls and zones in JSON, then compile one file that ev
 artery-level-pack --in yard.level.json --out yard.alevel.json
 ```
 
+Name the output `.js` and you get a module to import, with no loading step. Add `-slim` when you ship, to leave out the cells only Studio draws.
+
 Load the compiled file with [`ArterySpace`](/docs/core/level-space/). Feet, eyes, bullets, the camera and pathfinding all read the same walls from it, so they can't disagree about what's solid.
 
 ## Bounds and cells
@@ -25,6 +27,17 @@ Load the compiled file with [`ArterySpace`](/docs/core/level-space/). Feet, eyes
 `boundsXZ` is `minX, minZ, maxX, maxZ` in meters. The grid starts at your minimum corner, wherever that is, so you can move a whole level and keep every cell. Cells are 1 meter unless you set `cellSize`.
 
 The core's own [path field](/docs/core/navigation/) holds 64 by 32 cells of 1 meter. The packer tells you when a level is too big for it. `ArterySpace` has no such limit.
+
+## Ramps and basements
+
+```json
+"groundY": -3.3,
+"ramps": [{ "id": "stairs", "axis": "z", "climb": [-16, -10, 40, 40], "across": [-9, 9], "yTop": 0 }]
+```
+
+`groundY` is the height of the lowest floor, so a cellar can sit below zero. `climb` marks where a ramp starts, levels out, starts down and ends, along `x` or `z`. `across` is its two sides. Write one wide ramp for a whole upstairs floor, as here.
+
+The older `x0` to `x3` with `zMin` and `zMax` still works for a ramp along `x`.
 
 ## Obstacles
 

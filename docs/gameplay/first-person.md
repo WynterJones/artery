@@ -2,7 +2,7 @@
 title: First-person kit
 summary: Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
 ---
-Four files that work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
+These work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
 
 | File | What you get |
 | --- | --- |
@@ -10,6 +10,8 @@ Four files that work together or alone. Units are meters, up is `+Y` and yaw zer
 | `artery-space.js` | The [level](/docs/core/level-space/) it all happens in |
 | `artery-actors.js` | Jointed bodies with aim, swing, throw and fall poses |
 | `artery-viewmodel.js` | Gloved hands holding a pistol |
+| `artery-mind.js` | [Enemies](/docs/gameplay/enemies/) that notice you, hide, search and lose their nerve |
+| `artery-shadows.js`, `artery-impacts.js` | [Shadows and bullet marks](/docs/render/shadows/) |
 
 ## Walk around a level
 
@@ -55,6 +57,8 @@ const { attack } = threats({
 ```
 
 An enemy who sees you winds up for `wind` seconds before the attack lands. The aim locks partway through, so a sidestep works, and breaking sight cancels it. With no sight of you, they [walk around](/docs/core/level-space/#chase-someone) until they have it.
+
+Give an enemy a `mind` from a [squad](/docs/gameplay/enemies/) and the squad does the walking, picks whose turn it is and stops an attack when someone loses their nerve.
 
 [`warnThreat`](/docs/audio/sound-effects/#warn-the-player) plays the sound and tells your HUD which way to point.
 

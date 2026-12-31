@@ -30,6 +30,7 @@ It opens a fresh browser session for each branch of your game and plays it. This
 | `click`, `press`, `wait` | A click, a key press, or a wait for time or an element |
 | `expect` | Fails the branch when it isn't true |
 | `shot name` | Takes a picture. Each branch needs at least two |
+| `eval @stage.js` | In `setup` only. Runs a file next to the scenario, for helpers too long to read in JSON |
 
 ## When something fails
 

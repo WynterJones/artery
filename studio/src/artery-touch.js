@@ -111,6 +111,21 @@ function bindButton(input, btn, name, mode) {
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(event, up);
 }
 
+// For a button of your own, like Pause. A click never comes from a second finger while the first is on
+// the stick, so touches count when they land. The mouse and keyboard still click.
+export function onPress(btn, fn) {
+  let landed = false;
+  btn.addEventListener('pointerdown', (e) => {
+    landed = e.pointerType === 'touch';
+    if (landed) fn(e);
+  });
+  // The click that follows a touch has already been counted. One from the keyboard has no detail.
+  btn.addEventListener('click', (e) => {
+    if (!landed || !e.detail) fn(e);
+    landed = false;
+  });
+}
+
 export function mountTwinStick(input, container) {
   styles();
   const deck = document.createElement('div');

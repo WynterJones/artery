@@ -33,6 +33,8 @@ audio.playAt('footstep', { x: enemy.x, z: enemy.z }, { source: enemy.id, occlude
 
 `playAt` places a sound around the player's head, for first and third person. Pass `occluded` when a wall is in the way and it's muffled. Yaw zero faces `-Z`.
 
+Have a mixer of your own? `placeSound(ear, source)` in `artery-ear.js` returns just the `pan`, `gain`, `angle` and `distance`, with no audio library.
+
 ## Warn the player
 
 ```js

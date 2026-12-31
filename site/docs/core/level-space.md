@@ -22,8 +22,11 @@ Compile the file with the [level packer](https://artery.wynter.ai/docs/art/level
 | `sweep(from, to, { radius, rule })` | The first thing a bullet or thrown object touches, or `null` |
 | `camera(subject, wanted, radius)` | Where a chase camera fits |
 | `findPath(from, to, radius)` | The corners to walk through, or `null` |
+| `explore(from, { radius, reach }, visit)` | Shows you every spot a body can walk to, nearest first. Return `true` to pick one and get the way there |
 | `setSolid(id, on)` | Opens a door or breaks a crate, for all of the above |
 | `prepare(radius)` | Builds the route grids for one size of body. Call it while the level loads |
+
+Files compiled for SDK 0.10 still load. Older SDKs can't read new ones, and say so.
 
 Feet step onto anything up to 20 cm high and climb slopes of up to 40 degrees. Taller than that needs a ramp, though anyone can jump down.
 
@@ -46,6 +49,8 @@ if (chase.step(enemy, player, 1 / 60) === Pursuit.BLOCKED) holdPosition(enemy);
 ```
 
 It walks straight when it can and around corners when it can't. The route leaves room for the body, so a wide enemy won't try a narrow gap. Give a doorway at least 15 cm more than the widest body that should use it. If something the level doesn't know about is in the way, it tries wider detours. After three that go nowhere it says `BLOCKED`, and your game picks something else to do.
+
+For a whole group that notices, hides and takes turns, use a [squad](https://artery.wynter.ai/docs/gameplay/enemies/).
 
 ## Which way is forward
 

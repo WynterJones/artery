@@ -261,8 +261,11 @@ Compile the file with the [level packer](https://artery.wynter.ai/docs/art/level
 | `sweep(from, to, { radius, rule })` | The first thing a bullet or thrown object touches, or `null` |
 | `camera(subject, wanted, radius)` | Where a chase camera fits |
 | `findPath(from, to, radius)` | The corners to walk through, or `null` |
+| `explore(from, { radius, reach }, visit)` | Shows you every spot a body can walk to, nearest first. Return `true` to pick one and get the way there |
 | `setSolid(id, on)` | Opens a door or breaks a crate, for all of the above |
 | `prepare(radius)` | Builds the route grids for one size of body. Call it while the level loads |
+
+Files compiled for SDK 0.10 still load. Older SDKs can't read new ones, and say so.
 
 Feet step onto anything up to 20 cm high and climb slopes of up to 40 degrees. Taller than that needs a ramp, though anyone can jump down.
 
@@ -285,6 +288,8 @@ if (chase.step(enemy, player, 1 / 60) === Pursuit.BLOCKED) holdPosition(enemy);
 ```
 
 It walks straight when it can and around corners when it can't. The route leaves room for the body, so a wide enemy won't try a narrow gap. Give a doorway at least 15 cm more than the widest body that should use it. If something the level doesn't know about is in the way, it tries wider detours. After three that go nowhere it says `BLOCKED`, and your game picks something else to do.
+
+For a whole group that notices, hides and takes turns, use a [squad](https://artery.wynter.ai/docs/gameplay/enemies/).
 
 ### Which way is forward
 
@@ -717,6 +722,69 @@ Check new models under `studio_daylight` first. The dramatic setups hide problem
 
 The sun casts one 2048 by 2048 shadow map. Keep the lit area close around the action. Stretching that map over a whole level is what makes shadows blocky.
 
+The map follows the camera in whole shadow pixels, so edges stay still while you move. If you write your own, `lockTexels` in `studio/src/renderer.js` does that part.
+
+For torches and ceiling lamps in a Three.js game, use the [shadow kit](https://artery.wynter.ai/docs/render/shadows/).
+
+## Shadows and bullet marks
+
+Cast shadows from a torch or a ceiling bulb in Three.js, and leave marks where shots land.
+
+```js
+import { shadowKit } from './artery-shadows.js';
+
+const shadows = shadowKit(THREE, renderer);
+shadows.casts(house);
+shadows.casts(enemy, { moving: true });
+
+const torch = shadows.lamp({ name: 'torch', fov: 60 });
+shadows.receive(wallMaterial, torch);
+
+// every frame, before the scene
+torch.aim(eye, lookingAt);
+shadows.render(scene);
+```
+
+Edges are crisp where something touches the ground and get softer further away. It works on any Three.js material, and a cut-out texture keeps its shape.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `fixed` | For a lamp that stays put. Walls are drawn once, then only people | `false` |
+| `radius` | Size of the bulb in meters. Bigger is softer | `0.05` |
+| `grid` | Shadow squares per meter, for pixel art. 0 is smooth | `0` |
+| `fov`, `far` | How wide and how far it reaches | `70`, `16` |
+| `size` | Pixels along one side of the map | `1024` |
+
+Set `lamp.on = false` to switch one off, and call `shadows.release(enemy)` when you take something out of the scene. Call `shadows.refresh()` after a door opens, so a fixed lamp draws its walls again.
+
+Writing your own shader? Put `torch.glsl` and `torch.uniforms` in it and multiply that lamp's light by `torchShade(worldPosition)`. The name comes from the lamp's `name`.
+
+### Keep it cheap
+
+Every lamp draws its casters again. In our cellar a torch, a bulb and four people take 312 draw calls and still run at 60 frames a second. Only aim the lamps in the room you're in, and mark the ones on the ceiling `fixed`.
+
+Put the torch a hand's width away from the camera. From the camera's own spot, every shadow hides behind the thing that casts it.
+
+### Bullet marks
+
+```js
+import { impactMarks } from './artery-impacts.js';
+
+const marks = impactMarks(THREE, scene);
+const hit = space.sweep(muzzle, end);
+if (hit) marks.hit(hit, { floor: space.floorAt(hit.x, hit.z) });
+
+marks.step(dt);   // every frame
+```
+
+The obstacle's `material` in your [level](https://artery.wynter.ai/docs/art/levels/) picks the look. Brick, concrete, wood and iron come ready, and `looks` adds yours. It keeps 40 marks and 60 flying bits, made once. The oldest goes when a new one needs its place.
+
+Marks glow in the dark unless you pass a `material` that takes light.
+
+### The sun in Studio
+
+Studio's renderer has [its own sun shadow](https://artery.wynter.ai/docs/render/lighting/#shadows).
+
 ## The 16-bit look
 
 Chunky pixels that don't shimmer when a 3D camera turns.
@@ -1086,7 +1154,7 @@ For a flat 2D game, use the [2D stage](https://artery.wynter.ai/docs/render/2d-s
 
 Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
 
-Four files that work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
+These work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
 
 | File | What you get |
 | --- | --- |
@@ -1094,6 +1162,8 @@ Four files that work together or alone. Units are meters, up is `+Y` and yaw zer
 | `artery-space.js` | The [level](https://artery.wynter.ai/docs/core/level-space/) it all happens in |
 | `artery-actors.js` | Jointed bodies with aim, swing, throw and fall poses |
 | `artery-viewmodel.js` | Gloved hands holding a pistol |
+| `artery-mind.js` | [Enemies](https://artery.wynter.ai/docs/gameplay/enemies/) that notice you, hide, search and lose their nerve |
+| `artery-shadows.js`, `artery-impacts.js` | [Shadows and bullet marks](https://artery.wynter.ai/docs/render/shadows/) |
 
 ### Walk around a level
 
@@ -1140,11 +1210,82 @@ const { attack } = threats({
 
 An enemy who sees you winds up for `wind` seconds before the attack lands. The aim locks partway through, so a sidestep works, and breaking sight cancels it. With no sight of you, they [walk around](https://artery.wynter.ai/docs/core/level-space/#chase-someone) until they have it.
 
+Give an enemy a `mind` from a [squad](https://artery.wynter.ai/docs/gameplay/enemies/) and the squad does the walking, picks whose turn it is and stops an attack when someone loses their nerve.
+
 [`warnThreat`](https://artery.wynter.ai/docs/audio/sound-effects/#warn-the-player) plays the sound and tells your HUD which way to point.
 
 ### The other shooter
 
 `ArteryFpsLoop` in the [genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) is a finished wave shooter on a bridge. Use that to start from a working game, and this kit to build your own. They face different ways at yaw zero, so [convert](https://artery.wynter.ai/docs/core/level-space/#which-way-is-forward) if you mix them.
+
+## Enemies that think
+
+Give them eyes, ears and nerve, and let them take turns, use cover and work together.
+
+```js
+import { ArterySquad } from './artery-mind.js';
+
+const squad = new ArterySquad(space, { seed: 7, turns: 2 });
+const mind = squad.add(enemy, { tactic: 'cover', nerve: 0.6 });
+
+// once a step, with the player's eye
+squad.step(1 / 60, { x, y, z, yaw, aiming, low: crouched, lit: 1 });
+```
+
+A mind moves `enemy.x` and `enemy.z` around your [compiled level](https://artery.wynter.ai/docs/core/level-space/). Your game reads the rest and draws it: `mind.look` is the way they face, `mind.low` is crouched, `mind.running` is running and `mind.mood` is what they're up to.
+
+| Mood | What's going on |
+| --- | --- |
+| `calm` | Hasn't noticed anything |
+| `curious` | Saw or heard something, and goes to look |
+| `fight` | Knows where you are |
+| `flank` | Coming round by a way you can't see |
+| `retreat`, `cover` | Running to hide, then down behind something |
+| `hesitate` | Lost their nerve |
+| `search` | Lost you, and checks the places you could be |
+
+### Take turns
+
+```js
+if (mind.ready && squad.takeTurn(mind, windup + 0.2)) startAttack(enemy);
+// when it goes off
+mind.finish();
+```
+
+Only `turns` of them attack at once, and the wait between attacks changes so nobody can learn the beat. An enemy behind the player never starts on top of someone else. The [first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/) does this part for you. Set `enemy.mind = mind`.
+
+### Pick a character
+
+| Setting | What it changes | Default |
+| --- | --- | --- |
+| `tactic` | `hold`, `rush`, `cover` or `flank` | `hold` |
+| `nerve` | How much fear breaks them, 0 to 1 | `0.6` |
+| `breaks` | `freeze`, or `cover` to run and hide | `freeze` |
+| `range` | How close and how far they like to fight, in meters | `[2, 12]` |
+| `notice` | Seconds to notice someone close, lit and straight ahead | `0.3` |
+| `view`, `fov` | How far and how wide they see | `16`, `2.4` |
+| `speed`, `run` | Meters a second | `1.6`, `2.7` |
+| `memory` | Seconds they keep searching | `12` |
+| `within` | `(x, z) => bool`, ground they won't leave | Anywhere |
+
+Crouching halves how fast they notice you. In the dark it takes them three times as long. Pass `lit` from 0 to 1.
+
+### Noise and nerve
+
+```js
+squad.noise(player, 60);        // a gunshot carries 60 meters, a run about 10
+mind.press(0.3);                // a near miss
+if (mind.order()) surrender(enemy);
+squad.remove(mind);             // friends who saw it lose some nerve
+```
+
+Aiming at someone wears them down too. `order()` is true when they give up. Someone braver only falters, and telling them again settles it. An order also starts the fight if they hadn't noticed you.
+
+`mind.alert(at)` starts the fight for one of them, and they shout to the rest. Leave out `at` and they have to go and look for you.
+
+### Same seed, same fight
+
+It never reads a clock or `Math.random`. One seed and one set of inputs always play out the same way, so [replays](https://artery.wynter.ai/docs/gameplay/replays/) and tests can count on it. Give each new attempt its own seed, or players will learn the fight by heart.
 
 ## Keyboard and gamepad
 
@@ -1184,6 +1325,8 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 | `reset` | `Backspace` | View or Share |
 
 `WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+
+In a first-person game, pass `arrows: 'look'` to `defineActions`. The arrows then fill `aimStick`, so someone without a mouse can still look around.
 
 `reset` has a key of its own, so reaching for reload can't restart a match.
 
@@ -1235,6 +1378,8 @@ input.beginRebind('reload', (code, cancelled, conflict) => {
 
 The next key they press is saved, unless something else has it. Then nothing changes and `conflict` names the owner. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
 
+Clicking anywhere else on the page calls the change off. Call `cancelRebind()` when your key list closes, or the next key they press in the game is taken for an answer.
+
 ### Rumble
 
 ```js
@@ -1274,6 +1419,16 @@ You get a walking stick and a button for every action in the [map](https://arter
 | `toggle` | On until it's tapped again, for aiming and crouching |
 
 Looking around stays with your game. Read drags on the open part of the screen, and follow one finger by its `pointerId` so the stick doesn't turn the camera.
+
+### Your own buttons
+
+A browser only sends a click for the first finger. If Pause waits for one, it won't work while a thumb is on the stick. `onPress` counts a touch when it lands, and still answers the mouse and keyboard.
+
+```js
+import { onPress } from './artery-touch.js';
+
+onPress(document.getElementById('pause'), pause);
+```
 
 ### Check on a real phone
 
@@ -1322,6 +1477,8 @@ const saves = new ArterySaveManager({
 saves.state.campaign.activeStage = 2;
 saves.markDirty('stage');
 ```
+
+Pass `defaults` for your own fields, like `defaults: { best: 0 }`. A new player starts with them, and a field you add later shows up in old saves too.
 
 Change `state`, then call `markDirty()`. Writes wait 320 ms so a busy fight saves once, not fifty times. Leaving the page saves right away.
 
@@ -1492,6 +1649,12 @@ A missing or damaged part is refused, and `replay.lastError` says why. So is a r
 
 Record every playtest. When something goes wrong, keep the token with the report and you can watch the same mistake as often as you need.
 
+```js
+const soFar = replay.snapshot(tick, engine.checksum());
+```
+
+`snapshot` gives you the token without stopping, so a player can send a report and keep playing.
+
 # Audio and Dialogue
 
 Effects, adaptive music, voices and scenes.
@@ -1530,6 +1693,8 @@ audio.playAt('footstep', { x: enemy.x, z: enemy.z }, { source: enemy.id, occlude
 ```
 
 `playAt` places a sound around the player's head, for first and third person. Pass `occluded` when a wall is in the way and it's muffled. Yaw zero faces `-Z`.
+
+Have a mixer of your own? `placeSound(ear, source)` in `artery-ear.js` returns just the `pan`, `gain`, `angle` and `distance`, with no audio library.
 
 ### Warn the player
 
@@ -1972,6 +2137,8 @@ Describe floors, walls and zones in JSON, then compile one file that everything 
 artery-level-pack --in yard.level.json --out yard.alevel.json
 ```
 
+Name the output `.js` and you get a module to import, with no loading step. Add `-slim` when you ship, to leave out the cells only Studio draws.
+
 Load the compiled file with [`ArterySpace`](https://artery.wynter.ai/docs/core/level-space/). Feet, eyes, bullets, the camera and pathfinding all read the same walls from it, so they can't disagree about what's solid.
 
 ### Bounds and cells
@@ -1979,6 +2146,17 @@ Load the compiled file with [`ArterySpace`](https://artery.wynter.ai/docs/core/l
 `boundsXZ` is `minX, minZ, maxX, maxZ` in meters. The grid starts at your minimum corner, wherever that is, so you can move a whole level and keep every cell. Cells are 1 meter unless you set `cellSize`.
 
 The core's own [path field](https://artery.wynter.ai/docs/core/navigation/) holds 64 by 32 cells of 1 meter. The packer tells you when a level is too big for it. `ArterySpace` has no such limit.
+
+### Ramps and basements
+
+```json
+"groundY": -3.3,
+"ramps": [{ "id": "stairs", "axis": "z", "climb": [-16, -10, 40, 40], "across": [-9, 9], "yTop": 0 }]
+```
+
+`groundY` is the height of the lowest floor, so a cellar can sit below zero. `climb` marks where a ramp starts, levels out, starts down and ends, along `x` or `z`. `across` is its two sides. Write one wide ramp for a whole upstairs floor, as here.
+
+The older `x0` to `x3` with `zMin` and `zMax` still works for a ramp along `x`.
 
 ### Obstacles
 
@@ -2251,6 +2429,7 @@ It opens a fresh browser session for each branch of your game and plays it. This
 | `click`, `press`, `wait` | A click, a key press, or a wait for time or an element |
 | `expect` | Fails the branch when it isn't true |
 | `shot name` | Takes a picture. Each branch needs at least two |
+| `eval @stage.js` | In `setup` only. Runs a file next to the scenario, for helpers too long to read in JSON |
 
 ### When something fails
 
@@ -2435,9 +2614,9 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.10.0, with every file and what it gives you.
+Version 0.11.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the first-person kit, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -2451,23 +2630,28 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-clock.js` | `ArteryFixedClock` | [Fixed step](https://artery.wynter.ai/docs/core/fixed-step/) |
 | `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](https://artery.wynter.ai/docs/render/crowds/) |
 | `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |
+| `artery-ear.js` | `placeSound`, also in `artery-audio.js` | [Sounds with a direction](https://artery.wynter.ai/docs/audio/sound-effects/#sounds-with-a-direction) |
 | `artery-fps.js` | `locomotion`, `firearm`, `threats` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |
 | `artery-loader.js` | `ArteryBootLoader` | [Loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) |
 | `artery-loops.js` | `ArteryRpgLoop`, `ArteryFpsLoop`, `ArterySideScrollerLoop` | [Genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) |
+| `artery-mind.js` | `ArterySquad`, `ArteryMind`, `Mood`, `Tactic` | [Enemies that think](https://artery.wynter.ai/docs/gameplay/enemies/) |
 | `artery-music.js` | `ArteryMusicDirector` | [Music](https://artery.wynter.ai/docs/audio/adaptive-music/) |
 | `artery-net.js` | `ArteryNetRoom`, `renderQrSvg` | [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) |
 | `artery-perf.js` | `ArteryFrameHealth` | [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) |
 | `artery-pixel.js` | `loadPixelArt`, `pixelTexture`, `pixelQuad`, `contactShadow` | [Pixel art](https://artery.wynter.ai/docs/art/textures/#pixel-art) |
 | `artery-replay.js` | `ArteryReplayRecorder` | [Replays](https://artery.wynter.ai/docs/gameplay/replays/) |
+| `artery-routes.js` | Route search, used by `artery-space.js` | [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space/) |
 | `artery-save.js` | `ArterySaveManager`, `SaveStatus` | [Saves](https://artery.wynter.ai/docs/gameplay/saves/) |
+| `artery-shadows.js` | `shadowKit` | [Shadows](https://artery.wynter.ai/docs/render/shadows/) |
 | `artery-snes-shader.js` | `computeArterySnesFboSize`, `GLSL_ARTERY_SNES_POST_SNIPPET` | [16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) |
 | `artery-space.js` | `ArterySpace`, `ArteryPursuer`, `loopToFieldYaw` | [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space/) |
 | `artery-systems.js` | `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Ranks and profiles](https://artery.wynter.ai/docs/gameplay/ranks-and-profiles/) |
-| `artery-touch.js` | `mountTwinStick`, `mountActionDeck`, used by the input module | [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls/) |
+| `artery-touch.js` | `onPress`, `mountTwinStick`, `mountActionDeck` | [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls/) |
 | `artery-viewmodel.js` | `pistolRig` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `glb-rig.js` | `loadRiggedGlb`, `parseGlbBuffer` | [Load a model](https://artery.wynter.ai/docs/characters/load-models/) |
 | `howler.js` | Howler 2.2.4, used by the audio module | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |

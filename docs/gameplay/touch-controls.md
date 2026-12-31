@@ -32,6 +32,16 @@ You get a walking stick and a button for every action in the [map](/docs/gamepla
 
 Looking around stays with your game. Read drags on the open part of the screen, and follow one finger by its `pointerId` so the stick doesn't turn the camera.
 
+## Your own buttons
+
+A browser only sends a click for the first finger. If Pause waits for one, it won't work while a thumb is on the stick. `onPress` counts a touch when it lands, and still answers the mouse and keyboard.
+
+```js
+import { onPress } from './artery-touch.js';
+
+onPress(document.getElementById('pause'), pause);
+```
+
 ## Check on a real phone
 
 - Thumbs cover the bottom corners, so keep health and ammo out of them.

@@ -73,7 +73,8 @@ export function firearm({capacity=15,reloadTime=1.2,interval=.24,flashTime=.13,s
 
 // The caller defines the actor states, visibility, pathing and release effects.
 // Running out of sight cancels the tell. Aim locks before impact to allow evasion.
-export function threats({profile,sight,move,seek=()=>{},warn=()=>{},release}){
+// Give an actor a `mind` and its squad (artery-mind.js) does the walking and says who may attack when.
+export function threats({profile,sight,move,seek=()=>{},warn=()=>{},release,mind=(g,a)=>a.mind??null}){
   function intercept(a,eye){
     a.aim=bearing(a,eye)
     a.targetX=eye.x;a.targetZ=eye.z
@@ -84,7 +85,22 @@ export function threats({profile,sight,move,seek=()=>{},warn=()=>{},release}){
     if(a.state!==state.ACTIVE&&a.state!==state.WIND)return
     const beat=profile(a),dist=Math.hypot(a.x-eye.x,a.z-eye.z)
     const sees=sight(g,eye,a)
+    const m=mind(g,a)
     a.delay-=dt
+    if(m){
+      if(a.state===state.ACTIVE){
+        if(a.delay>0||dist>beat.reach||!sees||!m.squad.takeTurn(m,beat.wind+.2))return
+        a.state=state.WIND;a.delay=beat.wind
+        intercept(a,eye)
+        warn(g,a,beat)
+        return
+      }
+      // Losing their nerve stops the attack, whatever stage it's at.
+      if(m.shaken||m.turn<=0){
+        m.turn=0;a.state=state.ACTIVE;a.delay=Math.max(.18,beat.rest*.3)
+        return
+      }
+    }
     if(a.state===state.ACTIVE){
       if(!sees){
         seek(g,a,eye,dt)
@@ -101,14 +117,17 @@ export function threats({profile,sight,move,seek=()=>{},warn=()=>{},release}){
       return
     }
     if(!sees){
+      if(m)m.turn=0
       a.state=state.ACTIVE;a.delay=.18
       return
     }
     // Track briefly, then commit. A sidestep after the tell evades the attack.
     if(a.delay>beat.wind*.62)intercept(a,eye)
     if(a.delay>0)return
-    a.state=state.ACTIVE;a.delay=beat.rest
+    // The tell never changes length. The wait between them does, so a fight can't be learned by heart.
+    a.state=state.ACTIVE;a.delay=beat.rest*(m?.9+m.squad.rand()*.35:1)
     a.release=.19;a.since=0
+    m?.finish()
     release(g,a,eye,beat,dist)
   }
   return {attack, firstMove:a=>profile(a).start,

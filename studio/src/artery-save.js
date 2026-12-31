@@ -118,9 +118,10 @@ function unseal(raw) {
 export class ArterySaveManager {
   // schemaVersion and migrations are for your own changes to the save. migrations[1] takes a
   // version 1 payload and returns version 2. storage takes anything with getItem and setItem.
+  // defaults is what a new player starts with, added to the fields every save has.
   constructor({
     gameId = 'artery-game', debounceMs = 320, onSavePulse = null, onSaveError = null,
-    schemaVersion = 1, migrations = {}, storage = null,
+    schemaVersion = 1, migrations = {}, storage = null, defaults = {},
   } = {}) {
     this.gameId = gameId;
     this.storageKey = `artery_save_v1_${gameId}`;
@@ -131,6 +132,7 @@ export class ArterySaveManager {
     this.schemaVersion = schemaVersion;
     this.migrations = migrations;
     this._storage = storage;
+    this._starting = defaults;
     this._timer = null;
     this._ready = false;
     this._dirty = false;
@@ -165,7 +167,7 @@ export class ArterySaveManager {
   }
 
   _defaults() {
-    return { ...createDefaultSavePayload(this.gameId), schemaVersion: this.schemaVersion };
+    return { ...withDefaults(createDefaultSavePayload(this.gameId), structuredClone(this._starting)), schemaVersion: this.schemaVersion };
   }
 
   load() {

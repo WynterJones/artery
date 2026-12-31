@@ -117,3 +117,33 @@ func TestBadLevelsAreRefused(t *testing.T) {
 		t.Fatalf("accepted a misspelled field: %v", err)
 	}
 }
+
+func TestGroundBelowZeroAndRampsAlongZ(t *testing.T) {
+	low := 2.0
+	lvl := LevelManifest{
+		ID: "stairs", BoundsXZ: [4]float64{-4, -12, 4, 8}, GroundY: -3,
+		Ramps:     []RampSpec{{ID: "house", Axis: "z", Climb: []float64{-6, 0, 8, 8}, Across: []float64{-4, 4}, YTop: 0}},
+		Obstacles: []ObstacleSpec{{ID: "up", MinX: 1, MinZ: 2, MaxX: 2, MaxZ: 3, Height: &low}, {ID: "down", MinX: 1, MinZ: -9, MaxX: 2, MaxZ: -8, Height: &low}},
+	}
+	got, err := compile(lvl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Solids[0].Floor != 0 || got.Solids[1].Floor != -3 {
+		t.Fatalf("props should stand on their own floor, got %v and %v", got.Solids[0].Floor, got.Solids[1].Floor)
+	}
+	if h := groundAt(got.Ramps, got.GroundY, 0, -3); h != -1.5 {
+		t.Fatalf("half way down should be -1.5, got %v", h)
+	}
+	for name, r := range map[string]RampSpec{
+		"no axis":          {Climb: []float64{0, 1, 2, 3}, Across: []float64{0, 1}, YTop: 1},
+		"three marks":      {Axis: "z", Climb: []float64{0, 1, 2}, Across: []float64{0, 1}, YTop: 1},
+		"both ways":        {Axis: "z", Climb: []float64{0, 1, 2, 3}, Across: []float64{0, 1}, X3: 2, YTop: 1},
+		"below the ground": {Axis: "z", Climb: []float64{0, 1, 2, 3}, Across: []float64{0, 1}, YTop: -4},
+	} {
+		lvl.Ramps = []RampSpec{r}
+		if _, err := compile(lvl); err == nil {
+			t.Errorf("%s should be refused", name)
+		}
+	}
+}
