@@ -1,10 +1,10 @@
 {
-  "engineVersion": "0.8.0",
+  "engineVersion": "0.9.0",
   "modules": {
     "artery-2d.js": "d2e914d2f25a",
     "artery-anim.js": "88674aa32000",
     "artery-audio.js": "4543c1399e27",
-    "artery-boot-cards.js": "574034184ee4",
+    "artery-boot-cards.js": "5bb149b0ae38",
     "artery-clips.js": "62b9e3ced43c",
     "artery-cull.js": "2d703e427fd6",
     "artery-dialogue.js": "3555cf0fcfcb",
@@ -12,14 +12,20 @@
     "artery-html.js": "6aaa5ffd0009",
     "artery-input.js": "fa468047b53c",
     "artery-juice.js": "aed9c678a853",
-    "artery-loader.js": "8bdfac9e1e41",
+    "artery-loader.js": "37254950ef07",
     "artery-loops.js": "d591e41968b6",
     "artery-music.js": "01c3ef39f2ba",
     "artery-net.js": "db744d2b69ff",
     "artery-snes-shader.js": "d1be4cbabda9",
     "artery-systems.js": "06e503e35821",
+    "cards/artery-mark-68df9de78d.webp": "68df9de78da1",
+    "cards/artery-tall-68344665ea.webp": "68344665ea5f",
+    "cards/artery-wide-6ddd1a398a.webp": "6ddd1a398ae5",
+    "cards/wynter-mark-ba80bc671e.webp": "ba80bc671ee7",
+    "cards/wynter-tall-44b396f885.webp": "44b396f88514",
+    "cards/wynter-wide-5d4daa5896.webp": "5d4daa5896d6",
     "glb-rig.js": "b9a00a4023bb",
     "howler.js": "b5962c6ae174",
-    "index.js": "c402be60bf46"
+    "index.js": "d8b3d03a16ee"
   }
 }

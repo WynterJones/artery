@@ -20,7 +20,7 @@ Run any tool with `--help` to see all its options.
 | Command | What it does |
 | --- | --- |
 | `artery-sdk init` | [Starts a new game](/docs/start/new-game/). `--2d` for a 2D one |
-| `artery-sdk sync` | [Copies in the newest modules](/docs/ship/update-sdk/) |
+| `artery-sdk sync` | [Copies in the newest modules and title card art](/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited |
 
 ## Art

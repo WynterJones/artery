@@ -2,23 +2,23 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=a3c4c8428f';
-import { ArteryAudioDirector } from './artery-audio.js?v=a3c4c8428f';
-import { ArteryRenderer } from './renderer.js?v=a3c4c8428f';
-import { mountArteryStudioUI } from './studio-ui.js?v=a3c4c8428f';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=a3c4c8428f';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=a3c4c8428f';
+import { ArteryBloodEngine } from './blood-bridge.js?v=fa9453d933';
+import { ArteryAudioDirector } from './artery-audio.js?v=fa9453d933';
+import { ArteryRenderer } from './renderer.js?v=fa9453d933';
+import { mountArteryStudioUI } from './studio-ui.js?v=fa9453d933';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=fa9453d933';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=fa9453d933';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=a3c4c8428f';
-import { ArteryMusicDirector } from './artery-music.js?v=a3c4c8428f';
-import { ArteryInput } from './artery-input.js?v=a3c4c8428f';
-import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=a3c4c8428f';
-import { ArteryBootLoader } from './artery-loader.js?v=a3c4c8428f';
-import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=a3c4c8428f';
-import { MouseLook } from './mouse-look.js?v=a3c4c8428f';
+} from './artery-systems.js?v=fa9453d933';
+import { ArteryMusicDirector } from './artery-music.js?v=fa9453d933';
+import { ArteryInput } from './artery-input.js?v=fa9453d933';
+import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=fa9453d933';
+import { ArteryBootLoader } from './artery-loader.js?v=fa9453d933';
+import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=fa9453d933';
+import { MouseLook } from './mouse-look.js?v=fa9453d933';
 
 const FIXED_DT = 1 / 60;
 
@@ -139,7 +139,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=a3c4c8428f');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=fa9453d933');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {

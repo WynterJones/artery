@@ -2,9 +2,11 @@
 // Eliminates copy-paste drift across Artery Studio and shipped Artery games (`league-of-light`, new slices).
 //
 // Commands:
-//   artery-sdk sync  --sdk <artery/sdk> --target <game/site/src> [--target <studio/src> ...]
-//   artery-sdk check --sdk <artery/sdk> --target <game/site/src>
-//   artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>" [--2d]
+//
+//	artery-sdk sync  --sdk <artery/sdk> --target <game/site/src> [--target <studio/src> ...]
+//	artery-sdk check --sdk <artery/sdk> --target <game/site/src>
+//	Both also cover the title card art. --cards <dir> moves it, --only <a.js,b.js> narrows the modules.
+//	artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>" [--2d]
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -54,84 +57,136 @@ func listSdkModules(sdkDir string) ([]string, error) {
 	return names, nil
 }
 
-func cmdSync(sdkDir string, targets []string, writeLock bool) error {
+// asset is one file a game gets from the SDK.
+type asset struct {
+	name string
+	data []byte
+	dst  string
+}
+
+// sdkAssets lists the modules and title card art a target needs. The art goes beside the source:
+// site/src gets site/assets/brand/cards. only narrows the modules, for a game that isn't on the full SDK.
+func sdkAssets(sdkDir, target, cardsDir string, only []string) ([]asset, error) {
 	mods, err := listSdkModules(sdkDir)
 	if err != nil {
-		return fmt.Errorf("read sdk dir %s: %v", sdkDir, err)
+		return nil, fmt.Errorf("read sdk dir %s: %v", sdkDir, err)
+	}
+	if len(only) > 0 {
+		for _, o := range only {
+			if !slices.Contains(mods, o) {
+				return nil, fmt.Errorf("the SDK has no module called %s", o)
+			}
+		}
+		mods = only
 	}
 	if len(mods) == 0 {
-		return fmt.Errorf("no .js modules found in %s", sdkDir)
+		return nil, fmt.Errorf("no .js modules found in %s", sdkDir)
 	}
-
-	lock := SdkLock{
-		EngineVersion: "0.8.0",
-		Modules:       make(map[string]string, len(mods)),
+	if cardsDir == "" {
+		cardsDir = filepath.Join(target, "..", "assets", "brand", "cards")
 	}
-
-	modBytes := make(map[string][]byte, len(mods))
+	var out []asset
+	add := func(name, dst string) error {
+		b, err := os.ReadFile(filepath.Join(sdkDir, name))
+		if err == nil {
+			out = append(out, asset{name, b, dst})
+		}
+		return err
+	}
 	for _, m := range mods {
-		b, err := os.ReadFile(filepath.Join(sdkDir, m))
+		if err := add(m, filepath.Join(target, m)); err != nil {
+			return nil, err
+		}
+	}
+	cards, err := os.ReadDir(filepath.Join(sdkDir, "cards"))
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cards {
+		if strings.HasSuffix(c.Name(), ".webp") {
+			if err := add(filepath.Join("cards", c.Name()), filepath.Join(cardsDir, c.Name())); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+func cmdSync(sdkDir string, targets []string, cardsDir string, only []string, writeLock bool) error {
+	if writeLock {
+		all, err := sdkAssets(sdkDir, "", "", nil)
 		if err != nil {
 			return err
 		}
-		modBytes[m] = b
-		lock.Modules[m] = sha12(b)
-	}
-
-	if writeLock {
+		lock := SdkLock{EngineVersion: "0.9.0", Modules: map[string]string{}}
+		for _, a := range all {
+			lock.Modules[a.name] = sha12(a.data)
+		}
 		lb, _ := json.MarshalIndent(lock, "", "  ")
 		if err := os.WriteFile(filepath.Join(sdkDir, "sdk-lock.json"), append(lb, '\n'), 0o644); err != nil {
 			return err
 		}
 	}
-
 	for _, t := range targets {
-		if err := os.MkdirAll(t, 0o755); err != nil {
+		assets, err := sdkAssets(sdkDir, t, cardsDir, only)
+		if err != nil {
 			return err
 		}
 		updated := 0
-		for _, m := range mods {
-			dst := filepath.Join(t, m)
-			cur, rErr := os.ReadFile(dst)
-			if rErr == nil && bytes.Equal(cur, modBytes[m]) {
+		keep := map[string]bool{}
+		for _, a := range assets {
+			keep[a.dst] = true
+			if cur, err := os.ReadFile(a.dst); err == nil && bytes.Equal(cur, a.data) {
 				continue
 			}
-			if err := os.WriteFile(dst, modBytes[m], 0o644); err != nil {
+			if err := os.MkdirAll(filepath.Dir(a.dst), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(a.dst, a.data, 0o644); err != nil {
 				return err
 			}
 			updated++
 		}
-		fmt.Printf("OK artery-sdk sync · %d/%d modules synced -> %s\n", updated, len(mods), t)
+		// Repainted cards get a new hashed name, so clear out the ones they replaced.
+		dir := filepath.Dir(assets[len(assets)-1].dst)
+		for _, id := range []string{"wynter", "artery"} {
+			old, _ := filepath.Glob(filepath.Join(dir, id+"-*-??????????.webp"))
+			for _, f := range old {
+				if !keep[f] {
+					if err := os.Remove(f); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		fmt.Printf("OK artery-sdk sync · %d/%d files synced -> %s\n", updated, len(assets), t)
 	}
 	return nil
 }
 
-func cmdCheck(sdkDir string, targets []string) error {
-	mods, err := listSdkModules(sdkDir)
-	if err != nil {
-		return err
-	}
+func cmdCheck(sdkDir string, targets []string, cardsDir string, only []string) error {
 	drift := 0
 	for _, t := range targets {
-		for _, m := range mods {
-			srcB, err := os.ReadFile(filepath.Join(sdkDir, m))
-			if err != nil {
-				return err
-			}
-			dstB, err := os.ReadFile(filepath.Join(t, m))
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "DRIFT missing %s in %s\n", m, t)
-				drift++
-				continue
-			}
-			if !bytes.Equal(srcB, dstB) {
-				fmt.Fprintf(os.Stderr, "DRIFT mismatch %s (%s != %s) in %s\n", m, sha12(srcB), sha12(dstB), t)
-				drift++
+		assets, err := sdkAssets(sdkDir, t, cardsDir, only)
+		if err != nil {
+			return err
+		}
+		bad := 0
+		for _, a := range assets {
+			got, err := os.ReadFile(a.dst)
+			switch {
+			case err != nil:
+				fmt.Fprintf(os.Stderr, "DRIFT missing %s\n", a.dst)
+				bad++
+			case !bytes.Equal(a.data, got):
+				fmt.Fprintf(os.Stderr, "DRIFT mismatch %s (%s != %s)\n", a.dst, sha12(a.data), sha12(got))
+				bad++
 			}
 		}
-		if drift == 0 {
-			fmt.Printf("PASS artery-sdk check · %d modules match SHA-256 lock in %s\n", len(mods), t)
+		if bad == 0 {
+			fmt.Printf("PASS artery-sdk check · %d files match the SDK in %s\n", len(assets), t)
 		}
+		drift += bad
 	}
 	if drift > 0 {
 		return fmt.Errorf("%d SDK drift mismatch(es) detected — run `artery-sdk sync`", drift)
@@ -146,7 +201,9 @@ const main2D = `// A 2D Artery game. The boxes are stand-ins until the art is pa
 // Then import { ART, SCENES } from './data/art-kit.js' and call stage.addScene(SCENES.<id>).
 import { ArteryStage2D, ArteryWalker2D } from './artery-2d.js';
 import { ArteryJuiceDirector } from './artery-juice.js';
+import { ArteryBootLoader } from './artery-loader.js';
 
+const boot = ArteryBootLoader.attach({ title: document.title, brandBasePath: './assets/brand' });
 const world = { w: 2400, h: 900 };
 const FLOOR = 760;
 const platforms = [
@@ -197,7 +254,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-document.getElementById('boot-loader')?.remove();
+await boot.finish('READY');
+`
+
+// main3D opens with the title cards, then hands over an empty scene.
+const main3D = `import { ArteryBootLoader } from './artery-loader.js';
+
+const boot = ArteryBootLoader.attach({ title: document.title, brandBasePath: './assets/brand' });
+// Load your game here and report progress: boot.setProgress(0.5, 'LOADING MODELS');
+await boot.finish('READY');
 `
 
 func cmdInit(sdkDir, outDir, slug, title string, flat bool) error {
@@ -225,11 +290,11 @@ func cmdInit(sdkDir, outDir, slug, title string, flat bool) error {
 	}
 
 	files := map[string]string{
-		"workspace.blood": "Workspace {\n    members: [\"core\", \"wasm\", \"cli\"]\n}\n",
-		"blood-lint.json": "{\n  \"lexicon\": false\n}\n",
+		"workspace.blood":    "Workspace {\n    members: [\"core\", \"wasm\", \"cli\"]\n}\n",
+		"blood-lint.json":    "{\n  \"lexicon\": false\n}\n",
 		"core/package.blood": fmt.Sprintf("Package {\n    name: \"%s_core\"\n}\n", pkgIdent),
 		"wasm/package.blood": fmt.Sprintf("Package {\n    name: \"%s_wasm\"\n    caps: []\n    ffi: Ffi {\n        symbols: [\"game_create\", \"game_step\"]\n    }\n    deps: [\n        Dep { name: \"%s_core\", source: .Path { path: \"../core\" } }\n    ]\n}\n", pkgIdent, pkgIdent),
-		"cli/package.blood": fmt.Sprintf("Package {\n    name: \"%s_cli\"\n    entry: \"%s_cli.main\"\n    deps: [\n        Dep { name: \"%s_core\", source: .Path { path: \"../core\" } }\n    ]\n}\n", pkgIdent, pkgIdent, pkgIdent),
+		"cli/package.blood":  fmt.Sprintf("Package {\n    name: \"%s_cli\"\n    entry: \"%s_cli.main\"\n    deps: [\n        Dep { name: \"%s_core\", source: .Path { path: \"../core\" } }\n    ]\n}\n", pkgIdent, pkgIdent, pkgIdent),
 		"core/src/lib.blood": fmt.Sprintf(`namespace %s_core;
 
 // Deterministic Q16.16 fixed-point Artery game simulation kernel
@@ -342,16 +407,16 @@ art-check:
     <canvas id="gl" aria-label="%s 3D viewport"></canvas>
     <div id="boot-loader" class="artery-boot-loader" role="status" aria-live="off"></div>
   </main>
-  <script type="module" src="./src/index.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
 `, title, slug, title),
 	}
 
+	files["site/src/main.js"] = main3D
 	if flat {
 		files["site/src/main.js"] = main2D
 		files["site/index.html"] = strings.NewReplacer(
-			`src="./src/index.js"`, `src="./src/main.js"`,
 			`3D viewport"></canvas>`, `game view" tabindex="0"></canvas>`,
 			`</head>`, "  <style>body{margin:0;background:#0a0c0e}#gl{display:block;width:100vw;height:100dvh}</style>\n</head>",
 		).Replace(files["site/index.html"])
@@ -364,11 +429,15 @@ art-check:
 		}
 	}
 
-	if err := cmdSync(sdkDir, []string{filepath.Join(outDir, "site", "src")}, false); err != nil {
+	if err := cmdSync(sdkDir, []string{filepath.Join(outDir, "site", "src")}, "", nil, false); err != nil {
 		return err
 	}
 	fmt.Printf("OK artery-sdk init · scaffolded full Bloodlang + Artery v0.5 game workspace -> %s\n", outDir)
 	return nil
+}
+
+func splitList(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })
 }
 
 func main() {
@@ -381,6 +450,8 @@ func main() {
 	sdkDir := fs.String("sdk", "/Users/wynterjones/Work/artery/sdk", "Path to artery/sdk directory")
 	var targets multiFlag
 	fs.Var(&targets, "target", "Target src directory to sync/check (repeatable)")
+	cards := fs.String("cards", "", "Folder for the title card art (default: <target>/../assets/brand/cards)")
+	only := fs.String("only", "", "Comma-separated modules, for a game that isn't on the full SDK")
 	outDir := fs.String("dir", "", "Output directory for init")
 	slug := fs.String("slug", "", "Game slug for init")
 	title := fs.String("title", "", "Game title for init")
@@ -395,14 +466,14 @@ func main() {
 				filepath.Join(filepath.Dir(*sdkDir), "studio", "src"),
 			}
 		}
-		err = cmdSync(*sdkDir, targets, true)
+		err = cmdSync(*sdkDir, targets, *cards, splitList(*only), true)
 	case "check":
 		if len(targets) == 0 {
 			targets = multiFlag{
 				filepath.Join(filepath.Dir(*sdkDir), "studio", "src"),
 			}
 		}
-		err = cmdCheck(*sdkDir, targets)
+		err = cmdCheck(*sdkDir, targets, *cards, splitList(*only))
 	case "init":
 		if *outDir == "" {
 			fmt.Fprintln(os.Stderr, "artery-sdk init requires --dir <path>")

@@ -23,7 +23,8 @@ Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it.
 | `cli/` | A native build, for tests |
 | `site/index.html` | The page your game runs on |
 | `site/src/` | The Artery SDK, copied in and checked by hash |
-| `site/src/main.js` | The playable 2D starter, only with `--2d` |
+| `site/src/main.js` | Plays the [title cards](/docs/ship/boot-cards/) and starts your game. With `--2d` it's a playable platformer |
+| `site/assets/brand/cards/` | The title card art |
 | `_PLANS/game-art.json` | The [art catalog](/docs/art/art-to-game/) |
 | `justfile` | `test`, `verify`, `sync-sdk`, `art` and `art-check` |
 
@@ -40,4 +41,4 @@ python3 -m http.server 4900 --directory site
 - **2D:** edit the `platforms` list in `site/src/main.js`, then read [the 2D stage](/docs/render/2d-stage/).
 - **3D:** start from the closest [genre loop](/docs/gameplay/genre-loops/).
 
-Leave the SDK files alone. Your next sync overwrites them.
+Leave the SDK files and the card art alone. Your next sync overwrites them.

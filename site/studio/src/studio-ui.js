@@ -3,11 +3,11 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=a3c4c8428f';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=a3c4c8428f';
-import { ARTERY_MUSIC_MODES } from './artery-music.js?v=a3c4c8428f';
-import { renderQrSvg, generateRoomCode } from './artery-net.js?v=a3c4c8428f';
-import { ArteryBootCards } from './artery-boot-cards.js?v=a3c4c8428f';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=fa9453d933';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=fa9453d933';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=fa9453d933';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=fa9453d933';
+import { ArteryBootCards } from './artery-boot-cards.js?v=fa9453d933';
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
@@ -981,9 +981,9 @@ export function mountArteryStudioUI({
               <button type="button" id="sd-inp-rst">Default Keys</button>
             </div>
             <div class="sd-filters" style="margin-top:6px;">
-              <button type="button" id="sd-boot-replay">▶ 16-Bit Boot</button>
+              <button type="button" id="sd-boot-replay">▶ Play Intro</button>
               <button type="button" id="sd-boot-pro" class="${isPro ? 'active' : ''}">${isPro ? '★ Pro Active' : '★ Pro Locked'}</button>
-              <button type="button" id="sd-boot-skip" class="${skipBoot && isPro ? 'active' : ''}">${isPro ? (skipBoot ? 'Skip Boot: On' : 'Skip Boot: Off') : 'Skip Boot (Pro)'}</button>
+              <button type="button" id="sd-boot-skip" class="${skipBoot && isPro ? 'active' : ''}">${isPro ? (skipBoot ? 'Skip Intro: On' : 'Skip Intro: Off') : 'Skip Intro (Pro)'}</button>
               <a class="sd-dl-btn" href="https://dl.wynter.ai/artery/artery-studio/Artery-Studio-macOS.zip" style="text-decoration:none;padding:5px 9px;border:1px solid rgba(232,162,58,0.5);color:#fef3c7;font:700 11px/1.2 'Chakra Petch',monospace;">⬇ macOS .app</a>
             </div>
           </div>
@@ -1016,7 +1016,7 @@ export function mountArteryStudioUI({
         });
         $('#sd-boot-skip').addEventListener('click', () => {
           if (!ArteryBootCards.isPremiumUnlocked(systems?.save)) {
-            if (inp && inp.tabGuard) inp.tabGuard._flashShieldToast('★ WYNTER.AI PRO PERK · ENABLE PRO TO SKIP 16-BIT BOOT CARDS');
+            if (inp && inp.tabGuard) inp.tabGuard._flashShieldToast('★ WYNTER.AI PRO PERK · ENABLE PRO TO SKIP THE INTRO');
             return;
           }
           ArteryBootCards.setSkipBootPreference(!ArteryBootCards.getSkipBootPreference(systems?.save), systems?.save);

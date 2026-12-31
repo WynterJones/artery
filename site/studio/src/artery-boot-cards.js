@@ -1,135 +1,135 @@
-// Artery Engine SDK v0.7.0 — 16-Bit SNES / SEGA Console Power-On Intro Title Cards (`artery-boot-cards.js`)
-// Plays an authentic 1993 16-bit console boot bumper sequence while WASM & 3D GLBs stream behind the curtain:
-//   - Card 01 (0.00s - 1.95s): WYNTER.AI — CRT phosphor power-on snap, SNES Mode-7 horizon grid, horizontal
-//     raster-slice interlace lock-in of the official Wynter.ai brand mark, 45° chrome gleam & SPC700 bell arpeggio.
-//   - Card 02 (1.95s - 4.15s): ARTERY ENGINE — SEGA-inspired dual chromatic speed-ribbon collision, official
-//     Artery cyber-heart logo slam, 72-BPM arterial pulse ring, metallic sweep & 2-chord FM synth choir swell.
-//   - Premium Entitlement Gate: Premium users (Wynter.ai Pro / Standalone Desktop App) can toggle `skipBootCards`
-//     in Game Settings to bypass the title cards at 0ms on cold boot, or replay them anytime on demand.
+// Artery title cards: Wynter.ai presents, then Powered by Artery. Every Artery game opens with this pair.
+// They play over the loading screen while the game downloads, so they cost no extra time on a slow
+// connection. The scenes are painted, the logos are the official files laid on top, and both ship in
+// sdk/cards/. `artery-sdk sync` copies them to assets/brand/cards/.
 
 const PREMIUM_STORAGE_KEY = 'artery_premium_v1';
 const SKIP_BOOT_STORAGE_KEY = 'artery_skip_boot_cards_v1';
 const SESSION_BOOT_KEY = 'artery_boot_cards_played_v1';
 
+// Hashed names, so a repaint never fights a cached copy. Changing a file means renaming it here.
+const ART = {
+  wynter: { wide: 'wynter-wide-5d4daa5896.webp', tall: 'wynter-tall-44b396f885.webp', mark: 'wynter-mark-ba80bc671e.webp' },
+  artery: { wide: 'artery-wide-6ddd1a398a.webp', tall: 'artery-tall-68344665ea.webp', mark: 'artery-mark-68df9de78d.webp' },
+};
+
+/** The standard pair. A game can add its own card in the same shape. */
+export const ARTERY_TITLE_CARDS = Object.freeze({
+  wynter: { id: 'wynter', name: 'Wynter.ai', below: 'Presents', motes: 'snow', background: '#020a1c', width: 510, height: 250, ...ART.wynter },
+  artery: { id: 'artery', name: 'Artery', above: 'Powered by', motes: 'embers', background: '#0b0a0c', width: 960, height: 301, ...ART.artery },
+});
+
+const CARD_MS = 2100;
+const ART_WAIT_MS = 1500;
+
 const BOOT_CARDS_CSS = `
+@font-face {
+  font-family: "Artery Card";
+  src: url(data:font/woff;base64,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) format("woff");
+}
 .artery-boot-cards {
   position: fixed;
   inset: 0;
-  z-index: 9990;
-  background: #04050a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   overflow: hidden;
+  background: #020308;
+  color: #fff;
+  outline: 0;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  transition: opacity 220ms ease-out;
+  animation: abcIn 200ms ease-out;
+  transition: opacity 260ms ease-out;
 }
-.artery-boot-cards[hidden] {
-  display: none !important;
-}
-.artery-boot-cards.is-fading {
-  opacity: 0;
-  pointer-events: none;
-}
-.abc-crt-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  background: #04050a;
-}
-.abc-scanlines {
+.artery-boot-cards::backdrop { background: transparent; }
+.artery-boot-cards.is-fading { opacity: 0; }
+.abc-card {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      rgba(0, 0, 0, 0) 0px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.28) 3px,
-      rgba(0, 0, 0, 0.28) 4px
-    ),
-    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.68) 100%);
+  opacity: 0;
+  transition: opacity 300ms ease-out;
 }
-.abc-hud-bar {
+.abc-card.is-on { opacity: 1; }
+.abc-scene {
   position: absolute;
-  left: clamp(14px, 3vw, 32px);
-  right: clamp(14px, 3vw, 32px);
-  bottom: clamp(12px, 2.5vw, 24px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  z-index: 3;
-  font-family: "Chakra Petch", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(226, 232, 240, 0.85);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
 }
-.abc-audio-pill,
-.abc-skip-btn {
-  appearance: none;
-  border: 1px solid rgba(232, 162, 58, 0.48);
-  background: rgba(9, 13, 22, 0.88);
-  color: #f8fafc;
-  font: inherit;
-  letter-spacing: inherit;
-  padding: 7px 12px;
+.abc-motes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.abc-lockup {
+  position: absolute;
+  top: 41%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 2.6dvh, 28px);
+  font: 600 clamp(17px, min(2.3vw, 4dvh), 36px)/1.2 "Artery Card", system-ui, sans-serif;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+.abc-mark {
+  position: relative;
+  width: min(44vw, 74dvh, 640px);
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.6));
+}
+.abc-card[data-card="artery"] .abc-mark { width: min(56vw, 98dvh, 900px); }
+.abc-mark img { display: block; width: 100%; max-width: none; height: auto; }
+.abc-sheen {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--abc-mark) center / 100% 100% no-repeat;
+  mask: var(--abc-mark) center / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.85) 50%, transparent 58%) 160% 0 / 260% 100% no-repeat;
+}
+.abc-skip {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 6px;
+  background: rgba(4, 6, 12, 0.72);
+  color: #fff;
+  font: 600 16px/1 "Artery Card", system-ui, sans-serif;
   cursor: pointer;
-  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
 }
-.abc-audio-pill.is-live {
-  border-color: rgba(198, 240, 60, 0.55);
-  color: #d9f99d;
+.abc-skip:hover { background: rgba(40, 46, 62, 0.86); }
+.abc-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-aspect-ratio: 4/5) {
+  .abc-lockup { font-size: clamp(18px, 5.2vw, 34px); }
+  .abc-mark { width: min(70vw, 560px); }
+  .abc-card[data-card="artery"] .abc-mark { width: min(84vw, 760px); }
 }
-.abc-skip-btn:hover,
-.abc-audio-pill:hover {
-  border-color: #fbbf24;
-  background: rgba(20, 27, 42, 0.95);
+@media (prefers-reduced-motion: no-preference) {
+  .abc-card.is-on .abc-scene { animation: abcPush 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+  .abc-card.is-on .abc-mark { animation: abcLand 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .abc-card.is-on .abc-sheen { animation: abcSheen 900ms 520ms ease-in-out both; }
+  .abc-card.is-on .abc-caption { animation: abcRise 380ms 300ms ease-out both; }
 }
-.abc-dot {
-  width: 7px;
-  height: 7px;
-  background: #fbbf24;
-  box-shadow: 0 0 8px #fbbf24;
-}
-.abc-audio-pill.is-live .abc-dot {
-  background: #c6f03c;
-  box-shadow: 0 0 8px #c6f03c;
-}
+@keyframes abcIn { from { opacity: 0; } }
+@keyframes abcPush { from { transform: scale(1.07); } }
+@keyframes abcLand { from { opacity: 0; transform: scale(1.16); } }
+@keyframes abcSheen { to { background-position: -60% 0; } }
+@keyframes abcRise { from { opacity: 0; transform: translateY(8px); } }
 `;
 
-function loadImgWithFallback(urls) {
-  return new Promise((resolve) => {
-    let idx = 0;
-    const tryNext = () => {
-      if (idx >= urls.length) {
-        resolve(null);
-        return;
-      }
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => {
-        idx++;
-        tryNext();
-      };
-      img.src = urls[idx];
-    };
-    tryNext();
-  });
-}
-
-// ---------- Authentic 16-Bit SPC700 + Genesis YM2612 FM WebAudio Console Synth ----------
+// The opening sounds, synthesized so there is nothing to download.
 class ConsoleBootSynth {
   constructor() {
     this.ctx = null;
@@ -466,7 +466,7 @@ export class ArteryBootCards {
     if (ArteryBootCards.isPremiumUnlocked(saveMgr) && ArteryBootCards.getSkipBootPreference(saveMgr)) {
       return false;
     }
-    // Play once per tab/window session on cold power-on so quick F5 reloads stay snappy
+    // Once per tab, so a reload goes straight to the game
     try {
       if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(SESSION_BOOT_KEY) === '1') {
         return false;
@@ -475,494 +475,172 @@ export class ArteryBootCards {
     return true;
   }
 
+  static isPlaying() {
+    return typeof window !== 'undefined' && Boolean(window.__ARTERY_BOOT_CARDS__);
+  }
+
+  /** Take the cards down, for example when loading failed and the player needs to see why. */
+  static stop() {
+    if (ArteryBootCards.isPlaying()) window.__ARTERY_BOOT_CARDS__.skip();
+  }
+
   static async play(opts = {}) {
     if (typeof document === 'undefined') return;
     if (!opts.force && !ArteryBootCards.shouldAutoPlayOnBoot(opts)) return;
-    try {
-      if (!opts.force && typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem(SESSION_BOOT_KEY, '1');
-      }
-    } catch (_) {}
+    // A second call joins the cards already on screen.
+    if (window.__ARTERY_BOOT_CARDS__) return window.__ARTERY_BOOT_CARDS__.finished;
     const player = new ArteryBootCards(opts);
     window.__ARTERY_BOOT_CARDS__ = player;
-    return player.run();
+    player.finished = player.run().finally(() => { window.__ARTERY_BOOT_CARDS__ = null; });
+    return player.finished;
   }
 
+  /**
+   * opts.cards          ids or card objects, in order. Default: ['wynter', 'artery']
+   * opts.brandBasePath  folder that holds cards/. Default: '/assets/brand'
+   * opts.hold           a card id to stop on until the player skips, for screenshots
+   */
   constructor(opts = {}) {
     this.opts = opts;
-    this.totalSec = 4.15;
-    this.cardSplitSec = 1.95;
-    this.manualTimeSec = typeof opts.holdAtSec === 'number' ? opts.holdAtSec : null;
-    this.done = false;
-    this._resolveRun = null;
+    const base = `${opts.brandBasePath || '/assets/brand'}/cards/`;
+    this.cards = (opts.cards || ['wynter', 'artery']).map((c) => {
+      const card = typeof c === 'string' ? ARTERY_TITLE_CARDS[c] : c;
+      if (!card) throw new Error(`No title card called ${c}`);
+      const at = (file) => (/^(\.{0,2}\/|https:|data:)/.test(file) ? file : base + file);
+      return { ...card, wide: at(card.wide), tall: at(card.tall), mark: at(card.mark) };
+    });
     this.synth = new ConsoleBootSynth();
-    this.wynterImg = null;
-    this.arteryImg = null;
-
-    // Internal crisp 16-bit SNES/Genesis framebuffer (480 x 270 -> integer 4x at 1080p!)
-    this.W = 480;
-    this.H = 270;
-    this._maskCanvas = document.createElement('canvas');
-    this._maskCanvas.width = this.W;
-    this._maskCanvas.height = this.H;
-    this._maskCtx = this._maskCanvas.getContext('2d');
-
-    this._stars = [];
-    let s = 0x9316b170;
-    for (let i = 0; i < 42; i++) {
-      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
-      const x = ((s >>> 0) % 460) + 10;
-      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
-      const y = ((s >>> 0) % 175) + 10;
-      this._stars.push({ x, y, phase: (i * 0.67) % 6.28, bright: (i % 3) + 1 });
-    }
-  }
-
-  seek(sec) {
-    this.manualTimeSec = Math.max(0, Math.min(this.totalSec - 0.02, Number(sec) || 0));
-    if (this.ctx) this._renderFrame(this.manualTimeSec);
-    return this.manualTimeSec;
+    this.current = null;
+    this._closed = new Promise((resolve) => { this._close = resolve; });
   }
 
   skip() {
-    if (this.done) return;
-    this.done = true;
-    if (this.rootEl) {
-      this.rootEl.classList.add('is-fading');
-      setTimeout(() => {
-        if (this.rootEl && this.rootEl.parentNode) this.rootEl.parentNode.removeChild(this.rootEl);
-        this.synth.close();
-        if (this._resolveRun) this._resolveRun();
-      }, 210);
-    } else {
-      this.synth.close();
-      if (this._resolveRun) this._resolveRun();
-    }
+    this.skipped = true;
+    this._close();
   }
 
-  async run() {
+  _build() {
     if (!document.getElementById('artery-boot-cards-css')) {
       const st = document.createElement('style');
       st.id = 'artery-boot-cards-css';
       st.textContent = BOOT_CARDS_CSS;
       document.head.appendChild(st);
     }
+    const make = (tag, className, props = {}) => Object.assign(document.createElement(tag), { className, ...props });
+    const root = make('dialog', 'artery-boot-cards', { id: 'artery-boot-cards', tabIndex: -1, autofocus: true });
+    root.setAttribute('aria-label', 'Opening titles');
+    for (const card of this.cards) {
+      const el = make('section', 'abc-card');
+      el.dataset.card = card.id;
+      el.style.background = card.background;
+      const picture = make('picture', '');
+      picture.append(
+        Object.assign(document.createElement('source'), { media: '(max-aspect-ratio: 4/5)', srcset: card.tall }),
+        make('img', 'abc-scene', { src: card.wide, alt: '', fetchPriority: 'high' }),
+      );
+      const lockup = make('div', 'abc-lockup');
+      const mark = make('div', 'abc-mark');
+      const logo = make('img', '', { src: card.mark, alt: card.name, width: card.width, height: card.height, fetchPriority: 'high' });
+      const sheen = make('i', 'abc-sheen');
+      sheen.style.setProperty('--abc-mark', `url("${logo.src}")`);
+      mark.append(logo, sheen);
+      if (card.above) lockup.append(make('span', 'abc-caption', { textContent: card.above }));
+      lockup.append(mark);
+      if (card.below) lockup.append(make('span', 'abc-caption', { textContent: card.below }));
+      card.canvas = make('canvas', 'abc-motes');
+      el.append(picture, card.canvas, lockup);
+      root.append(el);
+      card.el = el;
+      card.logo = logo;
+      card.ready = Promise.all([...el.querySelectorAll('img')].map((img) => img.decode().catch(() => null)));
+    }
+    root.append(make('button', 'abc-skip', { type: 'button', textContent: 'Skip intro' }));
 
-    const baseBrand = this.opts.brandBasePath || '/assets/brand';
-    const [wImg, aImg] = await Promise.all([
-      loadImgWithFallback([
-        `${baseBrand}/wynterai-logo-white.png`,
-        './assets/brand/wynterai-logo-white.png?v=a3c4c8428f',
-        'https://dl.wynter.ai/brand/wynterai-logo-white.png',
-      ]),
-      loadImgWithFallback([
-        `${baseBrand}/artery-logo-transparent.webp`,
-        './assets/brand/artery-logo-transparent.webp?v=a3c4c8428f',
-        `${baseBrand}/artery-logo-transparent.png`,
-        './assets/brand/artery-logo-transparent.png?v=a3c4c8428f',
-      ]),
-    ]);
-    this.wynterImg = wImg;
-    this.arteryImg = aImg;
-
-    const root = document.createElement('div');
-    root.className = 'artery-boot-cards';
-    root.id = 'artery-boot-cards';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-label', 'Wynter.ai and Artery 16-bit console intro');
-
-    const cnv = document.createElement('canvas');
-    cnv.className = 'abc-crt-canvas';
-    cnv.width = this.W;
-    cnv.height = this.H;
-    this.canvas = cnv;
-    this.ctx = cnv.getContext('2d');
-    this.ctx.imageSmoothingEnabled = true;
-
-    const scan = document.createElement('div');
-    scan.className = 'abc-scanlines';
-
-    const bar = document.createElement('div');
-    bar.className = 'abc-hud-bar';
-
-    const audioBtn = document.createElement('button');
-    audioBtn.type = 'button';
-    audioBtn.className = 'abc-audio-pill';
-    audioBtn.innerHTML = '<i class="abc-dot"></i><span class="abc-audio-txt">CLICK / SPACE · 16-BIT SOUND</span>';
-
-    const skipBtn = document.createElement('button');
-    skipBtn.type = 'button';
-    skipBtn.className = 'abc-skip-btn';
-    skipBtn.textContent = 'SKIP INTRO [ESC]';
-
-    bar.append(audioBtn, skipBtn);
-    root.append(cnv, scan, bar);
-    document.body.appendChild(root);
-    this.rootEl = root;
-
-    const syncAudioPill = () => {
-      const live = this.synth.isRunning();
-      audioBtn.classList.toggle('is-live', live);
-      const txt = audioBtn.querySelector('.abc-audio-txt');
-      if (txt) txt.textContent = live ? '16-BIT STEREO FM · ACTIVE' : 'CLICK / SPACE · 16-BIT SOUND';
-    };
-
-    // Attempt immediate audio unlock (succeeds automatically in Standalone .app & user-triggered Replays!)
-    await this.synth.tryUnlock();
-    syncAudioPill();
-
-    const unlockOrTriggerCurrentChime = async () => {
-      const ok = await this.synth.tryUnlock();
-      syncAudioPill();
-      if (ok) {
-        const curT = this.manualTimeSec !== null ? this.manualTimeSec : ((performance.now() - startTs) * 0.001);
-        if (curT < this.cardSplitSec) this.synth.playWynterSnesChime();
-        else this.synth.playArterySegaChoir();
-      }
-    };
-
-    audioBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      unlockOrTriggerCurrentChime();
-    });
-    root.addEventListener('pointerdown', () => {
-      if (!this.synth.isRunning()) unlockOrTriggerCurrentChime();
-    });
-    skipBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.skip();
-    });
-
-    const onKey = (e) => {
-      if (this.done) return;
-      if (e.code === 'Escape' || e.code === 'Enter') {
+    // The game underneath must never hear a key or a click meant for the cards.
+    root.addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
+    root.addEventListener('cancel', (e) => { e.preventDefault(); this.skip(); });
+    for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup']) {
+      root.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (type !== 'keydown' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['Tab', 'Shift'].includes(e.key)) return;
         e.preventDefault();
         this.skip();
-      } else if (e.code === 'Space') {
-        e.preventDefault();
-        if (!this.synth.isRunning()) unlockOrTriggerCurrentChime();
-        else this.skip();
-      } else if (!this.synth.isRunning()) {
-        unlockOrTriggerCurrentChime();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-
-    const startTs = performance.now();
-    return new Promise((resolve) => {
-      this._resolveRun = () => {
-        window.removeEventListener('keydown', onKey);
-        resolve();
-      };
-
-      const tick = (now) => {
-        if (this.done) return;
-        const t = this.manualTimeSec !== null ? this.manualTimeSec : ((now - startTs) * 0.001);
-        if (this.manualTimeSec === null && t >= this.totalSec) {
-          this.skip();
-          return;
-        }
-        this._triggerAudioCues(t);
-        this._renderFrame(t);
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
+      });
+    }
+    return root;
   }
 
-  _triggerAudioCues(t) {
+  async run() {
+    const root = this._build();
+    document.body.appendChild(root);
+    root.showModal();
+    // Browsers only allow sound after a click, so this plays on a replay and in the desktop app.
+    this.synth.tryUnlock();
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let shown = 0;
+    for (const card of this.cards) {
+      await Promise.race([card.ready, this._closed, wait(ART_WAIT_MS)]);
+      if (this.skipped) break;
+      // A card with no logo says nothing, so a failed download skips it.
+      if (!card.logo.naturalWidth) continue;
+      for (const c of this.cards) c.el.classList.toggle('is-on', c === card);
+      root.dataset.card = card.id;
+      this.current = card;
+      shown++;
+      this._animate(card);
+      this._sound(card);
+      await Promise.race([this.opts.hold === card.id ? this._closed : wait(CARD_MS), this._closed]);
+      if (this.skipped) break;
+    }
+    // If a download failed, the cards get another chance on the next load.
+    if (!this.opts.force && (this.skipped || shown === this.cards.length)) {
+      try { sessionStorage.setItem(SESSION_BOOT_KEY, '1'); } catch (_) {}
+    }
+    root.classList.add('is-fading');
+    await wait(260);
+    this.current = null;
+    root.close();
+    root.remove();
+    this.synth.close();
+  }
+
+  _sound(card) {
     if (!this.synth.isRunning()) return;
-    if (t >= 0.06 && t < this.cardSplitSec) {
-      this.synth.playWynterSnesChime();
-    } else if (t >= this.cardSplitSec && t < this.cardSplitSec + 0.45) {
+    if (card.id === 'wynter') this.synth.playWynterSnesChime();
+    if (card.id === 'artery') {
       this.synth.playArteryRibbonWhoosh();
-    } else if (t >= this.cardSplitSec + 0.46) {
-      this.synth.playArterySegaChoir();
+      setTimeout(() => this.synth.playArterySegaChoir(), 460);
     }
   }
 
-  _drawPixelSparkle(ctx, cx, cy, size, col) {
-    const x = Math.round(cx), y = Math.round(cy), s = Math.max(1, Math.round(size));
-    ctx.fillStyle = col;
-    ctx.fillRect(x - s * 2, y, s * 4 + 1, 1);
-    ctx.fillRect(x, y - s * 2, 1, s * 4 + 1);
-    ctx.fillRect(x - s, y - s, s * 2 + 1, s * 2 + 1);
-  }
-
-  _drawMaskedLogoWithSheen(ctx, img, dx, dy, dw, dh, sheenProg, rasterSplitAmt = 0, time = 0) {
-    const mc = this._maskCtx;
-    mc.clearRect(0, 0, this.W, this.H);
-
-    if (img) {
-      if (rasterSplitAmt > 0.002) {
-        // Classic 16-bit SNES horizontal scanline raster-interlace slide!
-        const stripH = 2;
-        const rows = Math.ceil(dh / stripH);
-        const srcRowH = img.height / rows;
-        for (let r = 0; r < rows; r++) {
-          const dir = (r & 1) === 0 ? -1 : 1;
-          const wave = Math.sin(r * 0.35 + time * 14.0) * 6.0 * rasterSplitAmt;
-          const offX = Math.round(dir * Math.pow(rasterSplitAmt, 1.7) * 185 + wave);
-          mc.drawImage(
-            img,
-            0, r * srcRowH, img.width, Math.max(1, srcRowH),
-            Math.round(dx + offX), Math.round(dy + r * stripH), Math.round(dw), stripH
-          );
-        }
-      } else {
-        mc.drawImage(img, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
-      }
-
-      // 45-degree metallic specular gleam strictly inside the official logo alpha silhouette!
-      if (sheenProg > 0 && sheenProg < 1) {
-        mc.save();
-        mc.globalCompositeOperation = 'source-atop';
-        const sweepX = dx - dw * 0.45 + sheenProg * (dw * 1.9);
-        const grad = mc.createLinearGradient(sweepX - 38, dy, sweepX + 38, dy + dh * 0.7);
-        grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
-        grad.addColorStop(0.42, 'rgba(254, 240, 138, 0.72)');
-        grad.addColorStop(0.50, 'rgba(255, 255, 255, 0.95)');
-        grad.addColorStop(0.58, 'rgba(186, 230, 253, 0.65)');
-        grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-        mc.fillStyle = grad;
-        mc.fillRect(dx - 60, dy - 10, dw + 120, dh + 20);
-        mc.restore();
-      }
-    }
-
-    ctx.drawImage(this._maskCanvas, 0, 0);
-  }
-
-  _renderFrame(t) {
-    const ctx = this.ctx;
-    const W = this.W, H = this.H;
-
-    if (t < this.cardSplitSec) {
-      this._renderWynterSnesCard(ctx, W, H, t);
-    } else {
-      this._renderArterySegaCard(ctx, W, H, t - this.cardSplitSec);
-    }
-  }
-
-  // ---------- CARD 01: WYNTER.AI (1993 Super NES / Mode-7 Horizon + Raster Interlace + Chrome Gleam) ----------
-  _renderWynterSnesCard(ctx, W, H, t) {
-    ctx.fillStyle = '#050611';
-    ctx.fillRect(0, 0, W, H);
-
-    // CRT Power-On Vertical Tube Expansion (0.00 -> 0.18s)
-    if (t < 0.18) {
-      const openFrac = Math.max(0.01, t / 0.18);
-      const bandH = Math.max(2, Math.round(H * openFrac * openFrac));
-      const y0 = Math.round((H - bandH) * 0.5);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(0, y0, W, bandH);
-      return;
-    }
-
-    // Deep 16-bit twilight sky gradient bands (discrete 16-bit BGR555 palette steps!)
-    const skyBands = ['#050714', '#080b1f', '#0d1230', '#141a42', '#1d1c4f', '#2c1d54'];
-    const horizonY = 188;
-    const bh = Math.ceil(horizonY / skyBands.length);
-    for (let i = 0; i < skyBands.length; i++) {
-      ctx.fillStyle = skyBands[i];
-      ctx.fillRect(0, i * bh, W, bh);
-    }
-
-    // Twinkling 16-bit pixel starfield
-    for (const st of this._stars) {
-      const tw = Math.sin(t * 7.5 + st.phase);
-      if (tw > -0.35) {
-        ctx.fillStyle = tw > 0.55 ? '#fef08a' : (st.bright === 3 ? '#bae6fd' : '#64748b');
-        const sz = st.bright === 3 && tw > 0.7 ? 2 : 1;
-        ctx.fillRect(st.x, st.y, sz, sz);
-      }
-    }
-
-    // SNES Mode-7 Perspective Neon Horizon Grid (y = 188..270)
-    ctx.fillStyle = '#080716';
-    ctx.fillRect(0, horizonY, W, H - horizonY);
-    ctx.fillStyle = '#f43f5e';
-    ctx.fillRect(0, horizonY, W, 2);
-    ctx.fillStyle = '#fda4af';
-    ctx.fillRect(0, horizonY, W, 1);
-
-    // Scrolling horizontal perspective scanbars
-    const scroll = (t * 2.4) % 1;
-    for (let k = 0; k < 10; k++) {
-      const p = (k + scroll) / 10;
-      const py = Math.round(horizonY + Math.pow(p, 2.15) * (H - horizonY));
-      ctx.fillStyle = p > 0.65 ? 'rgba(244, 63, 94, 0.55)' : 'rgba(99, 102, 241, 0.42)';
-      ctx.fillRect(0, py, W, 1);
-    }
-    // Perspective radial lines from vanishing point (240, 188)
-    ctx.strokeStyle = 'rgba(129, 140, 248, 0.34)';
-    ctx.lineWidth = 1;
-    for (let i = -7; i <= 7; i++) {
-      ctx.beginPath();
-      ctx.moveTo(W * 0.5 + i * 12, horizonY + 1);
-      ctx.lineTo(W * 0.5 + i * 64, H);
-      ctx.stroke();
-    }
-
-    // Official Wynter.ai Logo (510x250 aspect = 2.04)
-    const lw = 228;
-    const lh = Math.round(lw * (250 / 510));
-    const lx = Math.round((W - lw) * 0.5);
-    const ly = 50;
-
-    const rasterT = Math.max(0, Math.min(1, (0.76 - t) / 0.56));
-    const sheenT = (t - 0.78) / 0.68;
-
-    // Subtle crimson-indigo glow halo behind logo once locked
-    if (t >= 0.74) {
-      const pulse = 0.24 + 0.08 * Math.sin((t - 0.74) * 8.0);
-      const g = ctx.createRadialGradient(W * 0.5, ly + lh * 0.55, 8, W * 0.5, ly + lh * 0.55, 130);
-      g.addColorStop(0, `rgba(244, 63, 94, ${pulse.toFixed(3)})`);
-      g.addColorStop(1, 'rgba(244, 63, 94, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(lx - 40, ly - 20, lw + 80, lh + 50);
-    }
-
-    this._drawMaskedLogoWithSheen(ctx, this.wynterImg, lx, ly, lw, lh, sheenT, rasterT, t);
-
-    // Brief white pixel lock-in flash at t = 0.76s
-    if (t >= 0.75 && t <= 0.84) {
-      const a = 1.0 - Math.abs(t - 0.795) / 0.045;
-      ctx.fillStyle = `rgba(255, 255, 255, ${(a * 0.38).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // 16-bit corner pixel sparkles along the chrome gleam
-    if (t > 0.84 && t < 1.55) {
-      this._drawPixelSparkle(ctx, lx + 34, ly + 26, 2, '#fef08a');
-      if (t > 1.05) this._drawPixelSparkle(ctx, lx + lw - 32, ly + 34, 2, '#ffffff');
-      if (t > 1.18) this._drawPixelSparkle(ctx, lx + 124, ly + lh - 16, 2, '#fda4af');
-    }
-
-    // Crisp 16-bit Arcade Stamp below logo
-    if (t > 0.86) {
-      ctx.save();
-      ctx.font = '700 10px "Chakra Petch", "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#020617';
-      ctx.fillText('★  W Y N T E R . A I   O R I G I N A L  ★', W * 0.5 + 1, 177);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillText('★  W Y N T E R . A I   O R I G I N A L  ★', W * 0.5, 176);
-      ctx.restore();
-    }
-
-    // Card transition CRT shutter dip (1.83 -> 1.95s)
-    if (t > 1.83) {
-      const k = Math.min(1, (t - 1.83) / 0.12);
-      ctx.fillStyle = `rgba(4, 5, 10, ${k.toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-  }
-
-  // ---------- CARD 02: ARTERY ENGINE (SEGA-Style Chromatic Speed-Ribbons + Cyber-Heart Pulse + Choir Lock) ----------
-  _renderArterySegaCard(ctx, W, H, lt) {
-    ctx.fillStyle = '#05070d';
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle dark steel raster background grid
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.24)';
-    for (let y = 16; y < H; y += 16) ctx.fillRect(0, y, W, 1);
-    for (let x = 24; x < W; x += 24) ctx.fillRect(x, 0, 1, H);
-
-    // Phase 1 (0.00 -> 0.52s): High-Speed Dual Chromatic Speed-Ribbons Streaking Across Screen!
-    const ribbonColors = ['#ef4444', '#fbbf24', '#38bdf8', '#c6f03c', '#f43f5e', '#fde047'];
-    if (lt < 0.62) {
-      const p = Math.min(1, lt / 0.46);
-      for (let i = 0; i < 10; i++) {
-        const dir = (i & 1) === 0 ? 1 : -1;
-        const ry = 66 + i * 12;
-        const rh = (i % 3 === 0) ? 4 : 2;
-        const len = 170 + (i % 4) * 45;
-        const travel = (W + len * 1.6) * p;
-        const rx = dir > 0 ? (-len + travel) : (W - travel);
-        ctx.fillStyle = ribbonColors[i % ribbonColors.length];
-        ctx.fillRect(Math.round(rx), ry, len, rh);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(dir > 0 ? rx + len - 18 : rx), ry, 18, rh);
-      }
-    }
-
-    // Center collision shockwave & arterial heartbeat rings!
-    const cx = Math.round(W * 0.5);
-    const cy = 112;
-    for (const beatStart of [0.46, 1.16]) {
-      if (lt >= beatStart && lt <= beatStart + 0.62) {
-        const bp = (lt - beatStart) / 0.62;
-        const rad = Math.round(24 + bp * 155);
-        ctx.strokeStyle = `rgba(239, 68, 68, ${((1 - bp) * 0.75).toFixed(3)})`;
-        ctx.lineWidth = 3;
+  // Snow falls, embers rise. Each mote's place comes from the clock, so there's nothing to update.
+  _animate(card) {
+    const ctx = card.canvas.getContext('2d');
+    if (!card.motes || !ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const embers = card.motes === 'embers';
+    const w = card.canvas.width = Math.round(card.canvas.clientWidth * 0.75);
+    const h = card.canvas.height = Math.round(card.canvas.clientHeight * 0.75);
+    const unit = Math.max(w, h) / 1000;
+    const frac = (n) => n - Math.floor(n);
+    const start = performance.now();
+    const draw = (now) => {
+      if (this.current !== card) return;
+      const t = (now - start) / 1000;
+      ctx.clearRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) {
+        const a = frac(i * 0.618034);
+        const near = frac(i * 0.7548777);
+        const life = frac(frac(i * 0.5698403) + t * (0.05 + near * 0.13));
+        const x = frac(a + Math.sin(t * 0.9 + i) * 0.008 + t * (embers ? 0.006 : 0.016)) * w;
+        const y = (embers ? 1 - life : life) * h;
+        ctx.globalAlpha = (embers ? 1 - life : 0.85) * (0.25 + near * 0.65);
+        ctx.fillStyle = embers ? (near > 0.6 ? '#ffb27a' : '#ff4a3d') : '#eaf3ff';
         ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(198, 240, 60, ${((1 - bp) * 0.45).toFixed(3)})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(4, rad - 10), 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.arc(x, y, unit * (0.8 + near * near * 2.6), 0, Math.PI * 2);
+        ctx.fill();
       }
-    }
-
-    // Phase 2 (0.44 -> 2.20s): Official ARTERY Cyber-Heart + Wordmark Slam & Metallic Gleam!
-    if (lt >= 0.42) {
-      const slamT = Math.min(1, (lt - 0.42) / 0.18);
-      // Crisp 16-bit spring overshoot (1.28 -> 0.97 -> 1.00) + subtle heartbeat throb at lt=1.16s
-      let scale = slamT < 0.7
-        ? (1.30 - (slamT / 0.7) * 0.34)
-        : (0.96 + ((slamT - 0.7) / 0.3) * 0.04);
-      if (lt >= 1.15 && lt <= 1.32) {
-        scale *= 1.0 + Math.sin(((lt - 1.15) / 0.17) * Math.PI) * 0.045;
-      }
-
-      const aspect = this.arteryImg ? (this.arteryImg.height / Math.max(1, this.arteryImg.width)) : 0.318;
-      const baseW = 304;
-      const dw = Math.round(baseW * scale);
-      const dh = Math.round(dw * aspect);
-      const dx = Math.round((W - dw) * 0.5);
-      const dy = Math.round(cy - dh * 0.5);
-
-      // Crimson console backlight aura
-      const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 155);
-      aura.addColorStop(0, 'rgba(239, 68, 68, 0.32)');
-      aura.addColorStop(0.6, 'rgba(234, 179, 8, 0.10)');
-      aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = aura;
-      ctx.fillRect(dx - 40, dy - 30, dw + 80, dh + 60);
-
-      const sheenT = (lt - 0.64) / 0.72;
-      this._drawMaskedLogoWithSheen(ctx, this.arteryImg, dx, dy, dw, dh, sheenT, 0, lt);
-
-      if (lt >= 0.44 && lt <= 0.53) {
-        const fa = 1.0 - Math.abs(lt - 0.485) / 0.045;
-        ctx.fillStyle = `rgba(255, 255, 255, ${(fa * 0.45).toFixed(3)})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      if (lt > 0.72 && lt < 1.75) {
-        this._drawPixelSparkle(ctx, dx + 46, dy + 22, 2, '#c6f03c');
-        if (lt > 0.92) this._drawPixelSparkle(ctx, dx + dw - 24, dy + 24, 2, '#fef08a');
-      }
-
-      // 16-Bit Hardware Spec Plate underneath ARTERY
-      if (lt > 0.62) {
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.font = '700 10px "Chakra Petch", "JetBrains Mono", monospace';
-        ctx.fillStyle = '#020617';
-        ctx.fillText('POWERED BY ARTERY ENGINE  ·  BLOODLANG × WEBGL2', cx + 1, 185);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText('POWERED BY ARTERY ENGINE  ·  BLOODLANG × WEBGL2', cx, 184);
-
-        ctx.font = '700 9px "JetBrains Mono", monospace';
-        ctx.fillStyle = '#c6f03c';
-        ctx.fillText('60HZ DETERMINISTIC CONSOLE RUNTIME', cx, 201);
-        ctx.restore();
-      }
-    }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
   }
 }

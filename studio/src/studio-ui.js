@@ -981,9 +981,9 @@ export function mountArteryStudioUI({
               <button type="button" id="sd-inp-rst">Default Keys</button>
             </div>
             <div class="sd-filters" style="margin-top:6px;">
-              <button type="button" id="sd-boot-replay">▶ 16-Bit Boot</button>
+              <button type="button" id="sd-boot-replay">▶ Play Intro</button>
               <button type="button" id="sd-boot-pro" class="${isPro ? 'active' : ''}">${isPro ? '★ Pro Active' : '★ Pro Locked'}</button>
-              <button type="button" id="sd-boot-skip" class="${skipBoot && isPro ? 'active' : ''}">${isPro ? (skipBoot ? 'Skip Boot: On' : 'Skip Boot: Off') : 'Skip Boot (Pro)'}</button>
+              <button type="button" id="sd-boot-skip" class="${skipBoot && isPro ? 'active' : ''}">${isPro ? (skipBoot ? 'Skip Intro: On' : 'Skip Intro: Off') : 'Skip Intro (Pro)'}</button>
               <a class="sd-dl-btn" href="https://dl.wynter.ai/artery/artery-studio/Artery-Studio-macOS.zip" style="text-decoration:none;padding:5px 9px;border:1px solid rgba(232,162,58,0.5);color:#fef3c7;font:700 11px/1.2 'Chakra Petch',monospace;">⬇ macOS .app</a>
             </div>
           </div>
@@ -1016,7 +1016,7 @@ export function mountArteryStudioUI({
         });
         $('#sd-boot-skip').addEventListener('click', () => {
           if (!ArteryBootCards.isPremiumUnlocked(systems?.save)) {
-            if (inp && inp.tabGuard) inp.tabGuard._flashShieldToast('★ WYNTER.AI PRO PERK · ENABLE PRO TO SKIP 16-BIT BOOT CARDS');
+            if (inp && inp.tabGuard) inp.tabGuard._flashShieldToast('★ WYNTER.AI PRO PERK · ENABLE PRO TO SKIP THE INTRO');
             return;
           }
           ArteryBootCards.setSkipBootPreference(!ArteryBootCards.getSkipBootPreference(systems?.save), systems?.save);

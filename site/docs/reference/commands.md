@@ -20,7 +20,7 @@ Run any tool with `--help` to see all its options.
 | Command | What it does |
 | --- | --- |
 | `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--2d` for a 2D one |
-| `artery-sdk sync` | [Copies in the newest modules](https://artery.wynter.ai/docs/ship/update-sdk/) |
+| `artery-sdk sync` | [Copies in the newest modules and title card art](https://artery.wynter.ai/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited |
 
 ## Art

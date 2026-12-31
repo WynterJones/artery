@@ -26,6 +26,8 @@ If something breaks, call `boot.fail('This browser needs WebGL 2')` so they aren
 | --- | --- |
 | `accent`, `accentBright`, `highlight` | Your colors |
 | `bootCards` | `false` skips the [title cards](/docs/ship/boot-cards/) |
+| `cards` | Which [title cards](/docs/ship/boot-cards/#add-your-own-card) to play, in order |
+| `brandBasePath` | The folder that holds `cards/`. Default `/assets/brand` |
 | `saveManager` | Remembers the player's choice to skip them |
 | `host` | Where to add it on the page |
 

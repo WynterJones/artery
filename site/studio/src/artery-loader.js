@@ -1,8 +1,7 @@
-// Artery Engine SDK v0.7.0 — Console Cartridge & Key-Art Splash Boot Loader (`artery-loader.js`)
-// Replaces blank black startup canvases and web spinners with an instant 0ms full-screen console splash screen
-// paired with the 16-bit SNES/SEGA `ArteryBootCards` (`WYNTER.AI` -> `POWERED BY ARTERY`) cold-boot sequence!
+// Artery loading screen (`artery-loader.js`): the game's key art and real progress from the first paint,
+// with the standard Wynter.ai and Artery title cards playing over it on a fresh visit.
 
-import { ArteryBootCards } from './artery-boot-cards.js?v=a3c4c8428f';
+import { ArteryBootCards } from './artery-boot-cards.js?v=fa9453d933';
 
 export const ARTERY_BOOT_CSS = `
 .artery-boot-loader {
@@ -279,13 +278,14 @@ export class ArteryBootLoader {
 
     this.setProgress(opts.initialPct ?? 0.12, opts.initialStage || 'MOUNTING BLOOD WASM KERNEL');
 
-    // Launch 16-bit SNES / SEGA Wynter.ai + Artery intro title cards concurrently while WASM & GLBs stream!
+    // The title cards play on top while everything below loads.
     this._bootCardsPromise = (opts.bootCards === false)
       ? Promise.resolve()
       : ArteryBootCards.play({
           saveManager: opts.saveManager || null,
           brandBasePath: opts.brandBasePath || '/assets/brand',
-        }).catch(() => {});
+          cards: opts.cards,
+        }).catch((err) => console.error('Title cards:', err));
   }
 
   _populateMarkup(opts) {
@@ -330,7 +330,7 @@ export class ArteryBootLoader {
     const led = document.createElement('i');
     led.className = 'abl-led';
     const hwText = document.createElement('span');
-    hwText.textContent = opts.engineLabel || 'ARTERY ENGINE v0.6 · BLOOD WASM';
+    hwText.textContent = opts.engineLabel || 'POWERED BY ARTERY';
     hwTag.append(led, hwText);
     const subTag = document.createElement('span');
     subTag.textContent = opts.subtitle || '60 FPS CONSOLE RUNTIME';
@@ -387,6 +387,8 @@ export class ArteryBootLoader {
   }
 
   fail(message = 'WEBGL2 + WASM REQUIRED') {
+    ArteryBootCards.stop();
+    if (this.el) this.el.style.visibility = '';
     if (this._tipTimer) {
       clearInterval(this._tipTimer);
       this._tipTimer = null;
@@ -402,15 +404,20 @@ export class ArteryBootLoader {
       clearInterval(this._tipTimer);
       this._tipTimer = null;
     }
-    if (this._bootCardsPromise) {
-      await this._bootCardsPromise;
-    }
-    // Wait 2 rendered animation frames so the WebGL2 / 2D canvas behind the splash is 100% painted!
+    // Two drawn frames, so the canvas behind the splash is really painted.
     await new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(resolve));
     });
+    // If the title cards are still up, the last one opens straight onto the game.
+    const covered = Boolean(this.el) && ArteryBootCards.isPlaying();
+    if (covered) this.el.style.visibility = 'hidden';
+    await this._bootCardsPromise;
     this.closed = true;
     if (!this.el) return;
+    if (covered) {
+      this.el.hidden = true;
+      return;
+    }
     this.el.classList.add('is-closing');
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     await new Promise((resolve) => setTimeout(resolve, reduced ? 20 : 240));

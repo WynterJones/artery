@@ -54,7 +54,8 @@ Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it.
 | `cli/` | A native build, for tests |
 | `site/index.html` | The page your game runs on |
 | `site/src/` | The Artery SDK, copied in and checked by hash |
-| `site/src/main.js` | The playable 2D starter, only with `--2d` |
+| `site/src/main.js` | Plays the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) and starts your game. With `--2d` it's a playable platformer |
+| `site/assets/brand/cards/` | The title card art |
 | `_PLANS/game-art.json` | The [art catalog](https://artery.wynter.ai/docs/art/art-to-game/) |
 | `justfile` | `test`, `verify`, `sync-sdk`, `art` and `art-check` |
 
@@ -71,7 +72,7 @@ python3 -m http.server 4900 --directory site
 - **2D:** edit the `platforms` list in `site/src/main.js`, then read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
 - **3D:** start from the closest [genre loop](https://artery.wynter.ai/docs/gameplay/genre-loops/).
 
-Leave the SDK files alone. Your next sync overwrites them.
+Leave the SDK files and the card art alone. Your next sync overwrites them.
 
 ## How it fits together
 
@@ -1772,6 +1773,8 @@ If something breaks, call `boot.fail('This browser needs WebGL 2')` so they aren
 | --- | --- |
 | `accent`, `accentBright`, `highlight` | Your colors |
 | `bootCards` | `false` skips the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
+| `cards` | Which [title cards](https://artery.wynter.ai/docs/ship/boot-cards/#add-your-own-card) to play, in order |
+| `brandBasePath` | The folder that holds `cards/`. Default `/assets/brand` |
 | `saveManager` | Remembers the player's choice to skip them |
 | `host` | Where to add it on the page |
 
@@ -1779,21 +1782,63 @@ Progress only goes up, so it's safe to report from several downloads at once.
 
 ## The title cards
 
-A four-second 16-bit intro that plays while your game loads.
+Every Artery game opens with two painted cards, Wynter.ai and then Artery.
 
-The [loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) plays these for you. They run once per visit and stay out of the way for anyone who asked for less motion.
+The [loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) plays both cards for you while your game loads underneath. Each one stays up for about two seconds. If the game is ready first, the Artery card opens straight onto it.
 
-To play them again from a menu:
+They play once per browser tab, so a reload goes right back to the game. They never play for anyone who asked for less motion.
+
+### Without the loading screen
+
+If your game has its own loading screen, play the cards yourself:
 
 ```js
 import { ArteryBootCards } from './artery-boot-cards.js';
 
-await ArteryBootCards.play({ force: true });
+await ArteryBootCards.play();
 ```
+
+Add `{ force: true }` to play them again from a menu.
+
+### The art
+
+`artery-sdk sync` copies the paintings and logos to `assets/brand/cards/`, next to your `src/` folder. There's a wide and a tall painting for each card, so phones get their own.
+
+If your game serves its files from somewhere else, point both at the same place:
+
+```sh
+artery-sdk sync --sdk ../artery/sdk --target src/artery --cards public/brand/cards
+```
+
+```js
+await ArteryBootCards.play({ brandBasePath: '/brand' });
+```
+
+### Add your own card
+
+Keep the standard pair and put your studio's card after it:
+
+```js
+await ArteryBootCards.play({
+  cards: ['wynter', 'artery', {
+    id: 'studio',
+    name: 'My Studio',
+    above: 'A game by',
+    wide: './assets/studio-wide.webp',
+    tall: './assets/studio-tall.webp',
+    mark: './assets/studio-logo.webp',
+    width: 960,
+    height: 300,
+    background: '#0b0a0c',
+  }],
+});
+```
+
+`width` and `height` are the logo's own size. The loading screen takes the same `cards` list.
 
 ### Skipping
 
-A click or key press skips them. Players with Wynter.ai Pro and the desktop app can turn them off for good:
+A click, tap or key press skips them. Players with Wynter.ai Pro and the desktop app can turn them off for good:
 
 ```js
 const { ok } = ArteryBootCards.setSkipBootPreference(true, saves);
@@ -1803,7 +1848,7 @@ const { ok } = ArteryBootCards.setSkipBootPreference(true, saves);
 
 ### While you're building
 
-Add `?skipBoot=1` to the address to go straight in. `?bootcards=1` always plays them.
+Add `?skipBoot=1` to the address to go straight in. `?bootcards=1` always plays them. To stop on one card for a screenshot, call `play({ force: true, hold: 'artery' })`.
 
 ## Put your game online
 
@@ -1817,7 +1862,7 @@ Browsers block WebAssembly under a strict security policy until you allow it wit
 
 ```text
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
@@ -1841,13 +1886,23 @@ Copy the newest modules into your game and catch any that were edited.
 artery-sdk sync --sdk ../artery/sdk --target site/src
 ```
 
+It also copies the [title card](https://artery.wynter.ai/docs/ship/boot-cards/) art to `assets/brand/cards/`, next to your `src/` folder. Use `--cards` to put it somewhere else.
+
 New games have this as `just sync-sdk`. Then check your copy in every build:
 
 ```sh
 artery-sdk check --sdk ../artery/sdk --target site/src
 ```
 
-`check` compares each file's hash with `sdk-lock.json` and fails if one is old or was changed.
+`check` compares each file's hash with `sdk-lock.json` and fails if one is old or was changed. It checks the card art too.
+
+### Only some modules
+
+If your game isn't on the full SDK, name the files you use:
+
+```sh
+artery-sdk sync --sdk ../artery/sdk --target site/src --only artery-boot-cards.js,artery-loader.js
+```
 
 ### Changing a module
 
@@ -1906,7 +1961,7 @@ Run any tool with `--help` to see all its options.
 | Command | What it does |
 | --- | --- |
 | `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--2d` for a 2D one |
-| `artery-sdk sync` | [Copies in the newest modules](https://artery.wynter.ai/docs/ship/update-sdk/) |
+| `artery-sdk sync` | [Copies in the newest modules and title card art](https://artery.wynter.ai/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited |
 
 ### Art
@@ -1949,7 +2004,7 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.8.0, with every file and what it gives you.
+Version 0.9.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 16-bit shader and Howler, but it also loads everything.
 
@@ -1958,7 +2013,7 @@ Import just the file you need. `index.js` exports everything except the 16-bit s
 | `artery-2d.js` | `ArteryStage2D`, `ArteryWalker2D`, `clipFrame`, `clampCamera` | [2D stage](https://artery.wynter.ai/docs/render/2d-stage/) |
 | `artery-anim.js` | `evalArteryCharacterDQs`, `ARTERY_SKIN_GLSL` | [Skinning](https://artery.wynter.ai/docs/characters/skinning/) |
 | `artery-audio.js` | `ArteryAudioDirector` | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
-| `artery-boot-cards.js` | `ArteryBootCards` | [Title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
+| `artery-boot-cards.js` | `ArteryBootCards`, `ARTERY_TITLE_CARDS` | [Title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
 | `artery-clips.js` | `ArteryClipMixer`, `sampleGltfTrack` | [Clips](https://artery.wynter.ai/docs/characters/clips/) |
 | `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](https://artery.wynter.ai/docs/render/crowds/) |
 | `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |

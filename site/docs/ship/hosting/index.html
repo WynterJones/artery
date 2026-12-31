@@ -91,7 +91,7 @@
 <h2 id="the-header-you-need">The header you need</h2>
 <p>Browsers block WebAssembly under a strict security policy until you allow it with <code>'wasm-unsafe-eval'</code>. On Cloudflare Pages or Netlify, put this in a file named <code>_headers</code>:</p>
 <pre class="code-block" tabindex="0"><code>/*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable</code></pre>

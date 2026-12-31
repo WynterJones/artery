@@ -29,7 +29,7 @@ Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-id
 
 ## What the SDK takes care of
 
-SDK 0.8.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
+SDK 0.9.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
 
 - [Crowds](https://artery.wynter.ai/docs/render/crowds/) of up to 256 animated characters. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1).
 - [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) put a real form on a surface in the 3D scene. [Try the terminal](https://artery.wynter.ai/studio/lab/html-panel/). Browsers without HTML-in-Canvas show it flat on top.
@@ -38,7 +38,7 @@ SDK 0.8.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-
 - [Keyboard, gamepad and touch](https://artery.wynter.ai/docs/gameplay/input/) share one set of actions.
 - [Auto-save](https://artery.wynter.ai/docs/gameplay/saves/), [room codes](https://artery.wynter.ai/docs/gameplay/rooms/) for two players and [replays](https://artery.wynter.ai/docs/gameplay/replays/) that fit in a link.
 - [Adaptive music](https://artery.wynter.ai/docs/audio/adaptive-music/) from three loops that stay in time.
-- [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) and [four-second title cards](https://artery.wynter.ai/docs/ship/boot-cards/).
+- [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) and [title cards](https://artery.wynter.ai/docs/ship/boot-cards/).
 - [Desktop apps](https://artery.wynter.ai/docs/ship/desktop-apps/): `artery-standalone pack` makes a Mac app and a zip for Windows and Linux.
 
 ## Games built with Artery

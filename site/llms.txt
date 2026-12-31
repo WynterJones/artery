@@ -34,7 +34,7 @@
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
 
-9. **`@artery/sdk` 0.8.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, keyboard, gamepad and touch input, checked auto-saves, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
+9. **`@artery/sdk` 0.9.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, keyboard, gamepad and touch input, checked auto-saves, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
 
 ## Studio Deep-Link Query Parameters
 
@@ -137,7 +137,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Ship It
 
 - [The loading screen](https://artery.wynter.ai/docs/ship/loading-screen.md): Show your key art right away and real progress while the game loads.
-- [The title cards](https://artery.wynter.ai/docs/ship/boot-cards.md): A four-second 16-bit intro that plays while your game loads.
+- [The title cards](https://artery.wynter.ai/docs/ship/boot-cards.md): Every Artery game opens with two painted cards, Wynter.ai and then Artery.
 - [Put your game online](https://artery.wynter.ai/docs/ship/hosting.md): Any static host works. It just needs the right security header.
 - [Update the SDK](https://artery.wynter.ai/docs/ship/update-sdk.md): Copy the newest modules into your game and catch any that were edited.
 - [Make a desktop app](https://artery.wynter.ai/docs/ship/desktop-apps.md): Wrap your finished site as a Mac app and a Windows and Linux download.
@@ -145,7 +145,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.8.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.9.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 
