@@ -15,11 +15,11 @@
 | Stack | `generic` |
 | Test Files | 1 |
 | Checklist Standards | 8% (1/12) |
-| Big Plans | 1 / 1 done (granular tasks in Beads) |
+| Big Plans | 1 / 1 done (granular tasks in Bleeds) |
 | Plans | 1 / 1 complete |
 | Active Ideas | 0 (0 wilting) |
 | Composted Ideas | 0 |
-| Beads Issues | 0 ready · 0 open · 5 closed |
+| Bleeds Issues | 0 ready · 0 open · 5 closed |
 | Justfile | `justfile` (14 recipes) |
 | State & Hygiene Signals | 28 oversized files (>700L) |
 | Context Hygiene | Clean (AGENTS.md 22L) |
