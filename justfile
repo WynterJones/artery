@@ -8,7 +8,7 @@ set dotenv-load
 help:
     @just --list --unsorted
 
-# Build all 11 Artery Go SDK/asset/UI/audio/music/rig/level/dialogue/3D-sculpt pipeline binaries into dist/
+# Build every Artery Go pipeline binary into dist/
 pipelines:
     mkdir -p dist
     go build -o dist/artery-sdk ./pipelines/sdk-pack/main.go
@@ -17,6 +17,7 @@ pipelines:
     go build -o dist/artery-level-pack ./pipelines/level-pack/main.go
     go build -o dist/artery-tex-prep ./pipelines/tex-prep/main.go
     go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
+    (cd pipelines/art-pack && go build -trimpath -o ../../dist/artery-art .)
     (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
     (cd pipelines/sfx-pack && go build -o ../../dist/artery-sfx-pack .)
     (cd pipelines/vo-pack && go build -o ../../dist/artery-vo-pack .)
@@ -54,6 +55,13 @@ verify: test
     node pipelines/check-geometry.mjs
     node pipelines/check-html-panel.mjs
     node pipelines/check-html-panel-lifecycle.mjs
+    (cd pipelines/art-pack && go vet ./... && go test ./...)
+    node --test pipelines/check-2d.test.mjs
+    (cd demos/pier-walk && ../../dist/artery-art check)
+
+# Concept art to game screen for any Artery game (see _PLANS/CONCEPT_TO_SCREEN.md)
+art *args:
+    ./dist/artery-art {{args}}
 
 # Serve Artery Studio locally on http://localhost:4888
 studio port="4888":

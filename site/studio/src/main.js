@@ -2,22 +2,22 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=bf3ab72da5';
-import { ArteryAudioDirector } from './artery-audio.js?v=bf3ab72da5';
-import { ArteryRenderer } from './renderer.js?v=bf3ab72da5';
-import { mountArteryStudioUI } from './studio-ui.js?v=bf3ab72da5';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=bf3ab72da5';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=bf3ab72da5';
+import { ArteryBloodEngine } from './blood-bridge.js?v=9ab5fca23d';
+import { ArteryAudioDirector } from './artery-audio.js?v=9ab5fca23d';
+import { ArteryRenderer } from './renderer.js?v=9ab5fca23d';
+import { mountArteryStudioUI } from './studio-ui.js?v=9ab5fca23d';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=9ab5fca23d';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=9ab5fca23d';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=bf3ab72da5';
-import { ArteryMusicDirector } from './artery-music.js?v=bf3ab72da5';
-import { ArteryInput } from './artery-input.js?v=bf3ab72da5';
-import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=bf3ab72da5';
-import { ArteryBootLoader } from './artery-loader.js?v=bf3ab72da5';
-import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=bf3ab72da5';
+} from './artery-systems.js?v=9ab5fca23d';
+import { ArteryMusicDirector } from './artery-music.js?v=9ab5fca23d';
+import { ArteryInput } from './artery-input.js?v=9ab5fca23d';
+import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=9ab5fca23d';
+import { ArteryBootLoader } from './artery-loader.js?v=9ab5fca23d';
+import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=9ab5fca23d';
 
 const FIXED_DT = 1 / 60;
 
@@ -138,7 +138,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=bf3ab72da5');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=9ab5fca23d');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {

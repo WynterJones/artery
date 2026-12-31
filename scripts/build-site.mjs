@@ -43,6 +43,19 @@ const cssName = `artery-${cssHash}.css`;
 const jsName = `artery-${jsHash}.js`;
 
 fs.mkdirSync(assetsDir, { recursive: true });
+
+// The playable 2D scene: the packed art keeps its hashed names, the modules share one hashed folder.
+const pierSrc = path.join(rootDir, 'demos', 'pier-walk');
+const pierDir = path.join(assetsDir, 'pier');
+const pierModules = [
+  path.join(pierSrc, 'pier-walk.js'), path.join(pierSrc, 'art-kit.js'),
+  path.join(rootDir, 'sdk', 'artery-2d.js'), path.join(rootDir, 'sdk', 'artery-juice.js'),
+].map(file => ({ name: path.basename(file), body: fs.readFileSync(file) }));
+const pierHash = sha10(Buffer.concat(pierModules.map(m => m.body)));
+fs.rmSync(pierDir, { recursive: true, force: true });
+fs.cpSync(path.join(pierSrc, 'kit'), pierDir, { recursive: true });
+fs.mkdirSync(path.join(pierDir, pierHash));
+for (const m of pierModules) fs.writeFileSync(path.join(pierDir, pierHash, m.name), m.body);
 for (const existing of fs.readdirSync(assetsDir)) {
   if (/^artery-[0-9a-f]+\.(css|js)$/.test(existing) && existing !== cssName && existing !== jsName) {
     fs.rmSync(path.join(assetsDir, existing), { force: true });
@@ -65,6 +78,7 @@ for (const rel of htmlRelPaths) {
   let html = fs.readFileSync(full, 'utf8');
   html = html
     .replace(/__ARTERY_CSS__|\/assets\/artery-[0-9a-f]+\.css/g, `/assets/${cssName}`)
+    .replace(/\/assets\/pier\/[0-9a-f]+\/pier-walk\.js/g, `/assets/pier/${pierHash}/pier-walk.js`)
     .replace(/__ARTERY_JS__|\/assets\/artery-[0-9a-f]+\.js/g, `/assets/${jsName}`);
   fs.writeFileSync(full, html);
 }

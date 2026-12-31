@@ -1,6 +1,6 @@
 # Artery (https://artery.wynter.ai)
 
-> Deterministic 60 FPS 3D browser and native game engine written in Bloodlang. Compiles one pure-Bloodlang core (`artery_core`) into a 93.0 KB zero-import WebAssembly runtime (`artery.wasm`) and a native CLI (`artery`) with bit-identical Q16.16 simulation hashes, an 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model baking, 10 post-process shaders with 16x16x16 `.cube` 3D LUTs, 22.05 kHz procedural PCM audio, and a live 6-pipeline WebGL2 look-dev workbench (`Artery Studio`).
+> Deterministic 60 FPS 2D and 3D browser and native game engine written in Bloodlang. Compiles one pure-Bloodlang core (`artery_core`) into a 93.0 KB zero-import WebAssembly runtime (`artery.wasm`) and a native CLI (`artery`) with bit-identical Q16.16 simulation hashes, an 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model baking, 10 post-process shaders with 16x16x16 `.cube` 3D LUTs, 22.05 kHz procedural PCM audio, and a live 6-pipeline WebGL2 look-dev workbench (`Artery Studio`).
 
 ## Key URLs
 
@@ -17,7 +17,8 @@
 ## Games Built & In Production on Artery
 
 1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign (Sector 04 Overpass, Shattered Gorge Bailey Bridge Weld, Abyssal Citadel). Uses 9-clip Dual-Quaternion IK skinning, 8-shot 3D story cinema, 3-stem adaptive music, gamepad haptics, and 4-letter QR Co-Op rooms.
-2. **Dead Reckoning (In Development):** Turn-based occult tactical mini-game on an `8x8` floating pixel-diorama island. Honest enemy attack telegraphs, void-edge shoves, a wrecked sedan's 2-lane blinding headlight beam, Survivor & Echo duo abilities, and Plan-and-Execute timelines.
+2. **GangstaBricks (Live — https://gangstabricks.wynter.ai/):** 2D pixel-art street RPG and arcade campaign, drawn in WebGL2 with the Artery SDK for loading, saves and console chrome.
+3. **Dead Reckoning (In Development):** Turn-based occult tactical mini-game on an `8x8` floating pixel-diorama island. Honest enemy attack telegraphs, void-edge shoves, a wrecked sedan's 2-lane blinding headlight beam, Survivor & Echo duo abilities, and Plan-and-Execute timelines.
 
 ## Six Integrated Engine Pipelines
 
@@ -28,6 +29,8 @@
 5. **AI-to-Baku PS2 Model Pipeline:** Concept art -> image-to-3D mesh -> Blender quadric decimation (2,800-4,200 triangles), zero-degenerate-face stripping, hard-surface vertex normals, weapon socket welding, and 16-color indexed PS2 palette quantization. Includes 360-degree wireframe turntable inspector.
 6. **22.05 kHz Procedural PCM Audio & Vertical Slices:** 6 zero-asset 16-bit PCM waveforms synthesized in Blood (`rifle_burst`, `cannon_boom`, `cleaver_hit`, `airstrike_siren`, `demon_roar`, `ui_click`) driving two playable vertical slices (`01 Overpass RTS` and `02 Canyon Tank Blitz`).
 7. **Diegetic Console Dialogue & Tactical Codec (`dialogue.blood` + `artery-dialogue-pack`):** Deterministic branching dialogue state machine, 5-archetype 22.05 kHz character voice-blip PCM synthesizers, 1-request WebP portrait strip packer & static DAG verifier, dual-portrait CRT codec choices, and non-blocking combat radio barks.
+
+8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
 
 ## Studio Deep-Link Query Parameters
 

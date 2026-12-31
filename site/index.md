@@ -1,4 +1,4 @@
-# Artery — A 3D game engine in 93 KB
+# Artery — A 2D and 3D game engine in 93 KB
 
 Artery’s Bloodlang core runs as WebAssembly with zero imports. [Try the 93 KB demo](https://artery.wynter.ai/) to fire a salvo, drag a shader split across an M41 tank or call in artillery on one of four lanes.
 
@@ -19,10 +19,16 @@ Artery’s Bloodlang core runs as WebAssembly with zero imports. [Try the 93 KB 
 
 Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-identical simulation checksums in matching browser and native builds. The homepage runs the 93 KB reference core. Studio runs the current build.
 
+## Art to game
+
+- [Play the pier](https://artery.wynter.ai/#art-to-game). One painting was split into five layers with Nano Banana 3 and runs as a 2D platformer. Switch between the painting, its layers and the game.
+- `artery-art concept` paints the screen, `layers` splits it, `pack` ships it. The same steps gave BLACKWARD its painted detective and menu plates over a live 3D street.
+
 ## Games built with Artery
 
 - [League of Light](https://leagueoflight.wynter.ai/) turns a Vegas slot machine into a way to deploy marines and tanks across a burning bridge.
 - [BLACKWARD](https://blackward.wynter.ai/) sends you into three first-person raids to track down 11 missing residents.
+- [GangstaBricks](https://gangstabricks.wynter.ai/) is a 2D pixel-art street RPG. Run jobs for Sal on Mulberry Street and take all ten blocks.
 - [Dead Reckoning](https://artery.wynter.ai/img/games/dead-reckoning.webp) is in development. Plan a turn on an 8×8 island and swing a wrecked sedan’s headlights to blind a wolf.
 
 Created by [Wynter Jones](https://wynter.ai)

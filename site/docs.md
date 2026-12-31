@@ -15,7 +15,7 @@ Complete architecture, zero-import `wasm32` ABI, 8,192-particle fire and volumet
 | `core/src/slices.blood` | `artery_core` | Deterministic 60 Hz multi-slice host running Slice 01 (`Sector 04 Overpass RTS`) and Slice 02 (`Iron Canyon Tank Blitz`) with FNV-1a world state checksums |
 | `wasm/src/lib.blood` | `artery_wasm` | `wasm32-unknown-unknown` C-ABI cdylib (`IMPORTS: []`) exporting 37 symbols for zero-copy WebGL2 and WebAudio integration |
 | `cli/src/main.blood` | `artery_cli` | Native CLI binary (`artery status`, `verify`, `lut`, `sfx`, `new`) |
-| `pipelines/` | 9-Pipeline Baker | `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-dialogue-pack` (WebP portrait strip & static DAG dialogue compiler), `artery-sfx-pack` & `artery-vo-pack` |
+| `pipelines/` | Asset Pipelines | **`artery-art` (concept art to game screen: paints the screen, recreates each HUD plate, popup, icon, character and background as a transparent layer, packs a 9-sliced WebP kit, and fails the build on any screen with no concept)**, `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-dialogue-pack` (WebP portrait strip & static DAG dialogue compiler), `artery-sfx-pack` & `artery-vo-pack` |
 | `site/src/` | Reusable Runtime | `artery-anim.js` (9-rig GPU procedural skeletal skinning + 24-facet textured 3D casino drums), `artery-ui.js` (diegetic console chrome, 4-lane radar, `ArteryCutsceneDirector`, `resolveActorHullCollisions`), `artery-dialogue.js` (`ArteryDialogueDirector` dual-portrait codec & live combat barks), `artery-audio.js` (`ArteryAudioDirector`) |
 | `studio/` | WebGL2 Workbench | 7-tab pipeline look-dev UI + multi-pass WebGL2 renderer (live at `/studio/`) |
 
@@ -158,3 +158,20 @@ Live demo: https://artery.wynter.ai/studio/lab/html-panel/ (add `?panel=flat` to
 ---
 
 Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com
+
+## 11. Art to Game & the 2D Stage (`artery-art`, `artery-2d.js`)
+
+Paint a whole screen, split it into aligned layers, then play it. The same kit feeds a 2D scene or the HUD, popups and characters of a 3D game.
+
+```sh
+artery-art concept pier "cross the dock"   # paint the whole screen
+artery-art layers pier                     # split it with Nano Banana 3
+artery-art pack                            # hashed WebP + CSS + ART and SCENES
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+```
+
+- **Split:** name the layers under `kit.scenes` in `_PLANS/game-art.json`. The first is the opaque background with everything else painted out. It uses `GEMINI_API_KEY`, or `REPLICATE_API_TOKEN` when Gemini has no credit. Pass `--via` to choose.
+- **Match check:** each layer is measured against the painting. Small drift is corrected. A redrawn layer is turned away, and the next run only pays for the ones still missing.
+- **Lift parts for free:** give a part `"layer": "title/ward"` and a `box`, and `cut` crops it from that layer.
+- **`ArteryStage2D`:** parallax layers, sprite poses, a following camera, camera bounds, pointer-to-world and recovery from a lost WebGL context. Each texture run is one draw call.
+- **`ArteryWalker2D`:** one-way platforms with the coyote time, jump buffer and short hops from `ArteryJuiceDirector`.

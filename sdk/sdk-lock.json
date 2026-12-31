@@ -1,6 +1,7 @@
 {
   "engineVersion": "0.8.0",
   "modules": {
+    "artery-2d.js": "d2e914d2f25a",
     "artery-anim.js": "88674aa32000",
     "artery-audio.js": "4543c1399e27",
     "artery-boot-cards.js": "574034184ee4",
@@ -19,6 +20,6 @@
     "artery-systems.js": "06e503e35821",
     "glb-rig.js": "b9a00a4023bb",
     "howler.js": "b5962c6ae174",
-    "index.js": "3a937b951d98"
+    "index.js": "c402be60bf46"
   }
 }

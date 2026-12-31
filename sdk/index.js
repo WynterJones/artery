@@ -13,6 +13,7 @@ export * from './artery-input.js';
 export * from './artery-net.js';
 export * from './artery-clips.js';
 export * from './artery-anim.js';
+export * from './artery-2d.js';
 export * from './artery-cull.js';
 export * from './artery-html.js';
 export * from './artery-juice.js';

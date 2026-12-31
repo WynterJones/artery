@@ -4,7 +4,7 @@
 // Commands:
 //   artery-sdk sync  --sdk <artery/sdk> --target <game/site/src> [--target <studio/src> ...]
 //   artery-sdk check --sdk <artery/sdk> --target <game/site/src>
-//   artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>"
+//   artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>" [--2d]
 package main
 
 import (
@@ -139,7 +139,68 @@ func cmdCheck(sdkDir string, targets []string) error {
 	return nil
 }
 
-func cmdInit(sdkDir, outDir, slug, title string) error {
+// main2D is a running 2D game with placeholder art. Swap the boxes for a packed scene.
+const main2D = `// A 2D Artery game. The boxes are stand-ins until the art is painted:
+//   artery-art concept title "start the game"
+//   artery-art layers && artery-art pack
+// Then import { ART, SCENES } from './data/art-kit.js' and call stage.addScene(SCENES.<id>).
+import { ArteryStage2D, ArteryWalker2D } from './artery-2d.js';
+import { ArteryJuiceDirector } from './artery-juice.js';
+
+const world = { w: 2400, h: 900 };
+const FLOOR = 760;
+const platforms = [
+  { x: 0, y: FLOOR, w: world.w },
+  { x: 700, y: 600, w: 260 },
+  { x: 1100, y: 470, w: 260 },
+  { x: 1600, y: 600, w: 300 },
+];
+
+function box(color) {
+  const c = Object.assign(document.createElement('canvas'), { width: 4, height: 4 });
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  g.fillRect(0, 0, 4, 4);
+  return c;
+}
+
+const canvas = document.getElementById('gl');
+const stage = new ArteryStage2D(canvas, { world, viewHeight: 700 });
+for (const [key, color] of Object.entries({ sky: '#1b2a41', hill: '#24405a', ground: '#a3e635', hero: '#ef4444' })) stage.addImage(key, box(color));
+const hero = new ArteryWalker2D(new ArteryJuiceDirector(), { x: 300, y: FLOOR, speed: 460, jump: 1000, gravity: 2500 });
+
+const keys = new Set();
+let jump = false;
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !e.repeat) jump = true;
+  if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  keys.add(e.code);
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  hero.step(dt, { moveX: keys.has('ArrowRight') - keys.has('ArrowLeft'), jumpHeld: keys.has('Space'), jumpJustPressed: jump }, platforms, { x: 0, w: world.w });
+  jump = false;
+  stage.resize(Math.min(devicePixelRatio, 2));
+  stage.follow(hero.x, hero.y - 150, dt);
+  if (stage.begin()) {
+    stage.image('sky', { x: 0, y: 0, w: world.w, h: world.h, depth: 0 });
+    for (let i = 0; i < 6; i++) stage.image('hill', { x: i * 420, y: 420 + (i % 2) * 70, w: 300, h: 480, depth: 0.4 });
+    for (const p of platforms) stage.image('ground', { ...p, h: p.y === FLOOR ? 140 : 24 });
+    stage.image('hero', { x: hero.x - 24, y: hero.y - 96, w: 48, h: 96 });
+    stage.end();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById('boot-loader')?.remove();
+`
+
+func cmdInit(sdkDir, outDir, slug, title string, flat bool) error {
 	if slug == "" {
 		slug = filepath.Base(outDir)
 	}
@@ -155,6 +216,7 @@ func cmdInit(sdkDir, outDir, slug, title string) error {
 		filepath.Join(outDir, "site", "src"),
 		filepath.Join(outDir, "site", "assets", "models"),
 		filepath.Join(outDir, "site", "assets", "audio"),
+		filepath.Join(outDir, "_PLANS"),
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -248,7 +310,25 @@ verify: test
 
 sync-sdk:
     /Users/wynterjones/Work/artery/dist/artery-sdk sync --sdk /Users/wynterjones/Work/artery/sdk --target site/src
+
+# Concept art to game screen: concept, layers, cut, pack, compare
+art *args:
+    ~/Work/artery/dist/artery-art {{args}}
+
+# Every screen needs a concept, and the shipped art has to match its cuts
+art-check:
+    ~/Work/artery/dist/artery-art check
 `),
+		"_PLANS/game-art.json": `{
+  "style": "Describe this game's world, materials, palette and lettering before painting anything.",
+  "html": "site/index.html",
+  "views": ["title", "hud"],
+  "refs": [],
+  "groups": [],
+  "prompts": {},
+  "kit": { "dir": "site/assets/kit", "url": "/assets/kit", "css": "site/src/art-kit.css", "js": "site/src/data/art-kit.js", "parts": [] }
+}
+`,
 		"site/src/sfx-sprites.js": "export const SFX_VERSION = 'init';\nexport const SFX_SPRITES = {};\nexport const HAS_AMBIENCE_LOOP = false;\n",
 		"site/index.html": fmt.Sprintf(`<!doctype html>
 <html lang="en" data-artery-ui="c_and_c_brass">
@@ -266,6 +346,15 @@ sync-sdk:
 </body>
 </html>
 `, title, slug, title),
+	}
+
+	if flat {
+		files["site/src/main.js"] = main2D
+		files["site/index.html"] = strings.NewReplacer(
+			`src="./src/index.js"`, `src="./src/main.js"`,
+			`3D viewport"></canvas>`, `game view" tabindex="0"></canvas>`,
+			`</head>`, "  <style>body{margin:0;background:#0a0c0e}#gl{display:block;width:100vw;height:100dvh}</style>\n</head>",
+		).Replace(files["site/index.html"])
 	}
 
 	for rel, content := range files {
@@ -295,6 +384,7 @@ func main() {
 	outDir := fs.String("dir", "", "Output directory for init")
 	slug := fs.String("slug", "", "Game slug for init")
 	title := fs.String("title", "", "Game title for init")
+	flat := fs.Bool("2d", false, "Start a 2D game with the layered 2D stage")
 	_ = fs.Parse(os.Args[2:])
 
 	var err error
@@ -318,7 +408,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "artery-sdk init requires --dir <path>")
 			os.Exit(2)
 		}
-		err = cmdInit(*sdkDir, *outDir, *slug, *title)
+		err = cmdInit(*sdkDir, *outDir, *slug, *title, *flat)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q (expected sync, check, or init)\n", sub)
 		os.Exit(2)

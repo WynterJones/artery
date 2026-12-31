@@ -1,0 +1,123 @@
+{
+  "parts": {
+    "enzo": {
+      "source": "23ddfc962b6e334a",
+      "spec": "e4566356ddbad003",
+      "assets": [
+        {
+          "id": "enzo-idle",
+          "file": "enzo-idle.98935a3d.webp",
+          "w": 149,
+          "h": 254
+        },
+        {
+          "id": "enzo-walk-a",
+          "file": "enzo-walk-a.05bb4538.webp",
+          "w": 166,
+          "h": 254
+        },
+        {
+          "id": "enzo-walk-b",
+          "file": "enzo-walk-b.cda94553.webp",
+          "w": 152,
+          "h": 253
+        },
+        {
+          "id": "enzo-walk-c",
+          "file": "enzo-walk-c.f49821e0.webp",
+          "w": 171,
+          "h": 256
+        },
+        {
+          "id": "enzo-jump",
+          "file": "enzo-jump.a6e35a0e.webp",
+          "w": 182,
+          "h": 231
+        }
+      ]
+    },
+    "pier-crates": {
+      "source": "d98b5662a6fd4c49",
+      "spec": "18ecb170d0e180e1",
+      "assets": [
+        {
+          "id": "pier-crates",
+          "file": "pier-crates.8bfd04a6.webp",
+          "w": 900,
+          "h": 280,
+          "y": 196,
+          "scene": "pier",
+          "layer": "crates",
+          "depth": 1
+        }
+      ]
+    },
+    "pier-dock": {
+      "source": "23853488d35a6f01",
+      "spec": "ef74805c8fc2cdef",
+      "assets": [
+        {
+          "id": "pier-dock",
+          "file": "pier-dock.df6cb252.webp",
+          "w": 1672,
+          "h": 941,
+          "scene": "pier",
+          "layer": "dock",
+          "depth": 1
+        }
+      ]
+    },
+    "pier-rail": {
+      "source": "e831f36e4daed74d",
+      "spec": "5da2f7c34cd10de2",
+      "assets": [
+        {
+          "id": "pier-rail",
+          "file": "pier-rail.b24db24e.webp",
+          "w": 444,
+          "h": 195,
+          "x": 1228,
+          "y": 256,
+          "scene": "pier",
+          "layer": "rail",
+          "depth": 1
+        }
+      ]
+    },
+    "pier-sky": {
+      "source": "64974ac2474870f7",
+      "spec": "200da4193f16a20c",
+      "assets": [
+        {
+          "id": "pier-sky",
+          "file": "pier-sky.18767d05.webp",
+          "w": 1672,
+          "h": 941,
+          "scene": "pier",
+          "layer": "sky",
+          "depth": 0.35
+        }
+      ]
+    },
+    "pier-truck": {
+      "source": "18463b718ba79fe9",
+      "spec": "8ba15f10f603dec1",
+      "assets": [
+        {
+          "id": "pier-truck",
+          "file": "pier-truck.448a6c37.webp",
+          "w": 660,
+          "h": 355,
+          "x": 561,
+          "y": 60,
+          "scene": "pier",
+          "layer": "truck",
+          "depth": 1
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "art-kit.js": "8096bb21f794a45e"
+  }
+}

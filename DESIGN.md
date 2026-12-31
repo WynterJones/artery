@@ -13,8 +13,12 @@ Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `
 - **Typography:** `Chakra Petch` (600/700) for engine headers, slice titles, and `tabular-nums` telemetry counters; `Inter` (500/600) for crisp labels and controls (`>= 4.5:1` contrast).
 - **Project-specific exception:** Compact studio density (`32–38px` inspector row controls on desktop, `>= 42px` primary touch controls on mobile `<= 768px`) so all 10 shader pipelines and 4 live parameter sliders fit cleanly beside the live 3D viewport without covering gameplay.
 
+## Game screens start as concept art
+Every screen, HUD, popup and results view in an Artery game is painted before it's coded, then rebuilt from layers cut out of that painting. Follow [the loop](_PLANS/CONCEPT_TO_SCREEN.md) and keep `artery-art check` in the game's build. Words, numbers, focus and hit areas always stay live.
+
 ## States and layout
 - **Homepage:** Keep the angled sticker and one dominant Studio action. Align the promise beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
+- **Art to Game (`/#art-to-game`):** One pier scene shown three ways with the same three-button control as the hero: the painting, its layers spread in perspective, and the playable 2D game. It rests on the game. The scene stops drawing when nothing moves or it leaves the screen. Arrow keys and Space work once it has focus, and the on-screen buttons stay `>= 44px`. Without WebGL2 the painting stays up and the controls hide. A row of three BLACKWARD images shows the same steps in 3D.
 - **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right `44px` live FPS KPI strip + `Studio` toggle button; right-side collapsible `360px` Studio Workbench (`\` toggles, vertical 7-tab icon rail + spacious preset list + live sliders + bottom stats footer); bottom-center tactile game command bar.
 - **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `42px` `Studio` button and opens as a clean bottom sheet (`max-height: 60dvh`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
 - **Field Terminal Lab (`/studio/lab/html-panel/`):** One WebGL2 scene with a single diegetic terminal (a real form) drawn on a steel slab, plus a chamfered status plate with three fixed-width readouts and two `44px` actions. Without HTML-in-Canvas the same terminal sits flat over the slab and the two scene actions hide. It goes back to the deck the same way while the WebGL context is lost, and returns to the scene when the context does. The sway starts paused under reduced motion and holds while the pointer or keyboard focus is on the terminal. Every control stays `>= 44px` with a lime `:focus-visible` ring, there's zero horizontal overflow from `320px` up, and a viewport too short for the terminal scrolls instead of clipping the form.
@@ -39,7 +43,13 @@ target stage_preview #stage-img
 expect stage_preview.count == 1
 
 target game_cards #games .games-grid .proof-card
-expect game_cards.count == 3
+expect game_cards.count == 4
+
+target play_stage #play2d .p2-stage
+expect play_stage.count == 1
+
+target art_steps #art-to-game .p2-steps li
+expect art_steps.count == 4
 
 target proof_cards #pipelines .proof-grid .proof-card
 expect proof_cards.count == 3
@@ -67,7 +77,7 @@ expect docs_tables.count == 5
 expect docs_tables.crushed == 0
 
 target docs_sections .docs-stack article.card
-expect docs_sections.count == 10
+expect docs_sections.count == 11
 
 target ecosystem_band wynter-ecosystem
 expect ecosystem_band.count == 1

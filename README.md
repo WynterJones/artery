@@ -4,7 +4,7 @@
   <img src="studio/assets/brand/artery-logo-transparent.png" alt="Artery" width="380">
 </p>
 
-**Artery** is a Bloodlang 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
+**Artery** is a Bloodlang 2D and 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
 
 Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, an **8,192-particle zero-GC curl-vortex fire/smoke/sparks solver**, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `93.0 KB` WebAssembly module (`artery.wasm`)** and a **native CLI (`artery`)** with bit-identical simulation checksums.
 
@@ -22,6 +22,26 @@ Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D poly
 
 1. **`01 · Sector 04 Overpass` (`overpass_rts`)** — Command & Conquer combined-arms lane micro: `1 M41 Bulldog Light Tank` + `3 SCAR-H Armored Marines` (with AN/PEQ red targeting lasers) vs `4 Molten-Axe Hellbrutes` across a burning military overpass (`1/2/3` squad select, drag box-select, right-click kite/focus, `Q` HE airstrike).
 2. **`02 · Iron Canyon Blitz` (`canyon_blitz`)** — Direct 3rd-person PS2 armored tank action inside a basalt canyon extruded at boot by `artery.wasm` (`WASD` throttle/steer, `Shift` turbine nitro drift, `360°` mouse-aimed 90mm cannon, `Q` artillery salvo).
+
+## Concept Art to Game Screen
+
+Paint the whole screen first, then build it from layers cut out of the painting.
+
+```bash
+artery-art init                                             # start the game's art catalog
+artery-art concept raid "bag the evidence" --shot live.png  # paint the screen over a real screenshot
+artery-art layers                                           # split it into aligned layers with Nano Banana 3
+artery-art cut                                              # lift parts out of those layers, or repaint them
+artery-art pack                                             # transparent WebP kit + CSS + JS map
+artery-art compare raid live.png                            # concept beside the running game
+artery-art check                                            # build gate
+```
+
+The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md). `artery-sdk init` adds it to every new game.
+
+## 2D Games
+
+`sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage. Start your own with `artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d`.
 
 ## Quick Start
 

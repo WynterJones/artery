@@ -4,7 +4,7 @@
 //   2. `ArteryFpsLoop`          (Slice 04: 1st-Person Helmet-Cam Tactical Shooter — 3D viewmodel recoil, 3.2° magnetism, active reload)
 //   3. `ArterySideScrollerLoop` (Slice 05: 2.5D Arcade Run-and-Gun Platformer — 130 ms coyote time, 150 ms jump buffer, head-stomp bounce)
 
-import { ArteryJuiceDirector } from './artery-juice.js?v=bf3ab72da5';
+import { ArteryJuiceDirector } from './artery-juice.js?v=9ab5fca23d';
 
 export const LOOP_STATE = Object.freeze({
   PLAYING: 0,

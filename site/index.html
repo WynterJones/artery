@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Artery — A 93 KB Bloodlang 3D game engine</title>
+  <title>Artery — A 93 KB Bloodlang 2D and 3D game engine</title>
   <meta name="description" content="Fire a salvo in a 93 KB WebAssembly demo with zero imports. Test 8,192 particles, drag a 3D LUT across a tank and play two vertical slices in Artery Studio." />
   <meta name="theme-color" content="#0a0c0e" />
   <link rel="canonical" href="https://artery.wynter.ai/" />
@@ -13,25 +13,25 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Artery" />
-  <meta property="og:title" content="Artery — A 93 KB Bloodlang 3D game engine" />
+  <meta property="og:title" content="Artery — A 93 KB Bloodlang 2D and 3D game engine" />
   <meta property="og:description" content="Fire a salvo in a 93 KB WebAssembly demo with zero imports. Test 8,192 particles, drag a 3D LUT across a tank and play two vertical slices in Artery Studio." />
   <meta property="og:url" content="https://artery.wynter.ai/" />
   <meta property="og:image" content="https://artery.wynter.ai/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Artery — A 93 KB Bloodlang 3D game engine" />
+  <meta name="twitter:title" content="Artery — A 93 KB Bloodlang 2D and 3D game engine" />
   <meta name="twitter:description" content="Fire a salvo in a 93 KB WebAssembly demo with zero imports. Test 8,192 particles, drag a 3D LUT across a tank and play two vertical slices in Artery Studio." />
   <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/rabbit/popups.css" />
-  <link rel="stylesheet" href="/assets/artery-f87af4c81a.css" />
+  <link rel="stylesheet" href="/assets/artery-b28836e631.css" />
   <script defer src="https://patterns.wynter.ai/dist/patterns-map.js"></script>
   <script type="module" src="https://patterns.wynter.ai/dist/blood-pattern.js"></script>
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.5.0","url":"https://artery.wynter.ai/","description":"Bloodlang 3D browser and native game engine with a zero-import WebAssembly core, 256-unit hardware-instanced Dual-Quaternion skinned crowds, 8,192-particle curl-vortex fire and volumetric smoke solver, 3-stem adaptive music, QR P2P lockstep rooms, and 10 post-process shaders with 16x16x16 3D .cube LUTs.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.5.0","url":"https://artery.wynter.ai/","description":"Bloodlang 2D and 3D browser and native game engine with a zero-import WebAssembly core, 256-unit hardware-instanced Dual-Quaternion skinned crowds, 8,192-particle curl-vortex fire and volumetric smoke solver, 3-stem adaptive music, QR P2P lockstep rooms, and 10 post-process shaders with 16x16x16 3D .cube LUTs.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
 </head>
 <body class="home">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -44,6 +44,7 @@
         <ul class="nav-links">
           <li><a href="/" aria-current="page">Overview</a></li>
           <li><a href="/#games">Games</a></li>
+          <li><a href="/#art-to-game">Art to Game</a></li>
           <li><a href="/#pipelines">Pipelines</a></li>
           <li><a href="/#slices">Slices</a></li>
           <li><a href="/docs/">Engine Docs</a></li>
@@ -64,6 +65,7 @@
       <ul class="mobile-nav-list">
         <li><a href="/" aria-current="page">Overview</a></li>
         <li><a href="/#games">Games Showcase</a></li>
+        <li><a href="/#art-to-game">Art to Game</a></li>
         <li><a href="/#pipelines">Pipelines</a></li>
         <li><a href="/#slices">Vertical Slices</a></li>
         <li><a href="/docs/">Engine Docs</a></li>
@@ -83,7 +85,7 @@
       </div>
       <div class="wrap hero-grid">
         <div class="hero-copy" data-rabbit-surface>
-          <h1 id="hero-h1" class="hero-title">A 3D game engine in <span>93&nbsp;KB.</span></h1>
+          <h1 id="hero-h1" class="hero-title">A 2D and 3D game engine in <span>93&nbsp;KB.</span></h1>
           <p class="lead">Artery’s Bloodlang core runs right here as WebAssembly with zero imports. Fire a salvo, drag the shader split, then drive the tank in&nbsp;Studio.</p>
           <div class="hero-cta-row">
             <a class="btn btn-primary" data-rabbit-group="button" data-rabbit-accent="1" href="/studio/">Play in Studio &rarr;</a>
@@ -135,7 +137,7 @@
       <div class="wrap">
         <div class="centered-head">
           <h2 id="games-h2" class="section-title">Games built with Artery</h2>
-          <p class="lead">Play a lane battle or a first-person raid. Open any screenshot for a closer&nbsp;look.</p>
+          <p class="lead">Play a lane battle, a first-person raid or a 2D pixel-art street. Open any screenshot for a closer&nbsp;look.</p>
         </div>
 
         <div class="games-grid" data-rabbit-surface>
@@ -193,6 +195,30 @@
             <button
               type="button"
               class="proof-thumb-btn" data-rabbit-group="button"
+              data-lightbox-src="/img/games/gangstabricks.webp"
+              data-lightbox-title="GangstaBricks — 2D Pixel-Art Street RPG (Live at gangstabricks.wynter.ai)"
+              data-lightbox-alt="GangstaBricks on Mulberry Street with Enzo and Sal outside the deli, a mailbox, a street lamp and the pixel-art HUD"
+              title="Open full-size GangstaBricks gameplay capture"
+            >
+              <img src="/img/games/gangstabricks-720.webp" alt="GangstaBricks 2D pixel-art street outside Sal’s deli" width="720" height="443" loading="lazy" decoding="async" />
+              <span class="zoom-pill">View larger</span>
+            </button>
+            <div class="proof-body">
+              <div class="game-head-row">
+                <h3>GangstaBricks</h3>
+                <span class="game-status is-live"><span class="status-dot" aria-hidden="true"></span>Live in 2D</span>
+              </div>
+              <p>Run jobs for Sal on Mulberry Street, race across the bridge and settle things on the pier. Take all ten blocks in this pixel-art&nbsp;city.</p>
+              <div class="game-actions-row">
+                <a class="btn btn-primary btn-sm" data-rabbit-group="button" data-rabbit-accent="1" href="https://gangstabricks.wynter.ai/" target="_blank" rel="noopener noreferrer">Play GangstaBricks &rarr;</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="proof-card" data-rabbit-group="card" data-rabbit-z="6">
+            <button
+              type="button"
+              class="proof-thumb-btn" data-rabbit-group="button"
               data-lightbox-src="/img/games/dead-reckoning.webp"
               data-lightbox-title="Dead Reckoning — Turn-Based Occult Tactical Mini-Game (In Development)"
               data-lightbox-alt="Dead Reckoning 8x8 floating rainy pine island diorama with a wrecked red sedan casting a 2-lane headlight beam across walkable tiles, wolves, and a charging stag"
@@ -217,8 +243,55 @@
       </div>
     </section>
 
+    <!-- artery-original: playable 2D layer stage -->
+    <section id="art-to-game" class="section-band" aria-labelledby="art-h2">
+      <div class="wrap">
+        <div class="centered-head">
+          <h2 id="art-h2" class="section-title">Paint the screen. Play the&nbsp;layers.</h2>
+          <p class="lead">Nano Banana 3 takes one painted scene and splits it into clean layers. Artery lines them up, packs them and runs them as a 2D game. Walk Enzo along the pier, then pull the scene&nbsp;apart.</p>
+        </div>
+
+        <div class="p2-grid">
+          <div id="play2d" class="p2-shell" data-view="painting" role="region" aria-label="Playable 2D scene">
+            <div class="p2-views" role="group" aria-label="Show the scene as">
+              <button type="button" class="btn btn-ghost" data-view-btn="painting" aria-pressed="false" data-say="The painting. One flat image.">1. Painting</button>
+              <button type="button" class="btn btn-ghost" data-view-btn="layers" aria-pressed="false" data-say="The five layers, spread apart: sky, dock, truck, crates and rail.">2. Layers</button>
+              <button type="button" class="btn btn-ghost" data-view-btn="game" aria-pressed="false" data-say="The game. Move with the arrow keys and jump with Space.">3. Game</button>
+            </div>
+            <div class="p2-stage">
+              <img class="p2-painting" src="/img/pipeline/pier-painting.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Pixel-art pier with a red tomato truck, wooden crates and a bridge across the water" />
+              <div class="p2-stack" aria-hidden="true"></div>
+              <canvas tabindex="-1" role="application" aria-label="2D pier. Arrow keys move Enzo and Space jumps." width="1280" height="800"></canvas>
+            </div>
+            <div class="p2-pad" inert>
+              <button type="button" class="btn btn-ghost" data-hold="left" aria-label="Walk left">&larr;</button>
+              <button type="button" class="btn btn-ghost" data-hold="right" aria-label="Walk right">&rarr;</button>
+              <span class="p2-keys">Arrow keys and&nbsp;Space</span>
+              <button type="button" class="btn btn-primary" data-hold="jump">Jump</button>
+            </div>
+            <span role="status" class="sr-only"></span>
+          </div>
+
+          <ol class="p2-steps">
+            <li><h3>Paint it</h3><p>Start with the whole screen, so the HUD, cast and background belong&nbsp;together.</p><code>artery-art concept</code></li>
+            <li><h3>Split it</h3><p>Each piece comes back in place on its own clear layer. Whatever it covered gets painted&nbsp;in.</p><code>artery-art layers</code></li>
+            <li><h3>Check and pack it</h3><p>Artery measures every layer against the painting and turns away any that got&nbsp;redrawn.</p><code>artery-art pack</code></li>
+            <li><h3>Play it</h3><p>The 2D stage adds the camera, parallax, sprites and jumps. Your text and buttons stay&nbsp;live.</p><code>ArteryStage2D</code></li>
+          </ol>
+        </div>
+
+        <h3 class="p2-sub">It works for 3D games&nbsp;too</h3>
+        <p class="p2-sublead">BLACKWARD’s detective and menu plates were painted first. The street behind them is live&nbsp;3D.</p>
+        <div class="p2-trio">
+          <figure><img src="/img/pipeline/blackward-painting.webp" width="1200" height="750" loading="lazy" decoding="async" alt="Painted BLACKWARD title screen with a detective in a trench coat on a rainy street" /><figcaption>Painting</figcaption></figure>
+          <figure><img src="/img/pipeline/blackward-layers.webp" width="1200" height="750" loading="lazy" decoding="async" alt="The same painting spread into street, police car, detective, menu plates and lettering" /><figcaption>Layers</figcaption></figure>
+          <figure><img src="/img/pipeline/blackward-game.webp" width="1200" height="750" loading="lazy" decoding="async" alt="The running BLACKWARD title screen with the detective over a live 3D street" /><figcaption>Running game</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
     <!-- salesfunnels:content/feature-bento (restyled to Studio captures) -->
-    <section id="pipelines" class="section-band" aria-labelledby="pipe-h2">
+    <section id="pipelines" class="section-band alt" aria-labelledby="pipe-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="pipe-h2" class="section-title">Change the look while you play</h2>
@@ -293,7 +366,7 @@
     </section>
 
     <!-- salesfunnels:proof/metrics-narrative-split (restyled to Five Playable Vertical Slices) -->
-    <section id="slices" class="section-band alt" aria-labelledby="slices-h2">
+    <section id="slices" class="section-band" aria-labelledby="slices-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="slices-h2" class="section-title">Five playable genre loops</h2>
@@ -338,7 +411,7 @@
     </section>
 
     <!-- Tabbed Source Code & CLI Walkthrough -->
-    <section id="code" class="section-band" aria-labelledby="code-h2">
+    <section id="code" class="section-band alt" aria-labelledby="code-h2">
       <div class="wrap">
         <div class="centered-head">
           <h2 id="code-h2" class="section-title">From Bloodlang to the GPU</h2>
@@ -349,6 +422,7 @@
           <div class="tab-list" role="tablist" aria-label="Artery implementation layers">
             <button type="button" role="tab" class="tab-btn" data-rabbit-group="button" id="t-wasm" aria-controls="p-wasm" aria-selected="true">WASM bridge</button>
             <button type="button" role="tab" class="tab-btn" data-rabbit-group="button" id="t-vfx" aria-controls="p-vfx" aria-selected="false">8K particles</button>
+            <button type="button" role="tab" class="tab-btn" data-rabbit-group="button" id="t-2d" aria-controls="p-2d" aria-selected="false">2D stage</button>
             <button type="button" role="tab" class="tab-btn" data-rabbit-group="button" id="t-baku" aria-controls="p-baku" aria-selected="false">PS2 models</button>
             <button type="button" role="tab" class="tab-btn" data-rabbit-group="button" id="t-cli" aria-controls="p-cli" aria-selected="false">Native CLI</button>
           </div>
@@ -393,6 +467,31 @@ p.vz = p.vz + cz * turb_k
 
 // Bins 0..14 sort volumetric smoke back-to-front. Bin 15 draws hot flames &amp; sparks last
 let is_additive = (p.kind == PK_SPARK) || (p.kind == PK_EMBER) || (p.heat &gt; 0.82f32)</code></pre>
+          </div>
+
+          <div id="p-2d" class="tab-panel" role="tabpanel" aria-labelledby="t-2d" hidden>
+            <div class="code-block-head">
+              <span>Layers, sprites and a camera in one WebGL2 batch (sdk/artery-2d.js)</span>
+              <button type="button" class="copy-btn" data-rabbit-group="button" data-copy-target="#snip-2d">Copy</button>
+            </div>
+            <pre class="code-block"><code id="snip-2d">import { ART, SCENES } from './art-kit.js';   // written by artery-art pack
+import { ArteryStage2D, ArteryWalker2D } from './artery-2d.js';
+import { ArteryJuiceDirector } from './artery-juice.js';
+
+const stage = new ArteryStage2D(canvas, { world: SCENES.pier, viewHeight: 610 });
+await stage.addScene(SCENES.pier);            // five layers, each with its own depth
+const enzo = await stage.loadSprite(ART, ['enzo-idle', 'enzo-jump']);
+const hero = new ArteryWalker2D(new ArteryJuiceDirector(), { x: 520, y: 512 });
+
+// Every frame: step the rules, move the camera, draw back to front
+hero.step(dt, input, platforms, { x: 0, w: SCENES.pier.w });
+stage.resize();
+stage.follow(hero.x, hero.y - 190, dt);
+if (stage.begin()) {
+  stage.drawLayers();
+  stage.sprite(enzo, hero.grounded ? 'enzo-idle' : 'enzo-jump', { x: hero.x, y: hero.y, height: 196 });
+  stage.end();
+}</code></pre>
           </div>
 
           <div id="p-baku" class="tab-panel" role="tabpanel" aria-labelledby="t-baku" hidden>
@@ -487,6 +586,7 @@ artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .
     </div>
   </footer>
   <script type="module" src="/cels/cels-player.js"></script>
+  <script type="module" src="/assets/pier/e309fa76b1/pier-walk.js"></script>
   <script defer src="/assets/artery-2b34eb5911.js"></script>
 </body>
 </html>

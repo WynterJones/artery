@@ -1,0 +1,78 @@
+{
+  "style": "Bright 16-bit pixel art of 1950s Brooklyn. Chunky dark outlines, warm sunset light, brick reds, teal water and golden sky.",
+  "views": [
+    "pier"
+  ],
+  "groups": [
+    {
+      "views": [
+        "pier"
+      ],
+      "art": "_PLANS/art/concepts/pier.webp",
+      "direction": "Keep the boards clear for the player. Put the truck and crates behind them and let the bridge sit far away."
+    }
+  ],
+  "prompts": {},
+  "legacy": {
+    "_PLANS/art/concepts/pier.webp": [
+      "GangstaBricks, Pier Nine"
+    ]
+  },
+  "kit": {
+    "dir": "kit",
+    "url": "/assets/pier",
+    "js": "art-kit.js",
+    "scenes": [
+      {
+        "id": "pier",
+        "from": "pier",
+        "width": 1672,
+        "max_kb": 260,
+        "layers": [
+          {
+            "id": "sky",
+            "prompt": "only the golden sky with its clouds, the distant pink city skyline, the suspension bridge and the teal water",
+            "depth": 0.35
+          },
+          {
+            "id": "dock",
+            "prompt": "the wooden boardwalk floor, the red brick warehouse wall with its arched window and lamp, and the green timber door at the far left",
+            "depth": 1
+          },
+          {
+            "id": "truck",
+            "prompt": "the red SAL'S pickup truck with its load of tomato crates and the gull standing on its cab",
+            "depth": 1
+          },
+          {
+            "id": "crates",
+            "prompt": "the stack of plain wooden crates on the left, and the small crate of tomatoes in front of the truck",
+            "depth": 1
+          },
+          {
+            "id": "rail",
+            "prompt": "the wooden mooring posts and the rope strung between them on the right",
+            "depth": 1
+          }
+        ]
+      }
+    ],
+    "parts": [
+      {
+        "id": "enzo",
+        "kind": "sheet",
+        "from": "pier",
+        "prompt": "Enzo from GangstaBricks in profile: standing, three walking poses and a jump",
+        "width": 400,
+        "cells": [
+          "enzo-idle",
+          "enzo-walk-a",
+          "enzo-walk-b",
+          "enzo-walk-c",
+          "enzo-jump"
+        ],
+        "cols": 5
+      }
+    ]
+  }
+}
