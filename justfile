@@ -58,6 +58,7 @@ verify: test
     node pipelines/check-html-panel-lifecycle.mjs
     (cd pipelines/art-pack && go vet ./... && go test ./...)
     node --test pipelines/check-2d.test.mjs
+    node --test pipelines/check-fps.test.mjs
     (cd demos/pier-walk && ../../dist/artery-art check)
 
 # Concept art to game screen for any Artery game (see _PLANS/CONCEPT_TO_SCREEN.md)

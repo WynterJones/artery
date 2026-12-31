@@ -3,8 +3,8 @@
 // Powered by vendored Howler.js v2.2.4 + `artery-sfx-pack` dual-codec studio-foley sprite sheets
 // (`sfx-atlas.webm` Opus + `sfx-atlas.mp3` Safari/iOS fallback), `ambience-loop`, and streamed cutscene VO.
 
-import { Howl, Howler } from './howler.js?v=9ab5fca23d';
-import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=9ab5fca23d';
+import { Howl, Howler } from './howler.js?v=a3c4c8428f';
+import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=a3c4c8428f';
 
 export const FOLEY_POOLS = {
   rifle: ['rifle_1', 'rifle_2', 'rifle_3'],

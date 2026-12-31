@@ -53,7 +53,7 @@
     @keyframes ablArtDrift{from{transform:scale(1.045)}to{transform:scale(1)}}
     @media (prefers-reduced-motion:reduce){.abl-art,.abl-led,.abl-seg.is-boot-pulse{animation:none!important}.artery-boot-loader{transition-duration:.01ms!important}}
   </style>
-  <link rel="stylesheet" href="./style.css?v=2cf1624953">
+  <link rel="stylesheet" href="./style.css?v=76c231d719">
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Artery Studio","applicationCategory":"DeveloperApplication","operatingSystem":"WebGL2, WebAssembly","url":"https://artery.wynter.ai/studio/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}}</script>
 </head>
@@ -104,6 +104,25 @@
         <span id="status-score">0 Kills · Wave 1</span>
       </div>
     </header>
+
+    <section id="aim-gate" aria-label="Bridge Breach controls" hidden>
+      <button type="button" id="aim-start">Click to play</button>
+      <dl>
+        <div><dt><kbd>Mouse</kbd></dt><dd>Look</dd></div>
+        <div><dt><kbd>Left click</kbd></dt><dd>Fire</dd></div>
+        <div><dt><kbd>Right click</kbd></dt><dd>Aim</dd></div>
+        <div><dt><kbd>WASD</kbd></dt><dd>Move</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Reload</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>Grenade</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      </dl>
+      <div class="aim-speed-row">
+        <label for="aim-speed">Mouse speed</label>
+        <input type="range" id="aim-speed" min="30" max="300" step="5" value="100">
+        <output id="aim-speed-out" for="aim-speed">100%</output>
+      </div>
+    </section>
 
     <section id="cmd-bar" aria-label="Active Slice Controls">
       <div class="sel-readout">
@@ -156,6 +175,6 @@
     </div>
   </main>
 
-  <script type="module" src="./src/main.js?v=9ab5fca23d"></script>
+  <script type="module" src="./src/main.js?v=a3c4c8428f"></script>
 </body>
 </html>

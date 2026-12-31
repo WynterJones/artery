@@ -5,23 +5,23 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=9ab5fca23d';
-import { ArteryPipelineManager } from './pipelines.js?v=9ab5fca23d';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=a3c4c8428f';
+import { ArteryPipelineManager } from './pipelines.js?v=a3c4c8428f';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
   buildTexturedSlotDrumGroups,
-} from './artery-anim.js?v=9ab5fca23d';
+} from './artery-anim.js?v=a3c4c8428f';
 import {
   SLICE_FIRE_LIGHTS,
   SLICE_FIRE_COLS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=9ab5fca23d';
-import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=9ab5fca23d';
+} from './environments.js?v=a3c4c8428f';
+import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=a3c4c8428f';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -1422,9 +1422,9 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm, orm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=9ab5fca23d`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=9ab5fca23d`),
-        this._loadTex(`./assets/tex/${file}_orm.jpg?v=9ab5fca23d`).catch(() => this.defaultOrm),
+        this._loadTex(`./assets/tex/${file}.jpg?v=a3c4c8428f`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=a3c4c8428f`),
+        this._loadTex(`./assets/tex/${file}_orm.jpg?v=a3c4c8428f`).catch(() => this.defaultOrm),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1448,7 +1448,7 @@ export class ArteryRenderer {
       this.orms[alias] = this.orms[src];
     }
 
-    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=9ab5fca23d', true);
+    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=a3c4c8428f', true);
     this.normals.tex_slot_emblems = this.flatNorm;
     this.orms.tex_slot_emblems = this.defaultOrm;
 
@@ -1458,18 +1458,18 @@ export class ArteryRenderer {
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
       slotRawGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=9ab5fca23d'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=9ab5fca23d'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=9ab5fca23d'),
-      loadRiggedGlb('./assets/models/marine.glb?v=9ab5fca23d',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=9ab5fca23d'),
-      loadRiggedGlb('./assets/models/tank.glb?v=9ab5fca23d',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=9ab5fca23d',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=9ab5fca23d'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=9ab5fca23d',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=9ab5fca23d', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=9ab5fca23d',    { rotateZtoX: true, rigId: 'archDemon' }),
-      loadRiggedGlb('./assets/models/slot_machine.glb?v=9ab5fca23d'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=a3c4c8428f'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=a3c4c8428f'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=a3c4c8428f'),
+      loadRiggedGlb('./assets/models/marine.glb?v=a3c4c8428f',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=a3c4c8428f'),
+      loadRiggedGlb('./assets/models/tank.glb?v=a3c4c8428f',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=a3c4c8428f',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=a3c4c8428f'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=a3c4c8428f',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=a3c4c8428f', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=a3c4c8428f',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/slot_machine.glb?v=a3c4c8428f'),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1841,7 +1841,7 @@ export class ArteryRenderer {
       const near = 0.08;
       const far = 380.0;
       m4Look(this.view, this.camPos, this.effTarget, firstPersonCam.up[0], firstPersonCam.up[1], firstPersonCam.up[2]);
-      m4Persp(this.proj, 0.72, aspect, near, far);
+      m4Persp(this.proj, firstPersonCam.fovY || 0.72, aspect, near, far);
       m4Mul(this.vp, this.proj, this.view);
       m4Inv(this.invVp, this.vp);
       this.visibleHalfSpanX = 12.0;
@@ -2178,11 +2178,12 @@ export class ArteryRenderer {
         const bobX = Math.cos(fc.bobPhase) * 0.008;
         const bobY = Math.abs(Math.sin(fc.bobPhase)) * -0.011 - (fc.reloading ? 0.14 : 0);
         const fwdOff = 0.44 - fc.recoil * 0.065;
-        const sideOff = 0.21 + bobX;
-        const upOff = -0.20 + bobY;
+        const aim = fc.aim || 0; // down the sights the gun slides to the middle and out of the way
+        const sideOff = (0.27 + bobX) * (1 - aim);
+        const upOff = -0.25 + bobY * (1 - aim * 0.7) - aim * 0.03;
         const m = this.tmpModel;
         // Align +X barrel downrange with subtle -0.08 rad inward helmet-cam cant
-        const cant = -0.08;
+        const cant = -0.08 * (1 - aim);
         const cc = Math.cos(cant), sc = Math.sin(cant);
         m[0] = fx * cc + rx * sc; m[1] = fy * cc + ry * sc; m[2] = fz * cc + rz * sc; m[3] = 0;
         m[4] = ux;                m[5] = uy;                m[6] = uz;                m[7] = 0;

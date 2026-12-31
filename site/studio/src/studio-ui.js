@@ -3,11 +3,11 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=9ab5fca23d';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=9ab5fca23d';
-import { ARTERY_MUSIC_MODES } from './artery-music.js?v=9ab5fca23d';
-import { renderQrSvg, generateRoomCode } from './artery-net.js?v=9ab5fca23d';
-import { ArteryBootCards } from './artery-boot-cards.js?v=9ab5fca23d';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=a3c4c8428f';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=a3c4c8428f';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=a3c4c8428f';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=a3c4c8428f';
+import { ArteryBootCards } from './artery-boot-cards.js?v=a3c4c8428f';
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,

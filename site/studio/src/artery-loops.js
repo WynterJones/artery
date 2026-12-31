@@ -4,7 +4,7 @@
 //   2. `ArteryFpsLoop`          (Slice 04: 1st-Person Helmet-Cam Tactical Shooter — 3D viewmodel recoil, 3.2° magnetism, active reload)
 //   3. `ArterySideScrollerLoop` (Slice 05: 2.5D Arcade Run-and-Gun Platformer — 130 ms coyote time, 150 ms jump buffer, head-stomp bounce)
 
-import { ArteryJuiceDirector } from './artery-juice.js?v=9ab5fca23d';
+import { ArteryJuiceDirector } from './artery-juice.js?v=a3c4c8428f';
 
 export const LOOP_STATE = Object.freeze({
   PLAYING: 0,
@@ -386,6 +386,10 @@ export class ArteryRpgLoop {
 // ============================================================================
 // 2. 1ST-PERSON TACTICAL HELMET-CAM SHOOTER LOOP (`ArteryFpsLoop`)
 // ============================================================================
+// Vertical field of view, from the hip and down the sights
+const FPS_FOV = 0.96;
+const FPS_AIM_FOV = 0.56;
+
 export class ArteryFpsLoop {
   constructor(opts = {}) {
     this.juice = new ArteryJuiceDirector({ seed: opts.seed || 404, aimMagnetismDeg: 3.4 });
@@ -399,6 +403,7 @@ export class ArteryFpsLoop {
       target: new Float32Array([1, 1.65, 0]),
       up: new Float32Array([0, 1, 0]),
       yaw: 0, pitch: 0, roll: 0,
+      fovY: FPS_FOV, aim: 0,
       recoil: 0, bobPhase: 0, spreadPx: 10, hitMarker: 0,
     };
     this.reset(opts.seed || 2026);
@@ -417,6 +422,9 @@ export class ArteryFpsLoop {
     this.z = 0.0;
     this.yaw = 0.0;
     this.pitch = -0.03;
+    this.kick = 0;
+    this.aim = 0;
+    this.waveDelay = 1.2;
     this.mag = 30;
     this.magMax = 30;
     this.reloadTimer = 0;
@@ -437,15 +445,20 @@ export class ArteryFpsLoop {
   _spawnFpsWave(waveNum) {
     this.units.length = 0;
     const n = Math.min(7, 3 + waveNum);
+    // Always a run away: past the gate end, or from the other end when you're already up there
+    const side = this.x <= 4 ? 1 : -1;
+    const nearest = side > 0 ? Math.max(4, this.x + 16) : Math.min(-4, this.x - 16);
+    const gap = Math.min(4.2, (27 - Math.abs(nearest)) / Math.max(1, n - 1));
+    const faceYou = side > 0 ? Math.PI : 0;
     for (let i = 0; i < n; i++) {
       const kind = i === n - 1 && waveNum >= 2 ? 5 : (i % 3 === 0 ? 2 : (i % 3 === 1 ? 4 : 3));
       const maxHp = kind === 5 ? 210 : (kind === 2 ? 110 : 75);
       this.units.push({
         id: i + 1, team: 1, kind, alive: true,
-        x: 4.0 + i * 4.2,
+        x: nearest + side * i * gap,
         y: 0,
         z: (i % 2 === 0 ? 1 : -1) * (1.6 + (i % 3) * 1.6),
-        yaw: Math.PI, turretYaw: Math.PI,
+        yaw: faceYou, turretYaw: faceYou,
         hp: maxHp, maxHp,
         aimHeight: kind === 5 ? 1.85 : (kind === 3 ? 0.85 : 1.32),
         headHeight: kind === 5 ? 2.55 : (kind === 3 ? 1.15 : 1.78),
@@ -467,16 +480,23 @@ export class ArteryFpsLoop {
     this.nadeCd = Math.max(0, this.nadeCd - dt);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 4.5);
     this.spread = Math.max(0.12, this.spread - dt * 1.65);
+    this.kick *= Math.exp(-dt * 9);
 
-    this.yaw = wrapAngle(this.yaw - (input.lookDX || 0));
-    this.pitch = Math.max(-0.72, Math.min(0.68, this.pitch - (input.lookDY || 0)));
+    // Aiming narrows the view, and slows the look by the same amount so the crosshair keeps its feel
+    this.aim += ((input.aimHeld && this.reloadTimer <= 0 ? 1 : 0) - this.aim) * Math.min(1, rawDt * 14);
+    const fovY = FPS_FOV + (FPS_AIM_FOV - FPS_FOV) * this.aim;
+    const lookK = Math.tan(fovY / 2) / Math.tan(FPS_FOV / 2);
+
+    // Positive lookDX turns right and positive lookDY looks down, the way a mouse or a stick moves
+    this.yaw = wrapAngle(this.yaw + (input.lookDX || 0) * lookK);
+    this.pitch = Math.max(-0.72, Math.min(0.68, this.pitch - (input.lookDY || 0) * lookK));
 
     // WASD forward/strafe in camera heading space
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     const fwdInput = -(input.moveZ || 0);
     const strInput = input.moveX || 0;
     const sprinting = Boolean(input.sprintHeld) && fwdInput > 0.2;
-    const spd = sprinting ? 8.8 : 6.2;
+    const spd = sprinting ? 8.8 : 6.2 - this.aim * 2.4;
     const vx = (cy * fwdInput - sy * strInput) * spd;
     const vz = (sy * fwdInput + cy * strInput) * spd;
     this.x = Math.max(-27, Math.min(27, this.x + vx * dt));
@@ -484,7 +504,7 @@ export class ArteryFpsLoop {
 
     const moveMag = Math.min(1, Math.hypot(fwdInput, strInput));
     if (moveMag > 0.08) this.bobPhase += dt * (sprinting ? 13.5 : 9.6);
-    const targetRoll = -strInput * 0.032 - Math.max(-0.04, Math.min(0.04, (input.lookDX || 0) * 1.4));
+    const targetRoll = -strInput * 0.018;
     this.roll += (targetRoll - this.roll) * Math.min(1, dt * 12);
 
     // Tactical Reload (with active buffer)
@@ -499,54 +519,42 @@ export class ArteryFpsLoop {
       this.events.push({ kind: 'popup', x: this.x + cy * 2.2, y: 1.5, z: this.z + sy * 2.2, text: 'RELOADING', col: '#fde047' });
     }
 
-    // Fire 5.56mm SCAR-H with 3.4° Soft Bullet Magnetism & Headshot Crits
+    // Fire the SCAR-H
     const wantsFire = (input.fireHeld || this.juice.consumeBuffered('fire')) && this.reloadTimer <= 0;
     if (wantsFire && this.fireCd <= 0 && this.mag > 0) {
       this.fireCd = 0.105;
       this.mag--;
       this.spread = Math.min(0.95, this.spread + 0.18);
-      this.pitch = Math.min(0.68, this.pitch + 0.011);
-      this.juice.kickCamera(-0.02, 0.06, 0.10);
+      this.juice.kickCamera(-0.01, 0.03, 0.03);
 
-      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-      const rawDx = cy * cp, rawDy = sp, rawDz = sy * cp;
+      // The round goes where the crosshair points. Aim help only steps in when that would miss.
+      const view = this.pitch + this.kick;
+      const cp = Math.cos(view), sp = Math.sin(view);
       const eyeY = 1.66;
-      const mag = this.juice.findMagnetizedAimDirection(
-        this.x, eyeY, this.z, rawDx, rawDy, rawDz, this.units, 3.4, 52.0,
-      );
-
-      let hitFoe = null;
-      let hitDist = 52.0;
-      let isHead = false;
-      for (let i = 0; i < this.units.length; i++) {
-        const u = this.units[i];
-        if (!u.alive) continue;
-        const toX = u.x - this.x, toZ = u.z - this.z;
-        const t = toX * mag.dx + toZ * mag.dz;
-        if (t < 0.4 || t > hitDist) continue;
-        const hx = this.x + mag.dx * t;
-        const hy = eyeY + mag.dy * t;
-        const hz = this.z + mag.dz * t;
-        const rad = u.kind === 5 ? 1.15 : 0.78;
-        if (Math.hypot(hx - u.x, hz - u.z) <= rad && hy >= -0.1 && hy <= (u.headHeight + 0.45)) {
-          hitDist = t;
-          hitFoe = u;
-          isHead = hy >= (u.headHeight - 0.34);
-        }
+      let dir = { dx: cy * cp, dy: sp, dz: sy * cp };
+      let hit = this._trace(dir, eyeY);
+      if (!hit.foe) {
+        const helped = this.juice.findMagnetizedAimDirection(
+          this.x, eyeY, this.z, dir.dx, dir.dy, dir.dz, this.units, 3.4, 52.0,
+        );
+        const second = helped.magnetizedTarget ? this._trace(helped, eyeY) : hit;
+        if (second.foe) { hit = second; dir = helped; }
       }
+      const { foe: hitFoe, dist: hitDist, head: isHead } = hit;
+      this.kick = Math.min(0.03, this.kick + 0.006 * (1 - this.aim * 0.4));
 
       const muzX = this.x + cy * 0.55 - sy * 0.20;
       const muzY = 1.48;
       const muzZ = this.z + sy * 0.55 + cy * 0.20;
-      const endX = this.x + mag.dx * hitDist;
-      const endY = eyeY + mag.dy * hitDist;
-      const endZ = this.z + mag.dz * hitDist;
+      const endX = this.x + dir.dx * hitDist;
+      const endY = eyeY + dir.dy * hitDist;
+      const endZ = this.z + dir.dz * hitDist;
       this.events.push({ kind: 'shot', x0: muzX, y0: muzY, z0: muzZ, x1: endX, y1: endY, z1: endZ });
 
       if (hitFoe) {
         const dmg = isHead ? 78 : 34;
         hitFoe.hp -= dmg;
-        hitFoe.flash = 1.0;
+        hitFoe.flash = 0.55;
         this.hitMarker = isHead ? 1.0 : 0.65;
         this.juice.recordComboHit(1);
         if (isHead) this.juice.triggerHitStop(26);
@@ -609,7 +617,11 @@ export class ArteryFpsLoop {
           u.aiCd = 1.25;
           this.hp = Math.max(0, this.hp - 14);
           this.juice.kickCamera(0.16, -0.14, 0.25);
-          if (this.hp <= 0) { this.reset(this.seed + 1); return; }
+          if (this.hp <= 0) {
+            this.reset(this.seed + 1);
+            this.events.push({ kind: 'popup', x: this.x + 3, y: 1.9, z: this.z, text: 'YOU WENT DOWN', col: '#f87171' });
+            return;
+          }
         }
       }
     }
@@ -617,12 +629,36 @@ export class ArteryFpsLoop {
     if (this.hp < 90) this.hp = Math.min(90, this.hp + dt * 4.5);
     this.juice.syncHealthRatio(this.hp / this.maxHp);
 
-    if (alive === 0) {
+    // A breath between waves
+    if (alive > 0) this.waveDelay = 1.2;
+    else if ((this.waveDelay -= dt) <= 0) {
       this.wave++;
       this.hp = Math.min(this.maxHp, this.hp + 30);
       this._spawnFpsWave(this.wave);
+      this.events.push({
+        kind: 'popup', x: this.x + cy * 4, y: 2.1, z: this.z + sy * 4, col: '#fde047',
+        text: (this.units[0].x - this.x) * cy >= 0 ? `WAVE ${this.wave}` : `WAVE ${this.wave} BEHIND YOU`,
+      });
     }
     this._syncCam(moveMag);
+  }
+
+  // First enemy a round meets. Bodies are upright cylinders, and the top third of a metre is the head.
+  _trace(dir, eyeY) {
+    const best = { foe: null, dist: 52.0, head: false };
+    const flat = dir.dx * dir.dx + dir.dz * dir.dz;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const t = ((u.x - this.x) * dir.dx + (u.z - this.z) * dir.dz) / flat;
+      if (t < 0.4 || t > best.dist) continue;
+      const off = Math.hypot(this.x + dir.dx * t - u.x, this.z + dir.dz * t - u.z);
+      const y = eyeY + dir.dy * t;
+      if (off > (u.kind === 5 ? 1.15 : 0.78) || y < -0.1 || y > u.headHeight + 0.45) continue;
+      best.foe = u;
+      best.dist = t;
+      best.head = y >= u.headHeight - 0.34;
+    }
+    return best;
   }
 
   _syncCam(moveMag) {
@@ -630,7 +666,8 @@ export class ArteryFpsLoop {
     const bobY = Math.sin(this.bobPhase * 2.0) * 0.032 * moveMag;
     const bobSide = Math.cos(this.bobPhase) * 0.024 * moveMag;
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const view = this.pitch + this.kick;
+    const cp = Math.cos(view), sp = Math.sin(view);
 
     fc.eye[0] = this.x - sy * bobSide + this.juice.shakeOffset[0] * 0.22;
     fc.eye[1] = 1.66 + bobY + this.juice.shakeOffset[1] * 0.22;
@@ -642,11 +679,13 @@ export class ArteryFpsLoop {
     fc.up[1] = Math.cos(this.roll);
     fc.up[2] = cy * Math.sin(this.roll);
     fc.yaw = this.yaw;
-    fc.pitch = this.pitch;
+    fc.pitch = view;
     fc.roll = this.roll;
+    fc.aim = this.aim;
+    fc.fovY = FPS_FOV + (FPS_AIM_FOV - FPS_FOV) * this.aim;
     fc.recoil = Math.min(1, this.fireCd / 0.105);
     fc.bobPhase = this.bobPhase;
-    fc.spreadPx = Math.round(8 + this.spread * 22 + moveMag * 7);
+    fc.spreadPx = Math.round((8 + this.spread * 22 + moveMag * 7) * (1 - this.aim * 0.45));
     fc.hitMarker = this.hitMarker;
     fc.reloading = this.reloadTimer > 0;
   }

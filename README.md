@@ -23,7 +23,7 @@ Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D poly
 1. **`01 · Sector 04 Overpass` (`overpass_rts`)** — Command & Conquer combined-arms lane micro: `1 M41 Bulldog Light Tank` + `3 SCAR-H Armored Marines` (with AN/PEQ red targeting lasers) vs `4 Molten-Axe Hellbrutes` across a burning military overpass (`1/2/3` squad select, drag box-select, right-click kite/focus, `Q` HE airstrike).
 2. **`02 · Iron Canyon Blitz` (`canyon_blitz`)** — Direct 3rd-person PS2 armored tank action inside a basalt canyon extruded at boot by `artery.wasm` (`WASD` throttle/steer, `Shift` turbine nitro drift, `360°` mouse-aimed 90mm cannon, `Q` artillery salvo).
 3. **`03 · Obsidian Rift`** — Action RPG: 3-hit combo, dodge and nova.
-4. **`04 · Bridge Breach`** — First-person shooter: reload, grenades and drag to look.
+4. **`04 · Bridge Breach`** — First-person shooter: mouse look, right click to aim, reload and grenades.
 5. **`05 · Gorge Runner`** — Side-scroller: run, jump, shoot and slam.
 
 ## Concept Art to Game Screen

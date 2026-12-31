@@ -137,7 +137,7 @@ Try shaders, lights, effects, models and sounds on a running game.
 | Sector 04 Overpass, strategy | `1` `2` `3` pick a squad, drag to select, right click to move, `Q` airstrike |
 | Iron Canyon Blitz, tank action | `WASD` drive, mouse aim, click to fire, `Shift` boost, `Q` salvo |
 | Obsidian Rift, action RPG | `WASD` move, click for a 3-hit combo, `Shift` dodge, `Q` nova |
-| Bridge Breach, first-person shooter | `WASD` move, drag to look, click to fire, `R` reload, `Q` grenade |
+| Bridge Breach, first-person shooter | Click to play, then the mouse looks. `WASD` move, `Shift` sprint, left click fires, hold right click to aim, `R` reload, `Q` grenade, `Esc` pause |
 | Gorge Runner, side-scroller | `A` `D` run, `W` or `Space` jump, click or `F` shoot, `Q` slam |
 
 ### Take a look with you
@@ -988,8 +988,10 @@ for (const e of game.events) react(e);
 | Loop | What it reads |
 | --- | --- |
 | RPG | `moveX`, `moveZ`, `aimWorld`, `attackJustPressed`, `dodgeJustPressed`, `skillJustPressed` |
-| Shooter | `moveX`, `moveZ`, `lookDX`, `lookDY`, `sprintHeld`, `attackJustPressed`, `fireHeld`, `reloadJustPressed`, `skillJustPressed` |
+| Shooter | `moveX`, `moveZ`, `lookDX`, `lookDY`, `aimHeld`, `sprintHeld`, `attackJustPressed`, `fireHeld`, `reloadJustPressed`, `skillJustPressed` |
 | Side-scroller | `moveX`, `jumpJustPressed`, `jumpHeld`, `attackJustPressed`, `fireHeld`, `skillJustPressed` |
+
+`lookDX` and `lookDY` are radians for this step. Positive `lookDX` turns right and positive `lookDY` looks down, so mouse movement goes in as it is. Draw the shooter with `game.firstPersonCam`: `eye`, `target`, `up` and `fovY`, which narrows while `aimHeld` is on.
 
 ### Events
 

@@ -139,10 +139,15 @@ export class ArteryJuiceDirector {
     // Under-damped spring camera kick + quadratic trauma decay
     const springK = 210.0;
     const damp = 22.0;
-    this.kickVelX += (-springK * this.kickX - damp * this.kickVelX) * dt;
-    this.kickVelY += (-springK * this.kickY - damp * this.kickVelY) * dt;
-    this.kickX += this.kickVelX * dt;
-    this.kickY += this.kickVelY * dt;
+    // Small slices, because one slow frame used to throw this spring (and the camera) out of the world
+    const slices = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / slices;
+    for (let i = 0; i < slices; i++) {
+      this.kickVelX += (-springK * this.kickX - damp * this.kickVelX) * h;
+      this.kickVelY += (-springK * this.kickY - damp * this.kickVelY) * h;
+      this.kickX += this.kickVelX * h;
+      this.kickY += this.kickVelY * h;
+    }
 
     if (this.trauma > 0) {
       const mag = this.trauma * this.trauma * 0.42;

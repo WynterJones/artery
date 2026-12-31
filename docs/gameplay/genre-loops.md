@@ -25,8 +25,10 @@ for (const e of game.events) react(e);
 | Loop | What it reads |
 | --- | --- |
 | RPG | `moveX`, `moveZ`, `aimWorld`, `attackJustPressed`, `dodgeJustPressed`, `skillJustPressed` |
-| Shooter | `moveX`, `moveZ`, `lookDX`, `lookDY`, `sprintHeld`, `attackJustPressed`, `fireHeld`, `reloadJustPressed`, `skillJustPressed` |
+| Shooter | `moveX`, `moveZ`, `lookDX`, `lookDY`, `aimHeld`, `sprintHeld`, `attackJustPressed`, `fireHeld`, `reloadJustPressed`, `skillJustPressed` |
 | Side-scroller | `moveX`, `jumpJustPressed`, `jumpHeld`, `attackJustPressed`, `fireHeld`, `skillJustPressed` |
+
+`lookDX` and `lookDY` are radians for this step. Positive `lookDX` turns right and positive `lookDY` looks down, so mouse movement goes in as it is. Draw the shooter with `game.firstPersonCam`: `eye`, `target`, `up` and `fovY`, which narrows while `aimHeld` is on.
 
 ## Events
 

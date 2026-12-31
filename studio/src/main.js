@@ -18,6 +18,7 @@ import { ArteryInput } from './artery-input.js';
 import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js';
 import { ArteryBootLoader } from './artery-loader.js';
 import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js';
+import { MouseLook } from './mouse-look.js';
 
 const FIXED_DT = 1 / 60;
 
@@ -264,11 +265,49 @@ async function boot() {
   let mouseCssY = window.innerHeight * 0.48;
   let mouseFireDown = false;
   let mouseFireJust = false;
-  let fpsLookAccumX = 0;
-  let fpsLookAccumY = 0;
-  let fpsDragAiming = false;
-  let fpsDragLastX = 0;
-  let fpsDragLastY = 0;
+  // First-person controls. A finger drags the view, a mouse goes through MouseLook.
+  let fpsDragging = false;
+  let fpsDragX = 0, fpsDragY = 0, fpsDragLastX = 0, fpsDragLastY = 0;
+  const aimGate = document.getElementById('aim-gate');
+  const aimSpeed = document.getElementById('aim-speed');
+  const aimSpeedOut = document.getElementById('aim-speed-out');
+  let drawerBeforePlay = false;
+  const mouseLook = new MouseLook(glCanvas, {
+    speed: studioSave.state.settings.lookSpeed || 1,
+    onChange: (mode) => {
+      const live = mode !== 'idle';
+      if (live) {
+        drawerBeforePlay = studioUI.isDrawerOpen();
+        if (drawerBeforePlay) studioUI.setDrawerOpen(false);
+        document.activeElement?.blur?.();
+      } else {
+        keys.clear();
+        if (drawerBeforePlay) studioUI.setDrawerOpen(true);
+        drawerBeforePlay = false;
+      }
+      glCanvas.classList.toggle('is-aiming', live);
+    },
+  });
+  const showLookSpeed = () => { aimSpeedOut.textContent = `${Math.round(mouseLook.speed * 100)}%`; };
+  aimSpeed.value = String(Math.round(mouseLook.speed * 100));
+  showLookSpeed();
+  aimSpeed.addEventListener('input', () => {
+    mouseLook.speed = Number(aimSpeed.value) / 100;
+    studioSave.state.settings.lookSpeed = mouseLook.speed;
+    studioSave.markDirty('look-speed');
+    showLookSpeed();
+  });
+  aimGate.addEventListener('click', (e) => {
+    if (e.target.closest('.aim-speed-row') || !fpsWaiting()) return;
+    audio.unlock();
+    studioMusic.start();
+    mouseLook.start();
+  });
+
+  // The fight waits until somebody has the controls: a grabbed mouse, a gamepad or a touch screen
+  const fpsScreenOpen = () => activeSliceIdx === 3 && !renderer.pipeline.inspectedModelId && !studioDialogue.isSceneOpen();
+  const fpsWaiting = () => activeSliceIdx === 3 && !mouseLook.playing
+    && studioInput.device === 'keyboard' && !studioInput.isCoarsePointer;
   let lastRifleSfxAt = 0;
   let lastNitroSfxAt = 0;
 
@@ -321,9 +360,7 @@ async function boot() {
 
   switchSlice = function (sliceIdx, seed = 2026) {
     activeSliceIdx = sliceIdx;
-    if (document.pointerLockElement === glCanvas && sliceIdx !== 3) {
-      document.exitPointerLock?.();
-    }
+    if (sliceIdx !== 3) mouseLook.stop();
     blood.reset(sliceIdx === 1 ? 1 : 0, seed);
     if (sliceIdx === 2) rpgLoop.reset(seed);
     else if (sliceIdx === 3) fpsLoop.reset(seed);
@@ -350,8 +387,8 @@ async function boot() {
       lblStrike.textContent = 'Arcane Nova';
     } else if (sliceIdx === 3) {
       statusModeEl.textContent = '1ST-PERSON FPS';
-      lblModeA.textContent = 'R Reload';
-      lblStrike.textContent = 'M203 Grenade';
+      lblModeA.textContent = 'Reload';
+      lblStrike.textContent = 'Grenade';
     } else if (sliceIdx === 4) {
       statusModeEl.textContent = '2.5D PLATFORMER';
       lblModeA.textContent = 'Coyote Jump';
@@ -362,6 +399,18 @@ async function boot() {
       lblStrike.textContent = 'HE Airstrike';
     }
     btnModeA.classList.remove('active');
+    // Name the key each game really uses. In the shooter R reloads and there's one camera, so Reset and 1st-Person get none.
+    const kbdA = btnModeA.querySelector('kbd');
+    const ownKey = { 0: 'A', 3: 'R', 4: 'Space' }[sliceIdx];
+    if (ownKey) {
+      kbdA.removeAttribute('data-artery-glyph');
+      kbdA.textContent = ownKey;
+    } else {
+      kbdA.setAttribute('data-artery-glyph', 'boost');
+      studioInput.refreshGlyphs();
+    }
+    btnCam.querySelector('kbd').hidden = sliceIdx === 3;
+    btnReset.querySelector('kbd').hidden = sliceIdx === 3;
     studioUI.render();
   };
 
@@ -566,21 +615,17 @@ async function boot() {
       return;
     }
 
+    if (activeSliceIdx === 3 && e.pointerType === 'mouse') {
+      if (fpsScreenOpen()) mouseLook.start();
+      return;
+    }
+
     if (activeSliceIdx >= 1) {
-      if (activeSliceIdx === 3 && e.button === 2) {
-        fpsDragAiming = true;
-        fpsDragLastX = e.clientX;
-        fpsDragLastY = e.clientY;
-        return;
-      }
-      if (activeSliceIdx === 3 && e.button === 0 && document.pointerLockElement !== glCanvas) {
-        glCanvas.requestPointerLock?.();
-      }
       if (e.button === 0) {
         mouseFireDown = true;
         mouseFireJust = true;
-        if (activeSliceIdx === 3 && document.pointerLockElement !== glCanvas) {
-          fpsDragAiming = true;
+        if (activeSliceIdx === 3) {
+          fpsDragging = true;
           fpsDragLastX = e.clientX;
           fpsDragLastY = e.clientY;
         }
@@ -628,19 +673,12 @@ async function boot() {
   window.addEventListener('pointermove', (e) => {
     mouseCssX = e.clientX;
     mouseCssY = e.clientY;
-    if (activeSliceIdx === 3 && !renderer.pipeline.inspectedModelId && !studioDialogue.isSceneOpen()) {
-      if (document.pointerLockElement === glCanvas) {
-        fpsLookAccumX += (e.movementX || 0) * 0.0024;
-        fpsLookAccumY += (e.movementY || 0) * 0.0020;
-        return;
-      }
-      if (fpsDragAiming) {
-        fpsLookAccumX += (e.clientX - fpsDragLastX) * 0.0042;
-        fpsLookAccumY += (e.clientY - fpsDragLastY) * 0.0034;
-        fpsDragLastX = e.clientX;
-        fpsDragLastY = e.clientY;
-        return;
-      }
+    if (fpsDragging && fpsScreenOpen()) {
+      fpsDragX += (e.clientX - fpsDragLastX) * 0.0042;
+      fpsDragY += (e.clientY - fpsDragLastY) * 0.0034;
+      fpsDragLastX = e.clientX;
+      fpsDragLastY = e.clientY;
+      return;
     }
     if (camDragging) {
       const dx = e.clientX - camLastX;
@@ -665,7 +703,7 @@ async function boot() {
 
   window.addEventListener('pointerup', (e) => {
     if (e.button === 0) mouseFireDown = false;
-    fpsDragAiming = false;
+    fpsDragging = false;
     if (camDragging) { camDragging = false; return; }
     if (!boxDrag) return;
     const { x0, y0, x1, y1 } = boxDrag;
@@ -991,7 +1029,19 @@ async function boot() {
         const len = Math.hypot(dx, dz) || 1;
         renderer.spawnMuzzleFlash(e.x0, e.y0, e.z0, dx / len, dz / len, 0.9);
         renderer.spawnTracer(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1, [1.0, 0.90, 0.44], 0.065, 0.075);
-        blood.spawnFxPreset(4, e.x1, Math.max(0.1, e.y1), e.z1);
+        if (loopObj === fpsLoop) {
+          // Down the barrel the big spark burst hides whoever you're shooting, so throw a few short ones
+          for (let i = 0; i < 5; i++) {
+            const a = Math.random() * Math.PI * 2, r = 0.12 + Math.random() * 0.22;
+            renderer.spawnTracer(
+              e.x1, e.y1, e.z1,
+              e.x1 - (dx / len) * 0.1 + Math.cos(a) * r * (-dz / len), e.y1 + Math.sin(a) * r, e.z1 - (dz / len) * 0.1 + Math.cos(a) * r * (dx / len),
+              [1.0, 0.78, 0.34], 0.022, 0.09,
+            );
+          }
+        } else {
+          blood.spawnFxPreset(4, e.x1, Math.max(0.1, e.y1), e.z1);
+        }
         if (nowMs - lastRifleSfxAt > 56) {
           lastRifleSfxAt = nowMs;
           audio.playSpatial('rifle', e.x0, camX, halfSpan, { category: 'rifle', volume: 0.52, jitter: 0.07 });
@@ -1036,18 +1086,21 @@ async function boot() {
       renderer.camTarget[1] = 1.0 + rpgLoop.juice.shakeOffset[1] * 0.4;
       renderer.camTarget[2] += (rpgLoop.hero.z * 0.55 - renderer.camTarget[2]) * 0.14;
     } else if (activeSliceIdx === 3) {
-      const lookDX = fpsLookAccumX + (Math.abs(studioInput.aimStick.x) > 0.18 ? studioInput.aimStick.x * dt * 2.4 : 0);
-      const lookDY = fpsLookAccumY + (Math.abs(studioInput.aimStick.y) > 0.18 ? studioInput.aimStick.y * dt * 1.8 : 0);
-      fpsLookAccumX = 0;
-      fpsLookAccumY = 0;
+      const look = mouseLook.take(dt);
+      const lookDX = look.x + fpsDragX + (Math.abs(studioInput.aimStick.x) > 0.18 ? studioInput.aimStick.x * dt * 2.4 : 0);
+      const lookDY = look.y + fpsDragY + (Math.abs(studioInput.aimStick.y) > 0.18 ? studioInput.aimStick.y * dt * 1.8 : 0);
+      fpsDragX = 0;
+      fpsDragY = 0;
       fpsLoop.step(dt, {
         moveX, moveZ, lookDX, lookDY,
-        fireHeld: mouseFireDown || keys.has('Space') || studioInput.isDown('confirm'),
-        attackJustPressed,
+        fireHeld: mouseLook.fire || mouseFireDown || keys.has('Space') || studioInput.isDown('confirm'),
+        attackJustPressed: attackJustPressed || mouseLook.fireJust,
+        aimHeld: mouseLook.aim,
         sprintHeld: keys.has('ShiftLeft') || keys.has('ShiftRight'),
         reloadJustPressed: justKeys.has('KeyR'),
         skillJustPressed,
       });
+      mouseLook.fireJust = false;
       processLoopEvents(fpsLoop, nowMs);
     } else if (activeSliceIdx === 4) {
       const jumpJust = justKeys.has('Space') || justKeys.has('KeyW') || justKeys.has('ArrowUp');
@@ -1106,7 +1159,7 @@ async function boot() {
         if (simOpts.stepOnce > 0) {
           simOpts.stepOnce--;
           stepGenreLoop(FIXED_DT, now);
-        } else if (!isSimPaused) {
+        } else if (!isSimPaused && !fpsWaiting()) {
           stepGenreLoop(dt * (simOpts.speed || 1.0), now);
         }
       } else if (simOpts.stepOnce > 0) {
@@ -1195,7 +1248,7 @@ async function boot() {
       badgeText: activeSliceIdx === 2
         ? `LV.${rpgLoop.level} · ${rpgLoop.xp}/${rpgLoop.nextXp} XP · x${rpgLoop.juice.comboMultiplier.toFixed(2)}`
         : activeSliceIdx === 3
-          ? `SCAR-H ${fpsLoop.mag}/${fpsLoop.magMax} · AIM ASSIST 3.4° · x${fpsLoop.juice.comboMultiplier.toFixed(2)}`
+          ? `SCAR-H ${fpsLoop.mag}/${fpsLoop.magMax} · x${fpsLoop.juice.comboMultiplier.toFixed(2)}`
           : `COYOTE ${Math.round(sideLoop.juice.coyoteRemaining * 1000)}ms · STOMP x${Math.max(1, sideLoop.stompStreak)}`,
     } : null;
 
@@ -1215,6 +1268,8 @@ async function boot() {
       box: activeSliceIdx === 0 ? boxDrag : null,
     }, rawDtMs);
 
+    aimGate.hidden = !(fpsWaiting() && fpsScreenOpen());
+    if (mouseLook.playing && !fpsScreenOpen()) mouseLook.stop();
     studioUI.updateTelemetry(now);
     updateHudDom();
     studioInput.endFrame();

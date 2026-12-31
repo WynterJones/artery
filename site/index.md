@@ -9,7 +9,7 @@ Artery’s Bloodlang core runs as WebAssembly with zero imports. [Try the 106 KB
 - [Sector 04 Overpass](https://artery.wynter.ai/studio/?slice=0) puts you in command of a Bulldog tank and three marines. Pick a squad with 1, 2 or 3. Press Q to fire three high-explosive shells.
 - [Iron Canyon Blitz](https://artery.wynter.ai/studio/?slice=1) puts you behind the wheel. Drive with WASD, boost with Shift and aim the 90 mm cannon with the mouse.
 - [Obsidian Rift](https://artery.wynter.ai/studio/?slice=2) is an action RPG. Click for a 3-hit combo, dodge with Shift and press Q for a nova.
-- [Bridge Breach](https://artery.wynter.ai/studio/?slice=3) is a first-person shooter. Drag to look, click to fire and press Q for a grenade.
+- [Bridge Breach](https://artery.wynter.ai/studio/?slice=3) is a first-person shooter. Look with the mouse, click to fire, right click to aim and press Q for a grenade.
 - [Gorge Runner](https://artery.wynter.ai/studio/?slice=4) is a side-scroller. Run with A and D, jump with W and press Q to slam.
 
 ## Try the engine

@@ -1841,7 +1841,7 @@ export class ArteryRenderer {
       const near = 0.08;
       const far = 380.0;
       m4Look(this.view, this.camPos, this.effTarget, firstPersonCam.up[0], firstPersonCam.up[1], firstPersonCam.up[2]);
-      m4Persp(this.proj, 0.72, aspect, near, far);
+      m4Persp(this.proj, firstPersonCam.fovY || 0.72, aspect, near, far);
       m4Mul(this.vp, this.proj, this.view);
       m4Inv(this.invVp, this.vp);
       this.visibleHalfSpanX = 12.0;
@@ -2178,11 +2178,12 @@ export class ArteryRenderer {
         const bobX = Math.cos(fc.bobPhase) * 0.008;
         const bobY = Math.abs(Math.sin(fc.bobPhase)) * -0.011 - (fc.reloading ? 0.14 : 0);
         const fwdOff = 0.44 - fc.recoil * 0.065;
-        const sideOff = 0.21 + bobX;
-        const upOff = -0.20 + bobY;
+        const aim = fc.aim || 0; // down the sights the gun slides to the middle and out of the way
+        const sideOff = (0.27 + bobX) * (1 - aim);
+        const upOff = -0.25 + bobY * (1 - aim * 0.7) - aim * 0.03;
         const m = this.tmpModel;
         // Align +X barrel downrange with subtle -0.08 rad inward helmet-cam cant
-        const cant = -0.08;
+        const cant = -0.08 * (1 - aim);
         const cc = Math.cos(cant), sc = Math.sin(cant);
         m[0] = fx * cc + rx * sc; m[1] = fy * cc + ry * sc; m[2] = fz * cc + rz * sc; m[3] = 0;
         m[4] = ux;                m[5] = uy;                m[6] = uz;                m[7] = 0;

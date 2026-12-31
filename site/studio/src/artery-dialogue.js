@@ -17,7 +17,7 @@
 //      - Real-time `AnalyserNode` FFT spectrum driving the 6-bar CRT VU meters & Studio oscilloscope
 //      - Automatic combat gunfire & ambience sidechain ducking (`onVoiceDuck`) so actor dialogue always cuts through
 
-import { Howler } from './howler.js?v=9ab5fca23d';
+import { Howler } from './howler.js?v=a3c4c8428f';
 
 const CODEC_STYLE_ID = 'artery-dialogue-console-css';
 

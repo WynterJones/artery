@@ -552,14 +552,14 @@ export class ArteryBootCards {
     const [wImg, aImg] = await Promise.all([
       loadImgWithFallback([
         `${baseBrand}/wynterai-logo-white.png`,
-        './assets/brand/wynterai-logo-white.png?v=9ab5fca23d',
+        './assets/brand/wynterai-logo-white.png?v=a3c4c8428f',
         'https://dl.wynter.ai/brand/wynterai-logo-white.png',
       ]),
       loadImgWithFallback([
         `${baseBrand}/artery-logo-transparent.webp`,
-        './assets/brand/artery-logo-transparent.webp?v=9ab5fca23d',
+        './assets/brand/artery-logo-transparent.webp?v=a3c4c8428f',
         `${baseBrand}/artery-logo-transparent.png`,
-        './assets/brand/artery-logo-transparent.png?v=9ab5fca23d',
+        './assets/brand/artery-logo-transparent.png?v=a3c4c8428f',
       ]),
     ]);
     this.wynterImg = wImg;
