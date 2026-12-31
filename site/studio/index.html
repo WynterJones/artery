@@ -53,7 +53,7 @@
     @keyframes ablArtDrift{from{transform:scale(1.045)}to{transform:scale(1)}}
     @media (prefers-reduced-motion:reduce){.abl-art,.abl-led,.abl-seg.is-boot-pulse{animation:none!important}.artery-boot-loader{transition-duration:.01ms!important}}
   </style>
-  <link rel="stylesheet" href="./style.css?v=8807c5c648">
+  <link rel="stylesheet" href="./style.css?v=2cf1624953">
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Artery Studio","applicationCategory":"DeveloperApplication","operatingSystem":"WebGL2, WebAssembly","url":"https://artery.wynter.ai/studio/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}}</script>
 </head>
@@ -75,13 +75,25 @@
       </a>
 
       <div id="slice-switcher" role="group" aria-label="Vertical Slices">
-        <button type="button" class="slice-btn active" data-slice="0">
+        <button type="button" class="slice-btn active" data-slice="0" title="01 · Sector 04 Overpass RTS">
           <span class="sc-num">01</span>
-          <span>Overpass RTS</span>
+          <span>RTS</span>
         </button>
-        <button type="button" class="slice-btn" data-slice="1">
+        <button type="button" class="slice-btn" data-slice="1" title="02 · Iron Canyon Tank Blitz">
           <span class="sc-num">02</span>
-          <span>Canyon Blitz</span>
+          <span>Tank</span>
+        </button>
+        <button type="button" class="slice-btn" data-slice="2" title="03 · Action-RPG Dungeon Crawler">
+          <span class="sc-num">03</span>
+          <span>RPG</span>
+        </button>
+        <button type="button" class="slice-btn" data-slice="3" title="04 · 1st-Person Tactical Shooter">
+          <span class="sc-num">04</span>
+          <span>FPS</span>
+        </button>
+        <button type="button" class="slice-btn" data-slice="4" title="05 · 2.5D Side-Scrolling Platformer">
+          <span class="sc-num">05</span>
+          <span>2.5D</span>
         </button>
         <a class="slice-btn docs-link" href="/docs/">Docs</a>
       </div>
@@ -126,7 +138,7 @@
           <span id="abl-pct" class="abl-pct">10%</span>
         </div>
         <div class="abl-hw-row">
-          <span class="abl-hw-tag"><i class="abl-led"></i><span>ARTERY ENGINE v0.6 · BLOOD WASM</span></span>
+          <span class="abl-hw-tag"><i class="abl-led"></i><span>ARTERY ENGINE v0.8 · BLOOD WASM</span></span>
           <span>60 FPS WORKBENCH</span>
         </div>
         <div class="abl-segments" aria-hidden="true">
@@ -144,6 +156,6 @@
     </div>
   </main>
 
-  <script type="module" src="./src/main.js?v=f8dfe744a2"></script>
+  <script type="module" src="./src/main.js?v=bf3ab72da5"></script>
 </body>
 </html>

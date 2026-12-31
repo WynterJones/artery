@@ -3,11 +3,11 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=f8dfe744a2';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=f8dfe744a2';
-import { ARTERY_MUSIC_MODES } from './artery-music.js?v=f8dfe744a2';
-import { renderQrSvg, generateRoomCode } from './artery-net.js?v=f8dfe744a2';
-import { ArteryBootCards } from './artery-boot-cards.js?v=f8dfe744a2';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=bf3ab72da5';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=bf3ab72da5';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=bf3ab72da5';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=bf3ab72da5';
+import { ArteryBootCards } from './artery-boot-cards.js?v=bf3ab72da5';
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
@@ -46,6 +46,7 @@ const DSP_PILLS = [
 export function mountArteryStudioUI({
   pipeline,
   getBlood,
+  getActiveSlice,
   getAudio,
   getMusic,
   getDialogue,
@@ -232,8 +233,8 @@ export function mountArteryStudioUI({
         activeUpgradeId = ARTERY_ARMORY_UPGRADES[((cur + delta) % ARTERY_ARMORY_UPGRADES.length + ARTERY_ARMORY_UPGRADES.length) % ARTERY_ARMORY_UPGRADES.length].id;
       }
     } else if (activeTab === 'slices') {
-      const curSlice = getBlood() ? getBlood().sliceId : 0;
-      const nextIdx = (curSlice + 1) % pipeline.slices.length;
+      const curSlice = getActiveSlice ? getActiveSlice() : (getBlood() ? getBlood().sliceId : 0);
+      const nextIdx = ((curSlice + delta) % pipeline.slices.length + pipeline.slices.length) % pipeline.slices.length;
       pipeline.inspectedModelId = null;
       onSelectSlice(nextIdx);
     }
@@ -270,7 +271,7 @@ export function mountArteryStudioUI({
       const stars = systems?.progression?.getAvailableStars() ?? 0;
       return ['PROFILES & AUTOSAVE', rank ? `${rank.code} · ${rank.title} · ★${stars}` : 'Roster · Ranks · Save'];
     }
-    const curSlice = getBlood() ? getBlood().sliceId : 0;
+    const curSlice = getActiveSlice ? getActiveSlice() : (getBlood() ? getBlood().sliceId : 0);
     const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
     return ['GAME VERTICAL SLICES', `${s.code} · ${s.name}`];
   }
@@ -595,7 +596,7 @@ export function mountArteryStudioUI({
         void rec;
       }
     } else if (activeTab === 'slices') {
-      const curSlice = getBlood() ? getBlood().sliceId : 0;
+      const curSlice = getActiveSlice ? getActiveSlice() : (getBlood() ? getBlood().sliceId : 0);
       pipeline.slices.forEach((s) => {
         const isCur = curSlice === s.sliceIdx && !pipeline.inspectedModelId;
         makePresetButton(s.code, s.name, `${s.genre} · ${s.tag}`, isCur, () => {
@@ -1093,7 +1094,7 @@ export function mountArteryStudioUI({
         });
       }
     } else if (activeTab === 'slices') {
-      const curSlice = getBlood() ? getBlood().sliceId : 0;
+      const curSlice = getActiveSlice ? getActiveSlice() : (getBlood() ? getBlood().sliceId : 0);
       const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
       const spd = pipeline.simOpts.speed;
       detailEl.innerHTML = `

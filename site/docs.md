@@ -147,6 +147,14 @@ Live demo: https://artery.wynter.ai/studio/lab/html-panel/ (add `?panel=flat` to
   --upload-cdn
 ```
 
+## 10. Game Juice Director & Built-In Genre Loops (`artery-juice.js`, `artery-loops.js`)
+
+- **Zero-GC Game Juice & Forgiving Feel (`ArteryJuiceDirector`):** Ships platform ledge coyote time (`130 ms`), stealth detection coyote grace (`1,350 ms` + `1.85x` cover decay), an 8-slot action/jump/reload/cuff input ring-buffer (`150 ms`), variable short-hop jump-cut with `0.48x` apex hang-time, `0.28 m` ledge corner-nudge, `3.2 deg` soft aim-assist / bullet magnetism, `35-55 ms` impact hit-stop freeze frames, damped harmonic camera kick, white-hot delayed-drain trauma bars, near-miss graze awards, and zero-scroll Arcade Grade Medallion crests (`S / A / B / C / KIA`).
+- **Built-In Genre Loop Controllers (`artery-loops.js`):**
+  - `ArteryRpgLoop` (`03 Dungeon RPG` at `/studio/?slice=2`): 3-hit buffered melee/carbine cleave combo, i-frame dodge roll, golden Relic Chests, and automatic level-up boons.
+  - `ArteryFpsLoop` (`04 Tactical FPS` at `/studio/?slice=3`): 1st-person helmet-cam with head-bob & strafe roll, 3D `SCAR-H / M203` viewmodel recoil, `3.4 deg` bullet magnetism, dynamic spread crosshair, and headshot crits.
+  - `ArterySideScrollerLoop` (`05 2.5D Side-Scroller` at `/studio/?slice=4`): stepped 3D platforms, coyote jump + input buffer + corner-nudge, horizontal run-and-gun bursts, and head-stomp bounce combos.
+
 ---
 
 Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com

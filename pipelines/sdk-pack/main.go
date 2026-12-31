@@ -64,7 +64,7 @@ func cmdSync(sdkDir string, targets []string, writeLock bool) error {
 	}
 
 	lock := SdkLock{
-		EngineVersion: "0.7.0",
+		EngineVersion: "0.8.0",
 		Modules:       make(map[string]string, len(mods)),
 	}
 

@@ -5,23 +5,23 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=f8dfe744a2';
-import { ArteryPipelineManager } from './pipelines.js?v=f8dfe744a2';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=bf3ab72da5';
+import { ArteryPipelineManager } from './pipelines.js?v=bf3ab72da5';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
   buildTexturedSlotDrumGroups,
-} from './artery-anim.js?v=f8dfe744a2';
+} from './artery-anim.js?v=bf3ab72da5';
 import {
   SLICE_FIRE_LIGHTS,
   SLICE_FIRE_COLS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=f8dfe744a2';
-import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=f8dfe744a2';
+} from './environments.js?v=bf3ab72da5';
+import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=bf3ab72da5';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -85,6 +85,32 @@ function projectInto(out, vp, x, y, z, w, h) {
   out.x = (cx/cw*0.5+0.5)*w;
   out.y = (1-(cy/cw*0.5+0.5))*h;
   return out;
+}
+
+function makeUnitBoxGroup(mat, baseCol) {
+  const faces = [
+    { n: [ 0, 1, 0], v: [[-0.5,0.5,-0.5],[-0.5,0.5,0.5],[0.5,0.5,0.5],[0.5,0.5,-0.5]] },
+    { n: [ 0,-1, 0], v: [[-0.5,-0.5,0.5],[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,-0.5,0.5]] },
+    { n: [ 0, 0, 1], v: [[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[0.5,0.5,0.5],[-0.5,0.5,0.5]] },
+    { n: [ 0, 0,-1], v: [[0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5,0.5,-0.5],[0.5,0.5,-0.5]] },
+    { n: [ 1, 0, 0], v: [[0.5,-0.5,0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[0.5,0.5,0.5]] },
+    { n: [-1, 0, 0], v: [[-0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[-0.5,0.5,0.5],[-0.5,0.5,-0.5]] },
+  ];
+  const positions = new Float32Array(36 * 3);
+  const normals = new Float32Array(36 * 3);
+  const uvs = new Float32Array(36 * 2);
+  const triIdx = [0, 1, 2, 0, 2, 3];
+  const quadUv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  let p = 0, u = 0;
+  for (const f of faces) {
+    for (const ti of triIdx) {
+      positions[p] = f.v[ti][0]; positions[p+1] = f.v[ti][1]; positions[p+2] = f.v[ti][2];
+      normals[p] = f.n[0]; normals[p+1] = f.n[1]; normals[p+2] = f.n[2];
+      uvs[u] = quadUv[ti][0]; uvs[u+1] = quadUv[ti][1];
+      p += 3; u += 2;
+    }
+  }
+  return { bone: 'root', mat, baseCol, positions, normals, uvs, vertexCount: 36, castShadow: true };
 }
 
 function compile(gl, type, src) {
@@ -1396,9 +1422,9 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm, orm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=f8dfe744a2`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=f8dfe744a2`),
-        this._loadTex(`./assets/tex/${file}_orm.jpg?v=f8dfe744a2`).catch(() => this.defaultOrm),
+        this._loadTex(`./assets/tex/${file}.jpg?v=bf3ab72da5`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=bf3ab72da5`),
+        this._loadTex(`./assets/tex/${file}_orm.jpg?v=bf3ab72da5`).catch(() => this.defaultOrm),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1422,7 +1448,7 @@ export class ArteryRenderer {
       this.orms[alias] = this.orms[src];
     }
 
-    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=f8dfe744a2', true);
+    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=bf3ab72da5', true);
     this.normals.tex_slot_emblems = this.flatNorm;
     this.orms.tex_slot_emblems = this.defaultOrm;
 
@@ -1432,18 +1458,18 @@ export class ArteryRenderer {
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
       slotRawGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=f8dfe744a2'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=f8dfe744a2'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=f8dfe744a2'),
-      loadRiggedGlb('./assets/models/marine.glb?v=f8dfe744a2',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=f8dfe744a2'),
-      loadRiggedGlb('./assets/models/tank.glb?v=f8dfe744a2',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=f8dfe744a2',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=f8dfe744a2'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=f8dfe744a2',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=f8dfe744a2', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=f8dfe744a2',    { rotateZtoX: true, rigId: 'archDemon' }),
-      loadRiggedGlb('./assets/models/slot_machine.glb?v=f8dfe744a2'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=bf3ab72da5'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=bf3ab72da5'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=bf3ab72da5'),
+      loadRiggedGlb('./assets/models/marine.glb?v=bf3ab72da5',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=bf3ab72da5'),
+      loadRiggedGlb('./assets/models/tank.glb?v=bf3ab72da5',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=bf3ab72da5',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=bf3ab72da5'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=bf3ab72da5',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=bf3ab72da5', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=bf3ab72da5',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/slot_machine.glb?v=bf3ab72da5'),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);
@@ -1462,6 +1488,9 @@ export class ArteryRenderer {
     const rifleStandGrps = placeWeaponGroups(rifleRaw, { bone: 'root', jointId: 0, scale: 1.38, translate: [-0.32, 0.44, 0.0] });
     this.rigs.rifleOnly = this._uploadGroups(rifleStandGrps);
     this.rigBounds.rifleOnly = computeRigBounds(rifleStandGrps, 1.06);
+    this.rigs.fpsCarbine = this._uploadGroups(placeWeaponGroups(rifleRaw, { bone: 'root', jointId: 0, scale: 0.92, translate: [-0.14, -0.02, 0.0] }));
+    this.rigs.platformBlock = this._uploadGroups([makeUnitBoxGroup('tex_flagstone', [0.76, 0.82, 0.90])]);
+    this.rigs.lootChest = this._uploadGroups([makeUnitBoxGroup('tex_gold', [0.98, 0.82, 0.30])]);
 
     this.rigs.tank = this._uploadGroups(tankGrps);
     this.rigBounds.tank = computeRigBounds(tankGrps, 1.06);
@@ -1560,9 +1589,9 @@ export class ArteryRenderer {
       if (codec) {
         const r = codec.getBoundingClientRect();
         if (r.height > 0 && r.top > H * 0.35) B = Math.min(B, r.top - 12);
-        else B = Math.min(B, H - 216);
+        else B = Math.min(B, H - 182);
       } else {
-        B = Math.min(B, H - 216);
+        B = Math.min(B, H - 182);
       }
     }
     const drawer = document.getElementById('studio-drawer');
@@ -1725,7 +1754,7 @@ export class ArteryRenderer {
 
   addShake(a) { this.trauma = Math.min(1, this.trauma + a); }
 
-  _updateCamera(dt, lightRig, sliceId, nowMs) {
+  _updateCamera(dt, lightRig, sliceId, nowMs, firstPersonCam = null) {
     const W = Math.max(1, this.cssW);
     const H = Math.max(1, this.cssH);
     const aspect = W / H;
@@ -1801,6 +1830,34 @@ export class ArteryRenderer {
       this.lightCtrScratch[0] = 0; this.lightCtrScratch[1] = bounds.centerY * 0.6; this.lightCtrScratch[2] = 0;
       m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
       m4Ortho(this.lightProj, -5.2, 5.2, -5.2, 5.2, 1.0, 42.0);
+      m4Mul(this.lightVP, this.lightProj, this.lightView);
+      return;
+    }
+
+    // 1st-Person Helmet-Cam Shooter Slice (`ArteryFpsLoop`)
+    if (firstPersonCam && !this.dialogueMode) {
+      this.camPos.set(firstPersonCam.eye);
+      this.effTarget.set(firstPersonCam.target);
+      const near = 0.08;
+      const far = 380.0;
+      m4Look(this.view, this.camPos, this.effTarget, firstPersonCam.up[0], firstPersonCam.up[1], firstPersonCam.up[2]);
+      m4Persp(this.proj, 0.72, aspect, near, far);
+      m4Mul(this.vp, this.proj, this.view);
+      m4Inv(this.invVp, this.vp);
+      this.visibleHalfSpanX = 12.0;
+      this.pipeline.nearPlane = near;
+      this.pipeline.farPlane = far;
+
+      const sd = lightRig.sunDir;
+      const shHalfX = 36.0;
+      const texelWorld = (shHalfX * 2.0) / this.shadSize;
+      const snapX = Math.round(this.camPos[0] / texelWorld) * texelWorld;
+      this.lightEyeScratch[0] = snapX + sd[0] * 56;
+      this.lightEyeScratch[1] = sd[1] * 56;
+      this.lightEyeScratch[2] = sd[2] * 56;
+      this.lightCtrScratch[0] = snapX; this.lightCtrScratch[1] = 0; this.lightCtrScratch[2] = 0;
+      m4Look(this.lightView, this.lightEyeScratch, this.lightCtrScratch, 0, 1, 0);
+      m4Ortho(this.lightProj, -shHalfX, shHalfX, -28.0, 28.0, 4.0, 136.0);
       m4Mul(this.lightVP, this.lightProj, this.lightView);
       return;
     }
@@ -1932,8 +1989,9 @@ export class ArteryRenderer {
 
     const lightRig = this.pipeline.getActiveLighting();
     const sliceId = viewState.sliceId || 0;
+    const envSliceId = sliceId === 1 ? 1 : 0;
     const nowMs = performance.now();
-    this._updateCamera(dt, lightRig, sliceId, nowMs);
+    this._updateCamera(dt, lightRig, envSliceId, nowMs, viewState.firstPersonCam || null);
     this.culler.resetStats();
     this.culler.updateFromVP(this.vp);
     if (this.dynLight.life > 0) this.dynLight.life = Math.max(0, this.dynLight.life - dt);
@@ -1942,10 +2000,10 @@ export class ArteryRenderer {
     const pipeCfg = this.pipeline.beginScenePass(this.canvas.width, this.canvas.height);
     this.pipeline.frameStats.checksum = viewState.checksum;
     const surf = pipeCfg.surface || { toonBands: 0, vertexSnap: 0, rimBoost: 1 };
-    const envRig = sliceId === 1 ? this.rigs.canyon : this.rigs.bridge;
+    const envRig = envSliceId === 1 ? this.rigs.canyon : this.rigs.bridge;
     const isTurntable = Boolean(this.pipeline.inspectedModelId);
-    const flatB = sliceId === 1 ? this.flatBraziers1 : this.flatBraziers0;
-    const flatBC = sliceId === 1 ? this.flatBrazierCols1 : this.flatBrazierCols0;
+    const flatB = envSliceId === 1 ? this.flatBraziers1 : this.flatBraziers0;
+    const flatBC = envSliceId === 1 ? this.flatBrazierCols1 : this.flatBrazierCols0;
 
     // Turntable animated character state (with looping `animT` for Attack/Fire!)
     let ttRig = null, ttUnit = null;
@@ -1982,9 +2040,18 @@ export class ArteryRenderer {
       this._drawRigPass(ttRig, this.ttModelMat, true, ttUnit, true);
     } else {
       this._drawRigPass(envRig, this.idMat, true, null, true);
-      if (sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+      if (envSliceId === 0 && this.rigs.barracks && this.rigs.castle) {
         this._drawRigPass(this.rigs.barracks, this.barracksMat, true, null, true);
         this._drawRigPass(this.rigs.castle, this.castleMat, true, null, true);
+      }
+      if (Array.isArray(viewState.extraBlocks)) {
+        for (let i = 0; i < viewState.extraBlocks.length; i++) {
+          const b = viewState.extraBlocks[i];
+          m4Trans(this.tmpA, b.x, b.y, b.z);
+          m4Scale(this.tmpB, b.w, b.h, b.d);
+          m4Mul(this.tmpModel, this.tmpA, this.tmpB);
+          this._drawRigPass(b.kind === 'chest' ? this.rigs.lootChest : this.rigs.platformBlock, this.tmpModel, true, null, true);
+        }
       }
       for (let i = 0; i < viewState.units.length; i++) {
         const u = viewState.units[i];
@@ -2075,12 +2142,21 @@ export class ArteryRenderer {
       this._drawRigPass(ttRig, this.ttModelMat, false, ttUnit, false);
     } else {
       gl.uniform1i(this.u.uStudioStage, 0);
-      gl.uniform1f(this.u.uCutaway, sliceId === 1 ? 1.0 : 0.0);
+      gl.uniform1f(this.u.uCutaway, envSliceId === 1 ? 1.0 : 0.0);
       this._drawRigPass(envRig, this.idMat, false, null, true);
       gl.uniform1f(this.u.uCutaway, 0.0);
-      if (sliceId === 0 && this.rigs.barracks && this.rigs.castle) {
+      if (envSliceId === 0 && this.rigs.barracks && this.rigs.castle) {
         this._drawRigPass(this.rigs.barracks, this.barracksMat, false, null, true);
         this._drawRigPass(this.rigs.castle, this.castleMat, false, null, true);
+      }
+      if (Array.isArray(viewState.extraBlocks)) {
+        for (let i = 0; i < viewState.extraBlocks.length; i++) {
+          const b = viewState.extraBlocks[i];
+          m4Trans(this.tmpA, b.x, b.y, b.z);
+          m4Scale(this.tmpB, b.w, b.h, b.d);
+          m4Mul(this.tmpModel, this.tmpA, this.tmpB);
+          this._drawRigPass(b.kind === 'chest' ? this.rigs.lootChest : this.rigs.platformBlock, this.tmpModel, false, null, true);
+        }
       }
       for (let i = 0; i < viewState.units.length; i++) {
         const u = viewState.units[i];
@@ -2088,6 +2164,34 @@ export class ArteryRenderer {
         if (!this.culler.testSphere(u.x, (u.y || 0) + 1.1, u.z, rad, true)) continue;
         this._buildUnitBase(this.tmpModel, u);
         this._drawRigPass(this._unitRig(u.kind), this.tmpModel, false, u, false);
+      }
+      // 1st-person 3D SCAR-H / M203 helmet-cam viewmodel
+      if (viewState.firstPersonCam && !this.dialogueMode && this.rigs.fpsCarbine) {
+        const fc = viewState.firstPersonCam;
+        let fx = fc.target[0] - fc.eye[0], fy = fc.target[1] - fc.eye[1], fz = fc.target[2] - fc.eye[2];
+        const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+        let rx = fy * fc.up[2] - fz * fc.up[1];
+        let ry = fz * fc.up[0] - fx * fc.up[2];
+        let rz = fx * fc.up[1] - fy * fc.up[0];
+        const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+        const bobX = Math.cos(fc.bobPhase) * 0.008;
+        const bobY = Math.abs(Math.sin(fc.bobPhase)) * -0.011 - (fc.reloading ? 0.14 : 0);
+        const fwdOff = 0.44 - fc.recoil * 0.065;
+        const sideOff = 0.21 + bobX;
+        const upOff = -0.20 + bobY;
+        const m = this.tmpModel;
+        // Align +X barrel downrange with subtle -0.08 rad inward helmet-cam cant
+        const cant = -0.08;
+        const cc = Math.cos(cant), sc = Math.sin(cant);
+        m[0] = fx * cc + rx * sc; m[1] = fy * cc + ry * sc; m[2] = fz * cc + rz * sc; m[3] = 0;
+        m[4] = ux;                m[5] = uy;                m[6] = uz;                m[7] = 0;
+        m[8] = rx * cc - fx * sc; m[9] = ry * cc - fy * sc; m[10] = rz * cc - fz * sc; m[11] = 0;
+        m[12] = fc.eye[0] + fx * fwdOff + rx * sideOff + ux * upOff;
+        m[13] = fc.eye[1] + fy * fwdOff + ry * sideOff + uy * upOff;
+        m[14] = fc.eye[2] + fz * fwdOff + rz * sideOff + uz * upOff;
+        m[15] = 1;
+        this._drawRigPass(this.rigs.fpsCarbine, m, false, null, false);
       }
       if (this.pipeline.crowdBenchmarkEnabled) {
         const crowdAgents = this.crowdRenderer.ensureBenchmarkCrowd(200);
@@ -2349,6 +2453,59 @@ export class ArteryRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, w, h);
       }
+    }
+
+    // 1st-Person Dynamic Spread Tactical Crosshair & Hitmarker (`ArteryFpsLoop`)
+    if (viewState.firstPersonCam) {
+      const fc = viewState.firstPersonCam;
+      const cx = Math.round(this.cssW * 0.5);
+      const cy = Math.round(this.cssH * 0.5);
+      const gap = fc.spreadPx || 12;
+      const arm = 9;
+      ctx.lineCap = 'square';
+      for (const [lw, col] of [[3.5, 'rgba(5, 8, 12, 0.92)'], [1.8, '#a3e635']]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(cx - gap - arm, cy); ctx.lineTo(cx - gap, cy);
+        ctx.moveTo(cx + gap, cy);       ctx.lineTo(cx + gap + arm, cy);
+        ctx.moveTo(cx, cy - gap - arm); ctx.lineTo(cx, cy - gap);
+        ctx.moveTo(cx, cy + gap);       ctx.lineTo(cx, cy + gap + arm);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+      if (fc.hitMarker > 0.02) {
+        ctx.strokeStyle = fc.hitMarker > 0.75 ? '#fde047' : '#f87171';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, cy - 11); ctx.lineTo(cx - 4, cy - 4);
+        ctx.moveTo(cx + 11, cy - 11); ctx.lineTo(cx + 4, cy - 4);
+        ctx.moveTo(cx - 11, cy + 11); ctx.lineTo(cx - 4, cy + 4);
+        ctx.moveTo(cx + 11, cy + 11); ctx.lineTo(cx + 4, cy + 4);
+        ctx.stroke();
+      }
+    }
+
+    // Diegetic Delayed-Trauma Armor Bar & Juice Telemetry Strip (`ArteryJuiceDirector`)
+    if (viewState.loopHud) {
+      const lh = viewState.loopHud;
+      const bx = 14, by = this.cssW < 900 ? 104 : 66;
+      const bw = 186, bh = 12;
+      ctx.fillStyle = 'rgba(9, 13, 18, 0.88)';
+      ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 22);
+      ctx.strokeStyle = 'rgba(163, 230, 53, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 22);
+      // White-hot delayed trauma drain bar underneath crisp green HP bar
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, lh.delayedHpPct)), bh);
+      ctx.fillStyle = lh.hpPct > 0.35 ? '#4ade80' : '#ef4444';
+      ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, lh.hpPct)), bh);
+      ctx.font = '700 10.5px "Chakra Petch", system-ui';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(lh.badgeText || '', bx + 3, by + bh + 11);
     }
   }
 }

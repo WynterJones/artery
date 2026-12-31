@@ -100,6 +100,33 @@ export const SLICE_CATALOG = [
     tag: '124m Stepped Basalt Canyon & Tunnels · WASD Drive + Nitro + 360° Turret',
     controls: 'WASD Drive Tank · Shift Turbine Nitro · Aim Mouse + Click Fire 90mm · Q Salvo',
   },
+  {
+    id: 'dungeon_rpg',
+    sliceIdx: 2,
+    code: 'S3',
+    name: 'Obsidian Rift RPG',
+    genre: 'Action-RPG Dungeon Crawler Loop',
+    tag: '3-Hit Buffered Cleave + I-Frame Dodge Roll + Relic Chests + Level-Up Boons',
+    controls: 'WASD Move · Click/Space 3-Hit Cleave · Shift I-Frame Dodge · Q Arcane Nova',
+  },
+  {
+    id: 'tactical_fps',
+    sliceIdx: 3,
+    code: 'S4',
+    name: 'Bridge Breach FPS',
+    genre: '1st-Person Helmet-Cam Tactical Shooter',
+    tag: '3D SCAR-H Viewmodel Recoil + 3.4° Bullet Magnetism + Headshot Crits + M203',
+    controls: 'Click/Drag Look · WASD Strafe · Click/Space Fire · R Reload · Q M203 Grenade',
+  },
+  {
+    id: 'side_scroller',
+    sliceIdx: 4,
+    code: 'S5',
+    name: 'Gorge Runner 2.5D',
+    genre: '2.5D Arcade Side-Scrolling Platformer',
+    tag: '135 ms Coyote Time + 155 ms Jump Buffer + Apex Hang + Head-Stomp Combos',
+    controls: 'A/D Run · W/Space Jump (Coyote + Variable Cut) · Click/F Shoot · Q Dash-Slam',
+  },
 ];
 
 export const DIALOGUE_CATALOG = [

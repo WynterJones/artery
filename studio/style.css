@@ -222,21 +222,28 @@ a:focus-visible {
 #slice-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 4px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
   background: rgba(14, 18, 22, 0.90);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   backdrop-filter: blur(10px);
 }
+#slice-switcher::-webkit-scrollbar {
+  display: none;
+}
 
 .slice-btn {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 36px;
-  padding: 0 12px;
-  font-size: 0.8125rem;
+  padding: 0 10px;
+  font-size: 0.80rem;
 }
 
 .sc-num {
@@ -1095,12 +1102,13 @@ a:focus-visible {
   #slice-switcher {
     padding: 3px;
     gap: 4px;
+    max-width: calc(100vw - 16px);
   }
 
   .slice-btn {
     min-height: 40px;
-    padding: 0 10px;
-    font-size: 0.75rem;
+    padding: 0 9px;
+    font-size: 0.74rem;
   }
 
   #studio-toggle-btn {

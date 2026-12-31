@@ -65,8 +65,8 @@ const CODEC_CSS = `
 }
 
 .artery-codec-rig {
-  width: min(940px, 100%);
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85));
+  width: min(680px, calc(100% - 20px));
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.85));
 }
 
 .artery-codec-plate {
@@ -74,11 +74,11 @@ const CODEC_CSS = `
   background:
     linear-gradient(180deg, var(--chassis-top, rgba(22, 29, 25, 0.96)) 0%, var(--chassis-bot, rgba(8, 12, 11, 0.98)) 100%);
   border: 2px solid var(--brass-rim, rgba(250, 204, 21, 0.74));
-  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 20px);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 16px);
   box-shadow:
     inset 0 1px 0 rgba(254, 240, 138, 0.32),
-    inset 0 0 28px rgba(0, 0, 0, 0.78);
-  padding: 10px 14px 12px;
+    inset 0 0 24px rgba(0, 0, 0, 0.78);
+  padding: 8px 12px 10px;
   color: var(--ink, #f8fafc);
   font-family: var(--font-display, "Chakra Petch", system-ui, sans-serif);
 }
@@ -93,9 +93,9 @@ const CODEC_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
   border-bottom: 1px solid rgba(250, 204, 21, 0.22);
 }
 
@@ -206,9 +206,9 @@ const CODEC_CSS = `
 
 .artery-codec-stage {
   display: grid;
-  grid-template-columns: 114px minmax(0, 1fr) 114px;
-  gap: 14px;
-  height: 146px;
+  grid-template-columns: 88px minmax(0, 1fr) 88px;
+  gap: 10px;
+  height: 118px;
   align-items: stretch;
 }
 
@@ -216,11 +216,11 @@ const CODEC_CSS = `
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 146px;
+  height: 118px;
   box-sizing: border-box;
   background: #04080a;
   border: 2px solid rgba(148, 163, 184, 0.35);
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
   overflow: hidden;
   opacity: 0.78;
   filter: saturate(0.72) brightness(0.92);
@@ -307,13 +307,13 @@ const CODEC_CSS = `
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 146px;
+  height: 118px;
   box-sizing: border-box;
   overflow: hidden;
-  background: rgba(3, 6, 10, 0.86);
-  border: 1px solid rgba(203, 213, 225, 0.20);
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  padding: 9px 14px;
+  background: rgba(3, 6, 10, 0.88);
+  border: 1px solid rgba(203, 213, 225, 0.22);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  padding: 7px 12px;
   cursor: pointer;
 }
 
@@ -323,11 +323,11 @@ const CODEC_CSS = `
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  height: 20px;
-  margin-bottom: 4px;
+  height: 18px;
+  margin-bottom: 2px;
 }
 .artery-speaker-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -338,21 +338,21 @@ const CODEC_CSS = `
 .artery-codec-plate[data-faction="occult"] .artery-speaker-name { color: #f5d0fe; }
 
 .artery-speaker-role {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #94a3b8;
 }
 
 .artery-dialogue-line {
   flex-shrink: 0;
-  height: 64px;
+  height: 44px;
   overflow: hidden;
   font-family: var(--font-sans, "Inter", system-ui, sans-serif);
-  font-size: clamp(13.5px, 1.38vw, 15.5px);
+  font-size: clamp(13.8px, 1.25vw, 15.5px);
   font-weight: 600;
-  line-height: 1.38;
+  line-height: 1.36;
   color: #f8fafc;
   letter-spacing: 0.01em;
 }
@@ -565,16 +565,16 @@ const CODEC_CSS = `
 
 @media (max-width: 680px) {
   .artery-codec-layer {
-    padding: 8px 8px max(10px, env(safe-area-inset-bottom));
+    padding: 6px 8px max(8px, env(safe-area-inset-bottom));
   }
   .artery-codec-stage {
-    grid-template-columns: 74px minmax(0, 1fr);
-    gap: 9px;
-    height: 150px;
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 8px;
+    height: 122px;
   }
   .artery-portrait-bay,
   .artery-codec-dialog {
-    height: 150px;
+    height: 122px;
   }
   .artery-portrait-bay.bay-right {
     display: none;
