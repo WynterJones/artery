@@ -22,6 +22,7 @@
   <url><loc>https://artery.wynter.ai/docs/start/studio/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/start/studio-links/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/core/fixed-step/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/core/level-space/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/core/navigation/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/core/geometry/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/core/load-wasm/</loc><priority>0.6</priority></url>
@@ -43,6 +44,7 @@
   <url><loc>https://artery.wynter.ai/docs/characters/skinning/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/juice/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/genre-loops/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/gameplay/first-person/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/input/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/touch-controls/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/tab-guard/</loc><priority>0.6</priority></url>
@@ -67,6 +69,8 @@
   <url><loc>https://artery.wynter.ai/docs/art/ui-pack/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/ship/loading-screen/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/ship/boot-cards/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/ship/frame-health/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/ship/playtest/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/ship/hosting/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/ship/update-sdk/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/ship/desktop-apps/</loc><priority>0.6</priority></url>

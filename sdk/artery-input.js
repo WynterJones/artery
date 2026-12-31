@@ -1,28 +1,14 @@
-// Artery Engine SDK v0.5.0 — Unified Gamepad, Mobile Twin-Stick Touch, Haptics & Dynamic HUD Glyphs (`artery-input.js`)
+// Artery Engine SDK — Unified Gamepad, Mobile Twin-Stick Touch, Haptics & Dynamic HUD Glyphs (`artery-input.js`)
 // Unifies Keyboard/Mouse, Xbox/XInput, PS5 DualSense, and Mobile Twin-Stick Touch into one zero-GC polling frame:
 //   - Automatic device detection (`keyboard` | `xbox` | `dualsense` | `touch`) + live `[data-artery-glyph]` DOM updates
 //   - Dual-motor controller rumble (`rumble(intensity, durationMs)`) via `GamepadHapticActuator`
-//   - Rebindable keybindings persisted through `ArterySaveManager`
+//   - One action map per kind of play (`useActions`), with keys the player can change and save
 //   - Diegetic Gunmetal Floating Twin-Stick Touch Deck for 3rd-person vehicle/action slices on mobile & tablets
 
-export const DEFAULT_ARTERY_KEYMAP = {
-  confirm:  'Space',
-  ability:  'KeyQ',
-  boost:    'ShiftLeft',
-  crouch:   'ControlLeft',
-  reload:   'KeyR',
-  interact: 'KeyF',
-  silencer: 'KeyX',
-  camera:   'KeyV',
-  reset:    'KeyR',
-  menu:     'Escape',
-  slot1:    'Digit1',
-  slot2:    'Digit2',
-  slot3:    'Digit3',
-  slot4:    'Digit4',
-};
+import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js';
+import { mountActionDeck, mountTwinStick } from './artery-touch.js';
 
-const RESERVED_MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape', 'Tab']);
+export { DEFAULT_ARTERY_KEYMAP } from './artery-actions.js';
 
 const TAB_GUARD_STORAGE_KEY = 'artery_tab_guard_v1';
 
@@ -234,80 +220,6 @@ export class ArteryTabGuard {
   }
 }
 
-// Standard W3C Gamepad button indices
-const GP_BTN_FOR_ACTION = {
-  confirm: 0,  // Cross / A (Spin / Fire / Confirm)
-  cancel:  1,  // Circle / B
-  ability: 2,  // Square / X (Airstrike / HE Salvo / Auto-Spin)
-  camera:  3,  // Triangle / Y (Camera Toggle)
-  boost:   4,  // L1 / LB (Turbine Nitro / Attack-Move)
-  fireAlt: 7,  // R2 / RT (Primary Trigger Fire / Spin)
-  slot1:   14, // D-Pad Left
-  slot2:   12, // D-Pad Up
-  slot3:   15, // D-Pad Right
-  reset:   8,  // Select / Share
-  menu:    9,  // Options / Menu
-};
-
-const GLYPH_TABLE = {
-  keyboard: {
-    confirm: 'SPACE',
-    ability: 'Q',
-    boost:   'SHIFT',
-    camera:  'V',
-    reset:   'R',
-    menu:    'ESC',
-    slot1:   '1',
-    slot2:   '2',
-    slot3:   '3',
-  },
-  xbox: {
-    confirm: 'A',
-    ability: 'X',
-    boost:   'LB',
-    camera:  'Y',
-    reset:   'VIEW',
-    menu:    'MENU',
-    slot1:   'D-L',
-    slot2:   'D-U',
-    slot3:   'D-R',
-  },
-  dualsense: {
-    confirm: '✕',
-    ability: '□',
-    boost:   'L1',
-    camera:  '△',
-    reset:   'CREATE',
-    menu:    'OPT',
-    slot1:   '◀',
-    slot2:   '▲',
-    slot3:   '▶',
-  },
-  touch: {
-    confirm: 'TAP',
-    ability: 'TAP',
-    boost:   'HOLD',
-    camera:  'CAM',
-    reset:   'RST',
-    menu:    'MENU',
-    slot1:   '1',
-    slot2:   '2',
-    slot3:   '3',
-  },
-};
-
-function prettyKeyLabel(code) {
-  if (!code) return '?';
-  if (code === 'Space') return 'SPACE';
-  if (code === 'Escape') return 'ESC';
-  if (code.startsWith('Control')) return 'CTRL';
-  if (code.startsWith('Shift')) return 'SHIFT';
-  if (code.startsWith('Key')) return code.slice(3).toUpperCase();
-  if (code.startsWith('Digit')) return code.slice(5);
-  if (code.startsWith('Arrow')) return code.slice(5, 7).toUpperCase();
-  return code.toUpperCase();
-}
-
 function applyRadialDeadzone(out, x, y, dz = 0.16) {
   const mag = Math.hypot(x, y);
   if (mag <= dz) {
@@ -329,16 +241,6 @@ export class ArteryInput {
     this.saveManager = opts.saveManager || null;
     const saved = this.saveManager ? this.saveManager.getSettings() : null;
 
-    this.keymap = {
-      ...DEFAULT_ARTERY_KEYMAP,
-      ...(saved && saved.keymap ? saved.keymap : {}),
-      ...(opts.keymap || {}),
-    };
-    for (const [act, code] of Object.entries(this.keymap)) {
-      if (act !== 'menu' && RESERVED_MOVEMENT_CODES.has(code)) {
-        this.keymap[act] = DEFAULT_ARTERY_KEYMAP[act] || code;
-      }
-    }
     this.rumbleEnabled = saved && typeof saved.rumbleEnabled === 'boolean'
       ? saved.rumbleEnabled
       : (opts.rumbleEnabled !== undefined ? Boolean(opts.rumbleEnabled) : true);
@@ -352,9 +254,15 @@ export class ArteryInput {
     this._keysJust = new Set();
     this._gpPrevBtns = new Uint8Array(20);
     this._gpCurrBtns = new Uint8Array(20);
+    this._gpSpent = new Uint8Array(20); // held through releaseKeys, so ignored until let go
     this._gpJust = new Set();
     this._touchJust = new Set();
     this._touchHeld = new Set();
+    this._held = new Set();
+    // Called when an action starts or stops, with the event's own time: feed it to ArteryFixedClock.
+    this.onAction = opts.onAction || null;
+    this.lastConflict = null;
+    this._keymapOption = opts.keymap || {};
 
     this.moveStick = { x: 0, y: 0, mag: 0 };
     this.aimStick = { x: 0, y: 0, mag: 0 };
@@ -365,20 +273,20 @@ export class ArteryInput {
 
     this._rebindPending = null;
     this._touchDeckEl = null;
+    this._actionDeckEl = null;
+    this._actionDeckIn = null;
     this._touchForceShow = false;
     this._touchAutoVehicle = false;
     this.isCoarsePointer = typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(pointer: coarse)').matches
       : false;
+    this.useActions(opts.actions);
 
     if (typeof window !== 'undefined') {
       this.tabGuard = new ArteryTabGuard({
         saveManager: this.saveManager,
         gameplayActive: opts.gameplayActive ?? true,
-        onMetaFlush: () => {
-          this._keysDown.clear();
-          this._keysJust.clear();
-        },
+        onMetaFlush: () => this.releaseKeys(),
       });
       this._bindDomListeners();
       this.refreshGlyphs();
@@ -390,14 +298,10 @@ export class ArteryInput {
   _bindDomListeners() {
     window.addEventListener('keydown', (e) => {
       if (this._rebindPending) {
+        // The game may listen here too, and this press isn't for it
         e.preventDefault();
-        e.stopPropagation();
-        const { action, cb } = this._rebindPending;
-        this._rebindPending = null;
-        if (e.code !== 'Escape') {
-          this.setKeyBinding(action, e.code);
-        }
-        if (cb) cb(this.keymap[action], e.code === 'Escape');
+        e.stopImmediatePropagation();
+        this._finishRebind(e.code);
         return;
       }
 
@@ -405,22 +309,35 @@ export class ArteryInput {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       // Only skip gameplay input when macOS Command (⌘) is held; NEVER block ControlLeft crouch + WASD!
       if (e.metaKey) return;
-
-      if (!this._keysDown.has(e.code)) {
-        this._keysJust.add(e.code);
-      }
-      this._keysDown.add(e.code);
+      // A repeat of a key that was let go for the player isn't a new press
+      if (!e.repeat || this._keysDown.has(e.code)) this._press(e.code, e.timeStamp);
       this._setDevice('keyboard');
     });
+    window.addEventListener('keyup', (e) => this._release(e.code, e.timeStamp));
+    window.addEventListener('blur', () => this.releaseKeys());
 
-    window.addEventListener('keyup', (e) => {
-      this._keysDown.delete(e.code);
+    // Mouse buttons count as keys, except on the page's own controls
+    const forGame = (e) => e.pointerType === 'mouse' && this._usesMouse && !e.target?.closest?.('button, a, input, select, textarea, label, dialog');
+    window.addEventListener('pointerdown', (e) => {
+      if (!this._rebindPending || !forGame(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this._finishRebind(`Mouse${e.button}`);
+    }, true);
+    window.addEventListener('pointerdown', (e) => {
+      if (forGame(e)) this._press(`Mouse${e.button}`, e.timeStamp);
     });
-
-    window.addEventListener('blur', () => {
-      this._keysDown.clear();
-      this._keysJust.clear();
-    });
+    // A second button held down arrives as a move, so read the buttons and not the event's name
+    const buttons = (e) => {
+      if (e.pointerType !== 'mouse' || !this._usesMouse) return;
+      for (const [code, bit] of [['Mouse0', 1], ['Mouse2', 2], ['Mouse1', 4]]) {
+        if (!(e.buttons & bit)) this._release(code, e.timeStamp);
+        else if (e.button >= 0 && code === `Mouse${e.button}` && !this._keysDown.has(code)) this._press(code, e.timeStamp);
+      }
+    };
+    window.addEventListener('pointermove', buttons, { passive: true });
+    window.addEventListener('pointerup', buttons);
+    window.addEventListener('pointercancel', buttons);
 
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
@@ -461,27 +378,107 @@ export class ArteryInput {
     if (this.onDeviceChange) this.onDeviceChange(this.device, this.gamepadName);
   }
 
-  setKeyBinding(action, code) {
-    if (!action || !code) return false;
-    if (RESERVED_MOVEMENT_CODES.has(code)) return false;
-    this.keymap[action] = code;
-    if (this.saveManager) {
-      this.saveManager.updateSettings({ keymap: { ...this.keymap } });
+  _press(code, at) {
+    if (!this._keysDown.has(code)) this._keysJust.add(code);
+    this._keysDown.add(code);
+    this._announce(at);
+  }
+
+  _release(code, at) {
+    if (this._keysDown.delete(code)) this._announce(at);
+  }
+
+  // Let go of everything. Call it just before you pause, so nothing is still held on the way back.
+  // A button that's really still down counts again once it's been let go and pressed.
+  releaseKeys({ keepMoving = false } = {}) {
+    for (const code of this._keysDown) if (!keepMoving || !MOVE_KEYS.has(code)) this._keysDown.delete(code);
+    this._keysJust.clear();
+    for (let b = 0; b < this._gpCurrBtns.length; b++) {
+      if (this._gpCurrBtns[b]) this._gpSpent[b] = 1;
+      this._gpCurrBtns[b] = 0;
     }
+    this._gpJust.clear();
+    this._touchHeld.clear();
+    this._syncTouchButtons();
+    this._announce(typeof performance !== 'undefined' ? performance.now() : 0);
+  }
+
+  _announce(at) {
+    if (!this.onAction) return;
+    for (const name of this.actions.names) {
+      const down = this.isDown(name);
+      if (down === this._held.has(name)) continue;
+      if (down) this._held.add(name); else this._held.delete(name);
+      this.onAction(name, down, at);
+    }
+  }
+
+  // Switch to another map from defineActions(), or null for the shared default. Only the actions in
+  // the map respond, each map keeps its own saved keys, and prompts update to match.
+  useActions(map) {
+    const next = map || DEFAULT_ACTIONS;
+    if (next !== this.actions) {
+      if (this.actions) this.releaseKeys({ keepMoving: true });
+      this.actions = next;
+      if (this._actionDeckIn) this.mountTouchDeck(this._actionDeckIn);
+    }
+    this._loadKeys();
+    return this.actions;
+  }
+
+  _loadKeys() {
+    const settings = this.saveManager ? this.saveManager.getSettings() : null;
+    const isDefault = this.actions === DEFAULT_ACTIONS;
+    const saved = isDefault ? settings?.keymap : settings?.keymaps?.[this.actions.id];
+    this.keymap = settleKeys(this.actions, { ...saved, ...(isDefault ? this._keymapOption : null) });
+    this._readKeys();
+  }
+
+  _readKeys() {
+    this._codes = {};
+    for (const name of new Set([...this.actions.names, ...Object.keys(this.keymap)])) this._codes[name] = keysFor(this.actions, this.keymap, name);
+    this._usesMouse = Object.values(this._codes).some((codes) => codes.some((c) => c.startsWith('Mouse')));
     this.refreshGlyphs();
+  }
+
+  _saveKeys() {
+    if (this.saveManager) {
+      this.saveManager.updateSettings(this.actions === DEFAULT_ACTIONS
+        ? { keymap: { ...this.keymap } }
+        : { keymaps: { ...this.saveManager.getSettings().keymaps, [this.actions.id]: { ...this.keymap } } });
+    }
+    this._readKeys();
+  }
+
+  // False when the key is taken. `lastConflict` then names the action that has it, or 'move' or 'browser'.
+  setKeyBinding(action, code) {
+    this.lastConflict = null;
+    if (!action || !code || this.actions.actions[action]?.fixed) return false;
+    this.lastConflict = conflictFor(this.actions, this.keymap, action, code);
+    if (this.lastConflict) return false;
+    this.keymap[action] = code;
+    this._saveKeys();
     return true;
   }
 
   resetKeyBindings() {
-    this.keymap = { ...DEFAULT_ARTERY_KEYMAP };
-    if (this.saveManager) {
-      this.saveManager.updateSettings({ keymap: { ...this.keymap } });
-    }
-    this.refreshGlyphs();
+    this.keymap = defaultKeys(this.actions);
+    this._saveKeys();
   }
 
+  // The next key becomes the action's key. cb gets the key it has now, whether the player pressed
+  // Esc, and who already owns the key they tried, if anyone.
   beginRebind(action, cb) {
     this._rebindPending = { action, cb };
+  }
+
+  _finishRebind(code) {
+    const { action, cb } = this._rebindPending;
+    this._rebindPending = null;
+    const cancelled = code === 'Escape';
+    this.lastConflict = null;
+    if (!cancelled) this.setKeyBinding(action, code);
+    if (cb) cb(this.keymap[action], cancelled, this.lastConflict);
   }
 
   setRumbleEnabled(on) {
@@ -494,11 +491,7 @@ export class ArteryInput {
   }
 
   getGlyph(action) {
-    if (this.device === 'keyboard') {
-      return prettyKeyLabel(this.keymap[action] || GLYPH_TABLE.keyboard[action]);
-    }
-    const tbl = GLYPH_TABLE[this.device] || GLYPH_TABLE.keyboard;
-    return tbl[action] || GLYPH_TABLE.keyboard[action] || '?';
+    return glyphFor(this.actions, this.keymap, action, this.device);
   }
 
   refreshGlyphs(root = typeof document !== 'undefined' ? document : null) {
@@ -544,12 +537,13 @@ export class ArteryInput {
       for (let b = 0; b < n; b++) {
         const bObj = btns[b];
         const pressed = Boolean(bObj && (bObj.pressed || bObj.value > 0.45));
-        this._gpCurrBtns[b] = pressed ? 1 : 0;
+        if (!pressed) this._gpSpent[b] = 0;
+        this._gpCurrBtns[b] = pressed && !this._gpSpent[b] ? 1 : 0;
         if (pressed) anyInput = true;
         if (pressed && !this._gpPrevBtns[b]) {
           this._gpJust.add(b);
         }
-        this._gpPrevBtns[b] = this._gpCurrBtns[b];
+        this._gpPrevBtns[b] = pressed ? 1 : 0;
       }
       if (anyInput) {
         this._setDevice(this._classifyGamepad(this.gamepadName));
@@ -557,7 +551,9 @@ export class ArteryInput {
     } else {
       this._gpPrevBtns.fill(0);
       this._gpCurrBtns.fill(0);
+      this._gpSpent.fill(0);
     }
+    if (this.onAction) this._announce(performance.now());
 
     // Combine Keyboard WASD/Arrows + Left Stick + Touch Left Stick into `this.moveStick`
     const kx = (this._keysDown.has('KeyD') || this._keysDown.has('ArrowRight') ? 1 : 0)
@@ -594,25 +590,45 @@ export class ArteryInput {
   }
 
   isDown(action) {
-    const code = this.keymap[action];
-    if (code && this._keysDown.has(code)) return true;
-    if (action === 'boost' && this._keysDown.has('ShiftRight')) return true;
-    if (action === 'crouch' && (this._keysDown.has('ControlRight') || this._keysDown.has('KeyC'))) return true;
     if (this._touchHeld.has(action)) return true;
-    const gpBtn = GP_BTN_FOR_ACTION[action];
-    if (gpBtn !== undefined && this._gpCurrBtns[gpBtn]) return true;
-    if (action === 'confirm' && this._gpCurrBtns[GP_BTN_FOR_ACTION.fireAlt]) return true;
+    const codes = this._codes[action], pads = this.actions.actions[action]?.pads;
+    if (codes) for (let i = 0; i < codes.length; i++) if (this._keysDown.has(codes[i])) return true;
+    if (pads) for (let i = 0; i < pads.length; i++) if (this._gpCurrBtns[pads[i]]) return true;
     return false;
   }
 
   justPressed(action) {
-    const code = this.keymap[action];
-    if (code && this._keysJust.has(code)) return true;
     if (this._touchJust.has(action)) return true;
-    const gpBtn = GP_BTN_FOR_ACTION[action];
-    if (gpBtn !== undefined && this._gpJust.has(gpBtn)) return true;
-    if (action === 'confirm' && this._gpJust.has(GP_BTN_FOR_ACTION.fireAlt)) return true;
+    const codes = this._codes[action], pads = this.actions.actions[action]?.pads;
+    if (codes) for (let i = 0; i < codes.length; i++) if (this._keysJust.has(codes[i])) return true;
+    if (pads) for (let i = 0; i < pads.length; i++) if (this._gpJust.has(pads[i])) return true;
     return false;
+  }
+
+  // Press or let go of an action from the screen.
+  holdTouch(action, down, at = performance.now()) {
+    if (down === this._touchHeld.has(action)) return;
+    if (down) {
+      this._touchHeld.add(action);
+      this._touchJust.add(action);
+    } else this._touchHeld.delete(action);
+    this._syncTouchButtons();
+    this._announce(at);
+  }
+
+  touchHolds(action) {
+    return this._touchHeld.has(action);
+  }
+
+  _syncTouchButtons() {
+    for (const deck of [this._touchDeckEl, this._actionDeckEl]) {
+      if (!deck) continue;
+      for (const btn of deck.querySelectorAll('[data-ts-act]')) {
+        const held = this._touchHeld.has(btn.dataset.tsAct);
+        btn.classList.toggle('is-held', held);
+        if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', String(held));
+      }
+    }
   }
 
   async rumble(intensity = 0.55, durationMs = 110, weakMult = 1.0, strongMult = 0.82) {
@@ -639,148 +655,24 @@ export class ArteryInput {
     return false;
   }
 
-  /**
-   * Mounts a diegetic gunmetal floating Twin-Stick + Nitro/Salvo action overlay for vehicle/action slices!
-   */
+  // Two sticks for vehicles. Shown while setVehicleModeActive(true) on a touch screen.
   mountTouchTwinStick(container = document.body) {
     if (this._touchDeckEl || typeof document === 'undefined') return this._touchDeckEl;
-
-    if (!document.getElementById('artery-twinstick-css')) {
-      const st = document.createElement('style');
-      st.id = 'artery-twinstick-css';
-      st.textContent = `
-        .art-ts-deck {
-          position: fixed; left: 16px; right: 16px; bottom: 84px;
-          display: none; justify-content: space-between; align-items: flex-end;
-          pointer-events: none; z-index: 48; user-select: none; -webkit-user-select: none;
-        }
-        .art-ts-deck.is-visible { display: flex; }
-        .art-ts-pad {
-          width: 112px; height: 112px; border-radius: 50%;
-          background: radial-gradient(circle, rgba(24,30,40,0.72) 0%, rgba(10,13,18,0.88) 100%);
-          border: 2px solid rgba(196, 152, 68, 0.55);
-          box-shadow: inset 0 0 14px rgba(0,0,0,0.8), 0 6px 18px rgba(0,0,0,0.55);
-          position: relative; pointer-events: auto; touch-action: none;
-        }
-        .art-ts-knob {
-          width: 44px; height: 44px; border-radius: 50%;
-          position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-          background: radial-gradient(circle at 35% 35%, #fbbf24, #b45309);
-          border: 2px solid #fef3c7; box-shadow: 0 3px 10px rgba(0,0,0,0.7);
-          pointer-events: none;
-        }
-        .art-ts-lbl {
-          position: absolute; bottom: -18px; left: 0; right: 0; text-align: center;
-          font: 700 9px/1 "Chakra Petch", monospace; letter-spacing: 0.08em;
-          color: rgba(241, 245, 249, 0.78); text-transform: uppercase;
-        }
-        .art-ts-right { display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
-        .art-ts-btns { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-        .art-ts-btn {
-          min-width: 68px; height: 38px; padding: 0 10px;
-          background: linear-gradient(180deg, #27303f 0%, #141923 100%);
-          border: 1.5px solid rgba(251, 191, 36, 0.65); color: #fef3c7;
-          font: 700 10px/1 "Chakra Petch", monospace; letter-spacing: 0.08em;
-          clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
-          touch-action: none; cursor: pointer;
-        }
-        .art-ts-btn.is-held { background: linear-gradient(180deg, #d97706 0%, #92400e 100%); color: #fff; }
-      `;
-      document.head.appendChild(st);
-    }
-
-    const deck = document.createElement('div');
-    deck.className = 'art-ts-deck';
-    deck.innerHTML = `
-      <div class="art-ts-pad" data-stick="left">
-        <div class="art-ts-knob"></div>
-        <span class="art-ts-lbl">DRIVE</span>
-      </div>
-      <div class="art-ts-right">
-        <div class="art-ts-btns">
-          <button type="button" class="art-ts-btn" data-ts-act="boost">NITRO</button>
-          <button type="button" class="art-ts-btn" data-ts-act="ability">SALVO</button>
-        </div>
-        <div class="art-ts-pad" data-stick="right">
-          <div class="art-ts-knob"></div>
-          <span class="art-ts-lbl">TURRET · FIRE</span>
-        </div>
-      </div>
-    `;
-    container.appendChild(deck);
-    this._touchDeckEl = deck;
-
-    const bindStick = (padEl, stObj, autoFireOnAim) => {
-      const knob = padEl.querySelector('.art-ts-knob');
-      const radius = 38;
-      const updateVec = (clientX, clientY) => {
-        const dx = clientX - stObj.ox;
-        const dy = clientY - stObj.oy;
-        const dist = Math.hypot(dx, dy);
-        const clamped = Math.min(radius, dist);
-        const ang = Math.atan2(dy, dx);
-        const kx = Math.cos(ang) * clamped;
-        const ky = Math.sin(ang) * clamped;
-        knob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
-        stObj.x = kx / radius;
-        stObj.y = ky / radius;
-        stObj.mag = clamped / radius;
-        if (autoFireOnAim) {
-          if (stObj.mag > 0.35) this._touchHeld.add('confirm');
-          else this._touchHeld.delete('confirm');
-        }
-      };
-
-      padEl.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        padEl.setPointerCapture(e.pointerId);
-        const rect = padEl.getBoundingClientRect();
-        stObj.active = true;
-        stObj.pointerId = e.pointerId;
-        stObj.ox = rect.left + rect.width * 0.5;
-        stObj.oy = rect.top + rect.height * 0.5;
-        this._setDevice('touch');
-        updateVec(e.clientX, e.clientY);
-      });
-      padEl.addEventListener('pointermove', (e) => {
-        if (!stObj.active || e.pointerId !== stObj.pointerId) return;
-        updateVec(e.clientX, e.clientY);
-      });
-      const release = (e) => {
-        if (!stObj.active || (e && e.pointerId !== stObj.pointerId)) return;
-        stObj.active = false;
-        stObj.pointerId = -1;
-        stObj.x = 0; stObj.y = 0; stObj.mag = 0;
-        knob.style.transform = 'translate(-50%, -50%)';
-        if (autoFireOnAim) this._touchHeld.delete('confirm');
-      };
-      padEl.addEventListener('pointerup', release);
-      padEl.addEventListener('pointercancel', release);
-    };
-
-    bindStick(deck.querySelector('[data-stick="left"]'), this._touchLeft, false);
-    bindStick(deck.querySelector('[data-stick="right"]'), this._touchRight, true);
-
-    for (const btn of deck.querySelectorAll('[data-ts-act]')) {
-      const act = btn.getAttribute('data-ts-act');
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        this._setDevice('touch');
-        this._touchJust.add(act);
-        this._touchHeld.add(act);
-        btn.classList.add('is-held');
-      });
-      const up = () => {
-        this._touchHeld.delete(act);
-        btn.classList.remove('is-held');
-      };
-      btn.addEventListener('pointerup', up);
-      btn.addEventListener('pointercancel', up);
-      btn.addEventListener('pointerleave', up);
-    }
-
+    this._touchDeckEl = mountTwinStick(this, container);
     this._syncTouchDeckVisibility();
-    return deck;
+    return this._touchDeckEl;
+  }
+
+  // A walking stick and a button for every action in the current map. Shown on a touch screen
+  // while the map isn't the default one. It rebuilds itself when you switch maps.
+  mountTouchDeck(container = document.body) {
+    if (typeof document === 'undefined') return null;
+    this._actionDeckIn = container;
+    this._actionDeckEl?.remove();
+    Object.assign(this._touchLeft, { active: false, pointerId: -1, x: 0, y: 0, mag: 0 });
+    this._actionDeckEl = this.actions === DEFAULT_ACTIONS ? null : mountActionDeck(this, container, this.actions);
+    this._syncTouchDeckVisibility();
+    return this._actionDeckEl;
   }
 
   setVehicleModeActive(isVehicle) {
@@ -798,6 +690,7 @@ export class ArteryInput {
   }
 
   _syncTouchDeckVisibility() {
+    this._actionDeckEl?.classList.toggle('is-visible', this.isCoarsePointer);
     if (!this._touchDeckEl) return;
     const show = this._touchForceShow || (this._touchAutoVehicle && this.isCoarsePointer);
     this._touchDeckEl.classList.toggle('is-visible', show);

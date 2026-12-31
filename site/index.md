@@ -29,16 +29,19 @@ Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-id
 
 ## What the SDK takes care of
 
-SDK 0.9.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
+SDK 0.10.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
 
 - [Crowds](https://artery.wynter.ai/docs/render/crowds/) of up to 256 animated characters. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1).
 - [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) put a real form on a surface in the 3D scene. [Try the terminal](https://artery.wynter.ai/studio/lab/html-panel/). Browsers without HTML-in-Canvas show it flat on top.
 - [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) with two portraits, typed lines, choices and live voice effects.
 - [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) covers late jumps, early presses, hit pauses and camera kick.
 - [Keyboard, gamepad and touch](https://artery.wynter.ai/docs/gameplay/input/) share one set of actions.
-- [Auto-save](https://artery.wynter.ai/docs/gameplay/saves/), [room codes](https://artery.wynter.ai/docs/gameplay/rooms/) for two players and [replays](https://artery.wynter.ai/docs/gameplay/replays/) that fit in a link.
+- [One level](https://artery.wynter.ai/docs/core/level-space/) for feet, eyes, bullets, cameras and enemies who walk around corners.
+- [A first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/) with leaning, crouching, a pistol and enemies who warn you first.
+- [Auto-save](https://artery.wynter.ai/docs/gameplay/saves/) that keeps the save before, [room codes](https://artery.wynter.ai/docs/gameplay/rooms/) for two players and [replays](https://artery.wynter.ai/docs/gameplay/replays/) that fit in a link.
 - [Adaptive music](https://artery.wynter.ai/docs/audio/adaptive-music/) from three loops that stay in time.
 - [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) and [title cards](https://artery.wynter.ai/docs/ship/boot-cards/).
+- [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) counts slow frames and names what caused them.
 - [Desktop apps](https://artery.wynter.ai/docs/ship/desktop-apps/): `artery-standalone pack` makes a Mac app and a zip for Windows and Linux.
 
 ## Games built with Artery

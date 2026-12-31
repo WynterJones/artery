@@ -1297,6 +1297,10 @@ a:focus-visible {
     z-index: 35;
   }
 
+  body:has(#studio-drawer:not(.collapsed)) .art-ts-deck.is-visible {
+    display: none;
+  }
+
   .sd-body {
     display: flex;
     flex-direction: column;
@@ -1357,10 +1361,16 @@ a:focus-visible {
   body:has(#studio-drawer:not(.collapsed)) #viewport-shell .artery-codec-layer {
     padding-right: 384px !important;
   }
+
+  body:has(#studio-drawer:not(.collapsed)) .art-ts-deck {
+    right: 388px;
+  }
 }
 
 /* Character Dossier Stat Bars, Rank Progress, Auto-Save Pill & Reset Confirmation Dialog */
 .sd-save-pill {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1374,6 +1384,23 @@ a:focus-visible {
   font-size: 0.68rem;
   font-weight: 700;
   color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-save-pill.is-failed {
+  color: #fecaca;
+  border-color: #f87171;
+}
+
+.sd-note {
+  margin: 6px 0 0;
+  min-height: 2.8em;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.sd-num {
   font-variant-numeric: tabular-nums;
 }
 

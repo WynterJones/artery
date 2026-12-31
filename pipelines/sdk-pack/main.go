@@ -118,7 +118,7 @@ func cmdSync(sdkDir string, targets []string, cardsDir string, only []string, wr
 		if err != nil {
 			return err
 		}
-		lock := SdkLock{EngineVersion: "0.9.0", Modules: map[string]string{}}
+		lock := SdkLock{EngineVersion: "0.10.0", Modules: map[string]string{}}
 		for _, a := range all {
 			lock.Modules[a.name] = sha12(a.data)
 		}

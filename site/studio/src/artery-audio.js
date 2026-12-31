@@ -1,10 +1,10 @@
-// Artery Engine SDK v0.5.0 — Studio-Foley Spatial Game Audio & Voice Cutscene Director (`artery-audio.js`)
+// Artery Engine SDK — Studio-Foley Spatial Game Audio & Voice Cutscene Director (`artery-audio.js`)
 // Unified single-source SDK module shared across Artery Studio & every Artery game (`artery-sdk sync`).
 // Powered by vendored Howler.js v2.2.4 + `artery-sfx-pack` dual-codec studio-foley sprite sheets
 // (`sfx-atlas.webm` Opus + `sfx-atlas.mp3` Safari/iOS fallback), `ambience-loop`, and streamed cutscene VO.
 
-import { Howl, Howler } from './howler.js?v=fa9453d933';
-import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=fa9453d933';
+import { Howl, Howler } from './howler.js?v=5d37b85ff4';
+import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=5d37b85ff4';
 
 export const FOLEY_POOLS = {
   rifle: ['rifle_1', 'rifle_2', 'rifle_3'],
@@ -22,6 +22,7 @@ const MIN_GAP_MS = {
   melee: 64,
   roar: 240,
   siege: 220,
+  threat: 90,
   reel_tick: 42,
   reel_stop: 50,
   slot: 35,
@@ -46,6 +47,22 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+// Where a sound sits for someone standing at `ear` and looking along ear.yaw. Yaw zero faces -Z and
+// grows to the right, like artery-fps.js. `angle` is 0 straight ahead, positive to the right.
+export function placeSound(ear, source, { near = 2.5, far = 28 } = {}) {
+  const dx = source.x - ear.x, dz = source.z - ear.z;
+  const distance = Math.hypot(dx, dz);
+  const right = dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw);
+  const ahead = dx * Math.sin(ear.yaw) - dz * Math.cos(ear.yaw);
+  const angle = distance ? Math.atan2(right, ahead) : 0;
+  // Something right beside you is in both ears
+  const width = Math.min(1, distance / 1.2);
+  const behind = Math.max(0, -Math.cos(angle)) * width;
+  const fall = distance <= near ? 1 : near / (near + (distance - near) * 0.75);
+  const edge = clamp((far - distance) / (far * 0.2), 0, 1);
+  return { distance, angle, pan: Math.sin(angle) * width * 0.82, gain: fall * edge * (1 - 0.2 * behind) };
+}
+
 export class ArteryAudioDirector {
   constructor() {
     this.muted = false;
@@ -57,6 +74,12 @@ export class ArteryAudioDirector {
     this.activeVoHowl = null;
     this.activeVoId = null;
     this.combatGainScale = 1.0;
+    this.ear = { x: 0, z: 0, yaw: 0 };
+    // Called for every threat, heard or not: { id, angle, distance, seconds }. Draw a marker with it.
+    this.onThreat = null;
+    this._ducks = new Map();
+    this._ambienceScale = 1;
+    this._effectScale = 1;
     this._basePath = './assets/audio';
     this._compressorWired = false;
     this._analyser = null;
@@ -164,6 +187,7 @@ export class ArteryAudioDirector {
     if (shouldPlay) {
       if (this.ambienceId === null) {
         this.ambienceId = this.ambienceHowl.play();
+        this._fadeAmbience(0);
       } else if (!this.ambienceHowl.playing(this.ambienceId)) {
         this.ambienceHowl.play(this.ambienceId);
       }
@@ -203,7 +227,7 @@ export class ArteryAudioDirector {
     const gap = customGapMs !== undefined ? customGapMs : (MIN_GAP_MS[throttleKey] ?? 35);
     if (gap <= 0) return true;
     const now = performance.now();
-    const last = this._lastPlayMs.get(throttleKey) || 0;
+    const last = this._lastPlayMs.get(throttleKey) ?? -Infinity;
     if (now - last < gap) return false;
     this._lastPlayMs.set(throttleKey, now);
     return true;
@@ -245,7 +269,7 @@ export class ArteryAudioDirector {
     const rel = (worldX - (camCenterX || 0)) / halfSpan;
     const absRel = Math.abs(rel);
     const distGain = absRel <= 1.0 ? 1.0 : Math.max(0.24, 1.0 / (1.0 + (absRel - 1.0) * 0.85));
-    const vol = clamp((opts.volume ?? 0.72) * distGain * this.combatGainScale, 0.02, 1.0);
+    const vol = clamp((opts.volume ?? 0.72) * distGain * this.combatGainScale * this._effectScale, 0.02, 1.0);
     if (vol < 0.035) return null;
 
     const pan = clamp(rel, -0.82, 0.82) || 0.0001;
@@ -261,16 +285,69 @@ export class ArteryAudioDirector {
     return id;
   }
 
+  // Where the player's head is. Call it every frame before playAt.
+  setListener(x, z, yaw) {
+    this.ear.x = x;
+    this.ear.z = z;
+    this.ear.yaw = yaw;
+  }
+
+  // A sound at a place in the level. `occluded` muffles something behind a wall, and `source` keeps
+  // two actors that make the same sound at once from cancelling each other out.
+  playAt(poolOrCue, at, { volume = 0.72, category = typeof poolOrCue === 'string' ? poolOrCue : 'rifle', source = '', occluded = false, warning = false, near, far, rate = 1, jitter = 0.08, minGapMs } = {}) {
+    if (this.muted) return null;
+    if (!this.sfxHowl) this.init(this._basePath);
+    const heard = placeSound(this.ear, at, { near, far });
+    const duck = warning ? 1 : this.combatGainScale * this._effectScale;
+    let vol = volume * heard.gain * (occluded ? 0.55 : 1) * duck;
+    if (warning) vol = Math.max(vol, 0.16);
+    if (vol < 0.02 || !this._allowThrottle(`${category}:${source}`, minGapMs ?? MIN_GAP_MS[category])) return null;
+    const cue = this._pickCue(poolOrCue);
+    if (!SFX_SPRITES[cue]) return null;
+    const id = this.sfxHowl.play(cue);
+    if (id === null) return null;
+    this.sfxHowl.volume(clamp(vol, 0.02, 1), id);
+    this.sfxHowl.rate(clamp(rate * (1 + (Math.random() - 0.5) * jitter), 0.58, 1.55), id);
+    this.sfxHowl.stereo(heard.pan || 0.0001, id);
+    return id;
+  }
+
+  // Something is about to hit the player. The sound comes from the attacker, stays above dialogue,
+  // and always has a visible partner, so it works with the sound off.
+  //   threats({ warn: (g, a, beat) => audio.warnThreat({ id: a.id, x: a.x, z: a.z, cue: beat.cue, seconds: beat.wind }) })
+  warnThreat({ id, x, z, cue, seconds = 0, occluded = false, volume = 0.9 }) {
+    const { angle, distance } = placeSound(this.ear, { x, z });
+    if (this.onThreat) this.onThreat({ id, angle, distance, seconds });
+    return cue ? this.playAt(cue, { x, z }, { volume, occluded, source: id, warning: true, category: 'threat' }) : null;
+  }
+
+  // Lower the room while something else has the floor, until you hand it back with null. When two
+  // things ask at once, the quieter one wins. `ambience` and `effects` run from 0 to 1.
+  //   audio.duck('radio', { ambience: 0.3, effects: 0.5 }); ... audio.duck('radio', null);
+  duck(name, levels) {
+    if (levels) this._ducks.set(name, levels);
+    else if (!this._ducks.delete(name)) return;
+    this._ambienceScale = 1;
+    this._effectScale = 1;
+    for (const { ambience = 1, effects = 1 } of this._ducks.values()) {
+      this._ambienceScale = Math.min(this._ambienceScale, clamp(ambience, 0, 1));
+      this._effectScale = Math.min(this._effectScale, clamp(effects, 0, 1));
+    }
+    this._fadeAmbience(levels ? 85 : 620);
+  }
+
+  _fadeAmbience(ms) {
+    if (!this.ambienceHowl || this.ambienceId === null) return;
+    const to = BASE_AMBIENCE_VOL * this._ambienceScale, from = this.ambienceHowl.volume(this.ambienceId);
+    if (ms && from !== to && this.ambienceHowl.playing(this.ambienceId)) this.ambienceHowl.fade(from, to, ms, this.ambienceId);
+    else this.ambienceHowl.volume(to, this.ambienceId);
+  }
+
+  // A short dip, for one loud moment.
   duckAmbience(duckVol = 0.045, holdMs = 1250) {
-    if (!this.ambienceHowl || this.ambienceId === null || this.muted || !this.ambienceEnabled) return;
-    if (this._duckTimer) clearTimeout(this._duckTimer);
-    this.ambienceHowl.fade(this.ambienceHowl.volume(), duckVol, 85, this.ambienceId);
-    this._duckTimer = setTimeout(() => {
-      this._duckTimer = null;
-      if (this.ambienceHowl && this.ambienceId !== null && !this.muted && this.ambienceEnabled) {
-        this.ambienceHowl.fade(duckVol, BASE_AMBIENCE_VOL, 620, this.ambienceId);
-      }
-    }, holdMs);
+    clearTimeout(this._duckTimer);
+    this.duck('moment', { ambience: duckVol / BASE_AMBIENCE_VOL });
+    this._duckTimer = setTimeout(() => this.duck('moment', null), holdMs);
   }
 
   playVoiceScene(sceneId, version = '1', onEnded = null) {
@@ -290,8 +367,7 @@ export class ArteryAudioDirector {
       this.voHowls.set(sceneId, howl);
     }
 
-    this.combatGainScale = 0.28;
-    this.duckAmbience(0.045, 22000);
+    this.duck('voice', { ambience: 0.32, effects: 0.28 });
 
     let finished = false;
     const finish = () => {
@@ -300,8 +376,7 @@ export class ArteryAudioDirector {
       if (this.activeVoHowl === howl) {
         this.activeVoHowl = null;
         this.activeVoId = null;
-        this.combatGainScale = 1.0;
-        this.duckAmbience(0.12, 200);
+        this.duck('voice', null);
       }
       if (typeof onEnded === 'function') onEnded();
     };
@@ -334,7 +409,7 @@ export class ArteryAudioDirector {
       this.activeVoHowl = null;
       this.activeVoId = null;
     }
-    this.combatGainScale = 1.0;
+    this.duck('voice', null);
   }
 
   stopPreviewLoop() {

@@ -1,0 +1,69 @@
+{
+  "goal": "Review a third-person tank game with a level overlay. Orange boxes are walls and must sit on the two smoking vents. Is the tank clear of them, can you read where it's going, and does the HUD leave the road open?",
+  "setup": [
+    "wait #cmd-bar",
+    "expect Boolean(window.__artery && __artery.overlay.space)",
+    "eval (() => { const a = __artery; window.hero = () => a.getUnits()[0]; window.stage = () => { a.setSlice(1); a.setPaused(true); a.overlay.on = true; a.session.startRecording(); return true; }; window.run = (ticks, ...controls) => { a.session.drive = () => controls; for (let i = 0; i < ticks; i++) a.session.stepOnce(); a.renderer.camTarget[0] = a.blood.readUnits().buf[4] * 0.72; return a.blood.tick(); }; window.gap = () => { const h = hero(), w = a.overlay.space.solids[0], out = (v, lo, hi) => Math.max(lo - v, 0, v - hi); return Math.hypot(out(h.x, w.minX, w.maxX), out(h.z, w.minZ, w.maxZ)); }; window.clear = () => !a.overlay.space.blocked(hero().x, hero().z, 2); return true; })()"
+  ],
+  "sequence": [
+    "eval stage()",
+    "wait 300",
+    "shot start",
+    "eval run(90, 1, 0, false, false, 20, 0)",
+    "wait 300",
+    "expect hero().x > -8",
+    "shot forward",
+    "eval run(60, 1, 1, true, true, 20, 0)",
+    "wait 300",
+    "expect clear()",
+    "shot turning"
+  ],
+  "choices": {
+    "call a strike and finish the recording": [
+      "eval stage()",
+      "wait 300",
+      "shot ready",
+      "eval __artery.session.command('strike', [6, 0])",
+      "eval run(100, 0, 0, false, true, 6, 0)",
+      "wait 300",
+      "expect __artery.blood.strikeCdSec() > 0",
+      "shot strike",
+      "eval window.end = __artery.blood.checksum()",
+      "expect __artery.session.stopRecording().startsWith('AR2.')",
+      "eval __artery.session.play()",
+      "eval run(140, 0, 0, false, false, 0, 0)",
+      "expect __artery.replay.checksumOk === true && __artery.replay.lastVerifiedChecksum === window.end",
+      "wait 300",
+      "shot replayed"
+    ],
+    "drive into the west vent and stop at its wall": [
+      "eval stage()",
+      "wait 300",
+      "shot ready",
+      "eval run(20, 1, -1, false, false, -2, -3)",
+      "eval run(240, 1, 0, false, false, -2, -3)",
+      "wait 300",
+      "expect clear()",
+      "expect gap() > 2.04 && gap() < 2.1",
+      "shot wall"
+    ]
+  },
+  "live": [
+    "click [data-slice=\"1\"]",
+    "expect __artery.blood.sliceId === 1 && hero() !== undefined",
+    "shot road",
+    "down KeyW",
+    "wait 1200",
+    "shot rolling",
+    "down KeyD",
+    "down Space",
+    "wait 900",
+    "up KeyD",
+    "up Space",
+    "expect hero().x > -8",
+    "up KeyW",
+    "shot fired",
+    "press Backspace",
+    "expect __artery.blood.tick() < 120"
+  ]
+}

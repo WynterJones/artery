@@ -1,11 +1,10 @@
-// Artery Engine SDK v0.5.0 — P2P Room-Code / QR Lockstep Co-Op & Deterministic Replay System (`artery-net.js`)
-// Provides:
-//   1. `ArteryReplayRecorder` — Records `(tick, cmd, args)` deterministic inputs + `world_checksum` into a compact
-//      Base64URL token (`AR1.<seed>.<slice>.<hash>.<events>`) under ~2 KB for `?replay=...` links and 1x/2x/4x playback.
-//   2. `ArteryNetRoom` — 4-character Room Code (`K7V4`) multiplayer sync using `BroadcastChannel` (instant zero-server
-//      multi-tab local P2P) + optional Cloudflare Hibernation Durable Object WebSocket / WebRTC DataChannel upgrade,
-//      with periodic `world_checksum` verification (`desyncCount === 0`).
-//   3. `renderQrSvg(url, sizePx)` — Pure-JS zero-dependency ISO/IEC 18004 Reed-Solomon GF(256) scannable QR Code SVG!
+// Rooms for two players, and QR codes to join them (`artery-net.js`)
+//   1. `ArteryNetRoom`: a 4-character room code syncs tabs on one device through `BroadcastChannel`, or two devices
+//      through a WebSocket relay, and compares `world_checksum` as it goes (`desyncCount === 0`).
+//   2. `renderQrSvg(url, sizePx)`: a scannable QR code as SVG, with nothing to install.
+// Replays live in `artery-replay.js` and are still exported from here.
+
+export { ArteryReplayRecorder } from './artery-replay.js';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -23,146 +22,8 @@ export function generateRoomCode(len = 4) {
   return out;
 }
 
-function toBase64Url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(b64u) {
-  const pad = b64u.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = pad + '==='.slice((pad.length + 3) % 4);
-  const bin = atob(padded);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-
 // ============================================================================
-// 1. DETERMINISTIC INPUT-LOG REPLAY RECORDER & PLAYER
-// ============================================================================
-export class ArteryReplayRecorder {
-  constructor(opts = {}) {
-    this.gameId = opts.gameId || 'artery';
-    this.recording = false;
-    this.playing = false;
-    this.speed = 1;
-    this.seed = 2026;
-    this.sliceId = 0;
-    this.expectedChecksum = 0;
-    this.lastVerifiedChecksum = 0;
-    this.checksumOk = null;
-    this.events = []; // [[dtTick, cmd, ...roundedArgs], ...]
-    this._lastEventTick = 0;
-    this._cursor = 0;
-    this._cursorAbsTick = 0;
-  }
-
-  startRecording(seed = 2026, sliceId = 0) {
-    this.playing = false;
-    this.recording = true;
-    this.seed = seed >>> 0;
-    this.sliceId = sliceId >>> 0;
-    this.expectedChecksum = 0;
-    this.checksumOk = null;
-    this.events = [];
-    this._lastEventTick = 0;
-  }
-
-  recordCommand(tick, cmd, args = []) {
-    if (!this.recording || this.playing) return;
-    const t = Math.max(this._lastEventTick, tick >>> 0);
-    const dt = t - this._lastEventTick;
-    this._lastEventTick = t;
-    const cleanArgs = args.map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
-    if (this.events.length < 2048) {
-      this.events.push([dt, cmd, ...cleanArgs]);
-    }
-  }
-
-  stopRecording(finalTick = 0, finalChecksum = 0) {
-    if (this.recording && finalTick > this._lastEventTick) {
-      this.events.push([finalTick - this._lastEventTick, '_end']);
-    }
-    this.recording = false;
-    this.expectedChecksum = finalChecksum >>> 0;
-    return this.exportToken();
-  }
-
-  exportToken() {
-    const payload = JSON.stringify({
-      g: this.gameId,
-      s: this.seed,
-      l: this.sliceId,
-      h: this.expectedChecksum >>> 0,
-      e: this.events,
-    });
-    return `AR1.${toBase64Url(payload)}`;
-  }
-
-  importToken(token) {
-    if (!token || typeof token !== 'string' || !token.startsWith('AR1.')) return false;
-    try {
-      const obj = JSON.parse(fromBase64Url(token.slice(4)));
-      if (!obj || !Array.isArray(obj.e)) return false;
-      this.seed = (obj.s >>> 0) || 2026;
-      this.sliceId = (obj.l >>> 0) || 0;
-      this.expectedChecksum = (obj.h >>> 0) || 0;
-      this.events = obj.e;
-      this.checksumOk = null;
-      return true;
-    } catch (_e) {
-      return false;
-    }
-  }
-
-  startPlayback(onResetSim) {
-    if (!this.events.length) return false;
-    this.recording = false;
-    this.playing = true;
-    this._cursor = 0;
-    this._cursorAbsTick = this.events[0] ? (this.events[0][0] >>> 0) : 0;
-    this.checksumOk = null;
-    if (onResetSim) onResetSim(this.seed, this.sliceId);
-    return true;
-  }
-
-  stopPlayback() {
-    this.playing = false;
-  }
-
-  /**
-   * Drains and dispatches any recorded commands scheduled for `currentTick`.
-   */
-  stepPlayback(currentTick, dispatchFn, getChecksumFn) {
-    if (!this.playing) return;
-    while (this._cursor < this.events.length && currentTick >= this._cursorAbsTick) {
-      const ev = this.events[this._cursor];
-      const cmd = ev[1];
-      const args = ev.slice(2);
-      if (cmd !== '_end' && dispatchFn) {
-        dispatchFn(cmd, args);
-      }
-      this._cursor++;
-      if (this._cursor < this.events.length) {
-        this._cursorAbsTick += (this.events[this._cursor][0] >>> 0);
-      }
-    }
-    if (this._cursor >= this.events.length) {
-      this.playing = false;
-      if (getChecksumFn) {
-        this.lastVerifiedChecksum = getChecksumFn() >>> 0;
-        if (this.expectedChecksum) {
-          this.checksumOk = this.lastVerifiedChecksum === this.expectedChecksum;
-        }
-      }
-    }
-  }
-}
-
-// ============================================================================
-// 2. P2P / RELAY LOCKSTEP ROOM DIRECTOR
+// 1. P2P / RELAY LOCKSTEP ROOM DIRECTOR
 // ============================================================================
 export class ArteryNetRoom {
   constructor(opts = {}) {
@@ -338,7 +199,7 @@ export class ArteryNetRoom {
 }
 
 // ============================================================================
-// 3. ZERO-DEPENDENCY ISO/IEC 18004 SCANNABLE QR CODE SVG GENERATOR (Byte Mode, EC Level L)
+// 2. ZERO-DEPENDENCY ISO/IEC 18004 SCANNABLE QR CODE SVG GENERATOR (Byte Mode, EC Level L)
 //    Supports Versions 3-L (<=53 bytes), 4-L (<=78 bytes), 5-L (<=106 bytes), 6-L (<=134 bytes)
 // ============================================================================
 const QR_SPECS_L = [

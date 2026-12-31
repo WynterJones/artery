@@ -15,14 +15,35 @@ Use check in place of sync to detect drift in the three files and shared title c
 - Use threats to bind a profile to each actor. An ACTIVE actor with sight begins a WIND phase. The aim locks during the tell. Breaking sight cancels the attack. Supply seek, warn and release to control level navigation, sound and damage. Preserve aim and timing in replay frames.
 - Pass your game's Three.js namespace into biped, costume and stageLights. The biped faces local +Z. Batch pigment and metal finish by joint, attach a prop to handR, and sample the authored action with normalized phase and recovery. throwOrigin uses the same release pose without a renderer. See Blackward's site/bell/order.js for the wardrobe and scripts/bell-rig-test.mjs for attachment checks.
 
-## Review a browser scenario
+## Play a browser scenario
 
 ```sh
-go run "$ARTERY_ROOT/pipelines/playtest/main.go" -scenario scripts/bell-playtest.json -url 'http://localhost:8549/?skipBoot=1' -view 375x812 -review
+go run "$ARTERY_ROOT/pipelines/playtest/main.go" -scenario scripts/bell-playtest.json -url 'http://localhost:8549/?skipBoot=1' -view 375x812
 ```
 
-Use a trusted local JSON file. Setup, sequence and the named choices are arrays of wynter check steps. Only the game author supplies executable steps. Each run opens a fresh mini Chrome tab, repeats setup and needs at least two distinct captures. Use unique shot names. Add assertions that establish the outcome before taking the last frame. Use another case's scenario only after adapting its game state and selectors.
+Use a trusted local JSON file. Setup, sequence, live and the named choices are arrays of wynter check steps. Only the game author supplies executable steps.
 
-Without -review, the runner checks the browser and frames and marks the report captured. With -review, Codex receives the captured images and goal, selects one listed follow-up, then reviews the result in a separate read-only session. Use shareable game frames only. Reports and the named frames stay under tmp/playtests. A failure to run, a blank or repeated image, a rejected visual review or a missing result blocks a pass. Inspect the flagged frames and rerun after fixes. No game files are rewritten or published by the reviewer.
+- Every run plays the sequence and every choice, each in a fresh mini Chrome tab that repeats setup. `-jobs` sets how many play at once, 2 by default. `-only NAME` plays one, and the report then lists the rest as untested.
+- `live` is one uninterrupted run with real keys and clicks. It can't use eval, and it plays alone at the end so its frame times count.
+- `hold KeyW 900`, `down KeyW` and `up KeyW` press keys for as long as you say. Everything else is a wynter check step.
+- Each run needs at least two distinct captures with unique shot names. Add assertions that establish the outcome before taking the last frame.
+
+### What it checks
+
+The browser result comes first, and no reviewer can overrule it. A step that fails, a blank or repeated image or a missing result fails the branch. The report then has the step, the last frames before it, the replay when the game offers one and the shortest list of steps that still fails the same way. `-shorten` sets how many extra sessions may look for that list, 12 by default and 0 to skip.
+
+A game can publish numbers and a replay:
+
+```js
+window.__ARTERY_PLAYTEST__ = () => ({ p95, stalls, replay: token })
+```
+
+Lower is better for every number. Run once with `-accept` to keep the results in `<scenario>.accepted.json` and commit that file. Later runs are compared with it. A branch that used to pass, a branch that disappeared or a number that got worse ends the run as worse. Frame times only count in the live run, with room for a busy machine.
+
+`just playtest-studio` does all of this for Studio, from pipelines/playtest/studio.json.
+
+### Add the image reviewer
+
+With -review, Codex also receives the captured images and goal, selects one listed follow-up, then reviews that branch in a separate read-only session. A scenario needs at least two choices for that. Use shareable game frames only. Reports and frames stay under tmp/playtests. No game files are rewritten or published by the reviewer.
 
 Reviewers can disagree on a frame. Treat findings as claims to inspect. These are ordered stills with scripted steps, so check continuous motion, audio and physical controls separately.

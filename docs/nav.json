@@ -5,7 +5,7 @@
       { "title": "Artery Studio", "articles": ["studio", "studio-links"] }
     ] },
     { "id": "core", "title": "Engine Core", "summary": "The simulation, the WebAssembly build and particles.", "groups": [
-      { "title": "Simulation", "articles": ["fixed-step", "navigation", "geometry"] },
+      { "title": "Simulation", "articles": ["fixed-step", "level-space", "navigation", "geometry"] },
       { "title": "WebAssembly", "articles": ["load-wasm", "read-buffers", "wasm-exports"] },
       { "title": "Fire and smoke", "articles": ["particles", "particle-presets"] }
     ] },
@@ -19,7 +19,7 @@
       { "title": "Animation", "articles": ["clips", "skinning"] }
     ] },
     { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [
-      { "title": "Game feel", "articles": ["juice", "genre-loops"] },
+      { "title": "Game feel", "articles": ["juice", "genre-loops", "first-person"] },
       { "title": "Controls", "articles": ["input", "touch-controls", "tab-guard"] },
       { "title": "Progress", "articles": ["saves", "ranks-and-profiles"] },
       { "title": "Multiplayer", "articles": ["rooms", "replays"] }
@@ -35,6 +35,7 @@
     ] },
     { "id": "ship", "title": "Ship It", "summary": "Loading screens, hosting, updates and desktop apps.", "groups": [
       { "title": "Startup", "articles": ["loading-screen", "boot-cards"] },
+      { "title": "Before you release", "articles": ["frame-health", "playtest"] },
       { "title": "Release", "articles": ["hosting", "update-sdk", "desktop-apps"] }
     ] },
     { "id": "reference", "title": "Reference", "summary": "Every command, every module and common questions.", "groups": [

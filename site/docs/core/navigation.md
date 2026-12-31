@@ -2,7 +2,9 @@
 
 Ground height, group pathfinding and trigger zones, all in the core.
 
-`core/src/nav_level.blood` covers a 64 by 32 meter field with one cell per meter, centered on zero.
+`core/src/nav_level.blood` covers 64 by 32 cells of 1 meter. It's centered on zero until you call `nav_set_origin_milli` with your level's minimum corner, in thousandths of a meter.
+
+Writing your game in JavaScript? [`ArterySpace`](https://artery.wynter.ai/docs/core/level-space/) reads the same level at any size and adds sight, shots and a camera.
 
 ## Ground height
 
@@ -25,4 +27,4 @@ Block cells with `nav_add_obstacle_milli`, and use `nav_slide_obstacles_q` to sl
 | Hazard | The same, for dangerous ground |
 | Dialogue | The same, for starting a scene |
 
-Describe a level in JSON and check it with the [level packer](https://artery.wynter.ai/docs/art/levels/).
+Describe a level in JSON and compile it with the [level packer](https://artery.wynter.ai/docs/art/levels/).

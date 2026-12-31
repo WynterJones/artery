@@ -14,8 +14,8 @@ summary: Try shaders, lights, effects, models and sounds on a running game.
 | Models | A turntable with animation clips and a wireframe view |
 | Audio | Sound effects and the three music stems |
 | Dialogue | Voiced scenes, barks and voice effects |
-| Slices | The five playable games |
-| Systems | Profiles, ranks and saves |
+| Slices | The five playable games, the canyon's walls and routes, and frame times |
+| Systems | Profiles, ranks, saves, replays and your keys |
 
 ## The five games
 
@@ -26,6 +26,16 @@ summary: Try shaders, lights, effects, models and sounds on a running game.
 | Obsidian Rift, action RPG | `WASD` move, click for a 3-hit combo, `Shift` dodge, `Q` nova |
 | Bridge Breach, first-person shooter | Click to play, then the mouse looks. `WASD` move, `Shift` sprint, left click fires, hold right click to aim, `R` reload, `Q` grenade, `Esc` pause |
 | Gorge Runner, side-scroller | `A` `D` run, `W` or `Space` jump, click or `F` shoot, `Q` slam |
+
+## See what the game sees
+
+In the canyon, open **Slices** and press **Show Walls, Route and Sight**. The boxes are the [compiled level](/docs/art/levels/), the line is the way around and the sight line changes color when a wall is in between.
+
+The same tab shows typical and slow frame times, stalls, texture memory and shader time. [Frame health](/docs/ship/frame-health/) puts those numbers in your own game.
+
+## Replay a match
+
+The overpass and the canyon can be [recorded](/docs/gameplay/replays/). Open **Systems**, record, play and press **Copy Replay**. Anyone can paste it into **Open Replay** or put it in a [link](/docs/start/studio-links/). It plays the same match and says whether it ended the same way.
 
 ## Take a look with you
 

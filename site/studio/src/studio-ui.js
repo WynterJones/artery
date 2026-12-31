@@ -3,11 +3,14 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=fa9453d933';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=fa9453d933';
-import { ARTERY_MUSIC_MODES } from './artery-music.js?v=fa9453d933';
-import { renderQrSvg, generateRoomCode } from './artery-net.js?v=fa9453d933';
-import { ArteryBootCards } from './artery-boot-cards.js?v=fa9453d933';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=5d37b85ff4';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=5d37b85ff4';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=5d37b85ff4';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=5d37b85ff4';
+import { ArteryBootCards } from './artery-boot-cards.js?v=5d37b85ff4';
+import { keyLabel } from './artery-actions.js?v=5d37b85ff4';
+
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const ICONS = {
   close:    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
@@ -53,6 +56,9 @@ export function mountArteryStudioUI({
   getInput,
   getNet,
   getReplay,
+  getSession,
+  getOverlay,
+  getHealth,
   systems,
   onPersistSettings,
   onSelectSlice,
@@ -150,6 +156,20 @@ export function mountArteryStudioUI({
   let activeProfileId = 'vance';
   let activeUpgradeId = 'sabot_90mm';
   let savePulseUntil = 0;
+  // Only a stored save says SAVED. A refused one stays on screen until it goes through.
+  const saveLabel = (nowMs) => {
+    if (['failed', 'unavailable', 'locked'].includes(systems?.save?.status)) return { cls: 'is-failed', text: 'NOT SAVED' };
+    return nowMs < savePulseUntil ? { cls: 'is-saving', text: 'SAVED ●' } : { cls: '', text: 'AUTOSAVE' };
+  };
+  const replayNote = (rep) => {
+    if (!rep) return '';
+    if (rep.lastError) return rep.lastError;
+    if (rep.recording) return `Recording this battle from seed ${rep.seed}`;
+    if (rep.playing) return `Playing seed ${rep.seed}. Your controls are off until it ends.`;
+    if (rep.checksumOk !== null) return rep.checksumOk ? 'It ended exactly the way it was recorded' : 'It ended differently from the recording';
+    return rep.events.length ? `${rep.events.filter((e) => e[1] !== '_end').length} commands over ${(rep.finalTick / rep.hz).toFixed(1)} seconds` : 'Record a battle in slice 1 or 2, then share it as text';
+  };
+  let rebindNote = '', rebinding = '';
 
   const $ = (s) => root.querySelector(s);
   const subbarEl = $('#sd-subbar');
@@ -403,12 +423,12 @@ export function mountArteryStudioUI({
       });
     } else if (activeTab === 'systems') {
       const views = [['profiles', 'Profiles'], ['armory', 'Armory'], ['input', 'Input'], ['net', 'Net/QR'], ['save', 'Save']];
-      const pulsing = performance.now() < savePulseUntil;
+      const pill = saveLabel(performance.now());
       subbarEl.innerHTML = `
         <div class="sd-filters" role="group" aria-label="Game Systems">
           ${views.map(([v, lbl]) => `<button type="button" data-sysv="${v}" class="${activeSystemsView === v ? 'active' : ''}">${lbl}</button>`).join('')}
         </div>
-        <span id="sd-save-pill" class="sd-save-pill${pulsing ? ' is-saving' : ''}">${pulsing ? 'SAVED ●' : 'SAVE'}</span>
+        <span id="sd-save-pill" class="sd-save-pill ${pill.cls}">${pill.text}</span>
       `;
       subbarEl.querySelectorAll('[data-sysv]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -555,11 +575,22 @@ export function mountArteryStudioUI({
         const dev = inp ? inp.device.toUpperCase() : 'KEYBOARD';
         const gpTitle = inp && inp.gamepadConnected ? inp.gamepadName : 'Keyboard & Mouse Ready';
         makePresetButton('IN', `Active: ${dev}`, gpTitle, true, () => {});
-        for (const [act, label] of [['confirm', 'Confirm / Fire'], ['ability', 'Airstrike / Salvo'], ['boost', 'Nitro / Attack-Move'], ['camera', 'Camera Toggle']]) {
-          const glyph = inp ? inp.getGlyph(act) : act.toUpperCase();
-          makePresetButton(glyph, label, 'Click to rebind key', false, () => {
-            if (!inp) return;
-            inp.beginRebind(act, () => render());
+        // The controls of whichever game is open
+        const names = { confirm: 'Confirm / Fire', ability: 'Airstrike / Salvo', boost: 'Nitro / Attack-Move', camera: 'Camera Toggle', reset: 'Start Over' };
+        const rows = !inp ? [] : getActiveSlice() === 3
+          ? inp.actions.names.filter((n) => inp.keymap[n]).map((n) => [n, inp.actions.actions[n].label])
+          : Object.entries(names);
+        for (const [act, label] of rows) {
+          makePresetButton(inp.getGlyph(act), label, 'Click to rebind key', rebinding === act, () => {
+            rebinding = act;
+            rebindNote = `Press a key for ${label}, or Esc to keep ${keyLabel(inp.keymap[act])}`;
+            inp.beginRebind(act, (code, cancelled, conflict) => {
+              const owner = conflict && ({ move: 'moving', browser: 'the browser' }[conflict] || names[conflict] || inp.actions.actions[conflict]?.label || conflict);
+              rebinding = '';
+              rebindNote = cancelled ? '' : conflict ? `${owner} already has that key. ${label} is still ${keyLabel(code)}.` : `${label} is now ${keyLabel(code)}`;
+              if (conflict === 'move' || conflict === 'browser') rebindNote = `That key is for ${owner}. ${label} is still ${keyLabel(code)}.`;
+              render();
+            });
             render();
           });
         }
@@ -980,6 +1011,7 @@ export function mountArteryStudioUI({
               <button type="button" id="sd-inp-ts" class="${tsOn ? 'active' : ''}">${tsOn ? 'Twin-Stick On' : 'Twin-Stick HUD'}</button>
               <button type="button" id="sd-inp-rst">Default Keys</button>
             </div>
+            <p class="sd-note" role="status">${escapeHtml(rebindNote || 'Pick a control above, then press its new key')}</p>
             <div class="sd-filters" style="margin-top:6px;">
               <button type="button" id="sd-boot-replay">▶ Play Intro</button>
               <button type="button" id="sd-boot-pro" class="${isPro ? 'active' : ''}">${isPro ? '★ Pro Active' : '★ Pro Locked'}</button>
@@ -1034,9 +1066,12 @@ export function mountArteryStudioUI({
             ${qrHtml}
             <div class="sd-filters">
               <button type="button" id="sd-net-host" class="${isConn ? 'active' : ''}">${isConn ? `Leave ${net.roomCode}` : 'Open Co-Op Room'}</button>
-              <button type="button" id="sd-rep-rec" class="${rep && rep.recording ? 'active' : ''}">${rep && rep.recording ? 'Stop Rec' : 'Rec Replay'}</button>
-              <button type="button" id="sd-rep-play" class="${rep && rep.playing ? 'active' : ''}" ${rep && rep.events.length ? '' : 'disabled'}>Play Replay</button>
+              <button type="button" id="sd-rep-rec" class="${rep && rep.recording ? 'active' : ''}" ${getActiveSlice() > 1 ? 'disabled' : ''}>${rep && rep.recording ? 'Stop Rec' : 'Rec Replay'}</button>
+              <button type="button" id="sd-rep-play" class="${rep && rep.playing ? 'active' : ''}" ${rep && rep.events.length && !rep.recording ? '' : 'disabled'}>Play Replay</button>
+              <button type="button" id="sd-rep-copy" ${rep && rep.events.length && !rep.recording && !rep.playing ? '' : 'disabled'}>Copy Replay</button>
+              <button type="button" id="sd-rep-open">Open Replay…</button>
             </div>
+            <p class="sd-note" role="status">${escapeHtml(replayNote(rep))}</p>
           </div>
         `;
         $('#sd-net-host').addEventListener('click', () => {
@@ -1046,19 +1081,42 @@ export function mountArteryStudioUI({
           render();
         });
         $('#sd-rep-rec').addEventListener('click', () => {
-          if (!rep || !bl) return;
-          if (rep.recording) {
-            rep.stopRecording(bl.tick(), bl.checksum());
-          } else {
-            bl.reset(bl.sliceId, bl.seed);
-            rep.startRecording(bl.seed, bl.sliceId);
-          }
+          const session = getSession();
+          if (!rep || !session) return;
+          if (rep.recording) session.stopRecording();
+          else session.startRecording();
           render();
         });
         $('#sd-rep-play').addEventListener('click', () => {
-          if (!rep || !bl) return;
-          rep.startPlayback((seed, sliceId) => onSelectSlice(sliceId, seed));
+          const session = getSession();
+          if (!rep || !session) return;
+          session.play(onSelectSlice);
           render();
+        });
+        $('#sd-rep-copy').addEventListener('click', async (e) => {
+          const btn = e.currentTarget, token = rep.exportToken();
+          if (!token) { render(); return; }
+          try {
+            await navigator.clipboard.writeText(token);
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = 'Copy Replay'; }, 1300);
+          } catch {
+            jsonTaEl.value = token;
+            jsonBoxEl.hidden = false;
+          }
+        });
+        $('#sd-rep-open').addEventListener('click', () => {
+          const form = document.createElement('form');
+          form.className = 'sd-filters';
+          form.innerHTML = '<input type="text" aria-label="Replay text" placeholder="Paste a replay" autocomplete="off" spellcheck="false"><button type="submit">Open</button>';
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (rep.importToken(form.firstElementChild.value.trim())) getSession().play(onSelectSlice);
+            render();
+          });
+          detailEl.querySelector('.sd-model-controls').append(form);
+          $('#sd-rep-open').disabled = true;
+          form.firstElementChild.focus();
         });
       } else {
         const sv = systems.save;
@@ -1069,6 +1127,8 @@ export function mountArteryStudioUI({
             <dl class="sd-kv">
               <dt>Schema</dt><dd>v${sv.state.schemaVersion} · FNV-1a <code>${hash}</code></dd>
               <dt>Storage</dt><dd>${rawStr.length.toLocaleString()} B · ${sv.saveCount} writes (${sv.lastReason})</dd>
+              <dt>Status</dt><dd>${{ saved: 'Saved', pending: 'Waiting to save', failed: 'Not saved, trying again', unavailable: 'This browser is blocking saves', locked: 'Kept as it was' }[sv.status]}${sv.recovered ? ' · went back to the last good save' : ''}</dd>
+              ${sv.lastError ? `<dt>Reason</dt><dd>${escapeHtml(sv.lastError)}</dd>` : ''}
             </dl>
             <div class="sd-filters">
               <button type="button" id="sd-copy-save" class="active">Copy Save JSON</button>
@@ -1097,6 +1157,7 @@ export function mountArteryStudioUI({
       const curSlice = getActiveSlice ? getActiveSlice() : (getBlood() ? getBlood().sliceId : 0);
       const s = pipeline.slices.find((x) => x.sliceIdx === curSlice) || pipeline.slices[0];
       const spd = pipeline.simOpts.speed;
+      const overlay = getOverlay();
       detailEl.innerHTML = `
         <div class="sd-model-controls">
           <div class="sd-ctrl-row">
@@ -1108,11 +1169,24 @@ export function mountArteryStudioUI({
               <button type="button" id="sd-new-seed">New Seed</button>
             </div>
           </div>
+          ${curSlice === 1 ? `
+          <div class="sd-ctrl-row">
+            <span class="sd-ctrl-lbl">Level</span>
+            <div class="sd-filters">
+              <button type="button" id="sd-level" class="${overlay.on ? 'active' : ''}" aria-pressed="${overlay.on}">Show Walls, Route and Sight</button>
+            </div>
+          </div>` : ''}
           <dl class="sd-kv">
             <dt>Controls</dt><dd>${s.controls}</dd>
+            <dt>Frames</dt><dd class="sd-num" id="sd-health-frames"></dd>
+            <dt>Stalls</dt><dd class="sd-num" id="sd-health-stalls"></dd>
+            <dt>Memory</dt><dd class="sd-num" id="sd-health-memory"></dd>
           </dl>
+          ${overlay.error ? `<p class="sd-note" role="status">${escapeHtml(overlay.error)}</p>` : ''}
         </div>
       `;
+      showHealth();
+      $('#sd-level')?.addEventListener('click', () => { overlay.on = !overlay.on; render(); });
       detailEl.querySelectorAll('[data-spd]').forEach((b) => {
         b.addEventListener('click', () => {
           pipeline.simOpts.speed = parseFloat(b.dataset.spd);
@@ -1311,17 +1385,30 @@ export function mountArteryStudioUI({
     wctx.stroke();
   }
 
-  let lastHud = 0;
+  function showHealth() {
+    const at = $('#sd-health-frames');
+    if (!at) return;
+    const r = getHealth().report(), last = r.stalls[r.stalls.length - 1];
+    at.textContent = `${r.p50.toFixed(1)} ms typical · ${r.p95.toFixed(1)} ms at the 95th percentile`;
+    $('#sd-health-stalls').textContent = last ? `${r.stallCount}, last ${last.ms} ms${last.cause === 'other' ? '' : ` from ${last.cause}`}` : 'None since loading';
+    $('#sd-health-memory').textContent = `${r.textureMB.toFixed(1)} MB of textures · ${r.shaders} shaders took ${r.shaderMs} ms`;
+  }
+
+  let lastHud = 0, lastHealth = 0;
   function updateTelemetry(nowMs) {
+    if (drawerOpen && activeTab === 'slices' && nowMs - lastHealth > 1000) {
+      lastHealth = nowMs;
+      showHealth();
+    }
     if (drawerOpen) {
       if (activeTab === 'audio') drawLiveAudioOscilloscope();
       else if (activeTab === 'dialogue') drawLiveDialogueOscilloscope();
     }
     const savePill = $('#sd-save-pill');
     if (savePill) {
-      const pulsing = nowMs < savePulseUntil;
-      savePill.classList.toggle('is-saving', pulsing);
-      savePill.textContent = pulsing ? 'SAVED ●' : 'AUTOSAVE';
+      const pill = saveLabel(nowMs);
+      savePill.className = `sd-save-pill ${pill.cls}`;
+      savePill.textContent = pill.text;
     }
     if (nowMs - lastHud < 160) return;
     lastHud = nowMs;
@@ -1362,12 +1449,7 @@ export function mountArteryStudioUI({
     render,
     updateTelemetry,
     pulseAutoSave: () => {
-      savePulseUntil = performance.now() + 1400;
-      const savePill = $('#sd-save-pill');
-      if (savePill) {
-        savePill.classList.add('is-saving');
-        savePill.textContent = 'SAVED ●';
-      }
+      if (systems?.save?.status === 'saved') savePulseUntil = performance.now() + 1400;
     },
     isDrawerOpen: () => drawerOpen,
     setTab: (t) => { activeTab = t; notifyLayout(); render(); },

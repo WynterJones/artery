@@ -128,8 +128,8 @@ Try shaders, lights, effects, models and sounds on a running game.
 | Models | A turntable with animation clips and a wireframe view |
 | Audio | Sound effects and the three music stems |
 | Dialogue | Voiced scenes, barks and voice effects |
-| Slices | The five playable games |
-| Systems | Profiles, ranks and saves |
+| Slices | The five playable games, the canyon's walls and routes, and frame times |
+| Systems | Profiles, ranks, saves, replays and your keys |
 
 ### The five games
 
@@ -140,6 +140,16 @@ Try shaders, lights, effects, models and sounds on a running game.
 | Obsidian Rift, action RPG | `WASD` move, click for a 3-hit combo, `Shift` dodge, `Q` nova |
 | Bridge Breach, first-person shooter | Click to play, then the mouse looks. `WASD` move, `Shift` sprint, left click fires, hold right click to aim, `R` reload, `Q` grenade, `Esc` pause |
 | Gorge Runner, side-scroller | `A` `D` run, `W` or `Space` jump, click or `F` shoot, `Q` slam |
+
+### See what the game sees
+
+In the canyon, open **Slices** and press **Show Walls, Route and Sight**. The boxes are the [compiled level](https://artery.wynter.ai/docs/art/levels/), the line is the way around and the sight line changes color when a wall is in between.
+
+The same tab shows typical and slow frame times, stalls, texture memory and shader time. [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) puts those numbers in your own game.
+
+### Replay a match
+
+The overpass and the canyon can be [recorded](https://artery.wynter.ai/docs/gameplay/replays/). Open **Systems**, record, play and press **Copy Replay**. Anyone can paste it into **Open Replay** or put it in a [link](https://artery.wynter.ai/docs/start/studio-links/). It plays the same match and says whether it ended the same way.
 
 ### Take a look with you
 
@@ -163,6 +173,7 @@ Add these to `/studio/`. You can combine them.
 | `model` | A model id, like `hellbrute` | The turntable |
 | `wire` | `1` | A wireframe, along with `model` |
 | `dialogue` | `studio_overpass_codec` or `studio_canyon_brief` | That scene, playing |
+| `level` | `1` | The canyon's walls, route and sight line, along with `slice=1` |
 | `crowd` | `1` | The 200-character crowd test |
 | `room` | A room code | Joins that [room](https://artery.wynter.ai/docs/gameplay/rooms/) |
 | `replay` | A replay token | Plays that [replay](https://artery.wynter.ai/docs/gameplay/replays/) |
@@ -173,6 +184,7 @@ Add these to `/studio/`. You can combine them.
 - [The hellbrute as a wireframe](https://artery.wynter.ai/studio/?model=hellbrute&wire=1)
 - [6,000 particles at once](https://artery.wynter.ai/studio/?fx=fx_stress6k)
 - [A 200-character crowd](https://artery.wynter.ai/studio/?crowd=1)
+- [The canyon with its walls showing](https://artery.wynter.ai/studio/?slice=1&level=1)
 
 The ids are on the [shaders](https://artery.wynter.ai/docs/render/shaders/), [lighting](https://artery.wynter.ai/docs/render/lighting/), [particle presets](https://artery.wynter.ai/docs/core/particle-presets/) and [included models](https://artery.wynter.ai/docs/characters/included-models/) pages.
 
@@ -189,22 +201,35 @@ The core steps 60 times a second no matter how fast the screen draws. Positions 
 ### Step from your frame loop
 
 ```js
-let owed = 0;
-let last = performance.now();
+import { ArteryFixedClock } from './artery-clock.js';
+
+const clock = new ArteryFixedClock();
+addEventListener('mousedown', (e) => clock.input('fire', [], e.timeStamp));
+
 function frame(now) {
-  owed = Math.min(owed + (now - last) / 1000, 0.1);
-  last = now;
-  while (owed >= 1 / 60) {
+  clock.advance(now, (tick, inputs) => {
+    for (const { name, args } of inputs) run(name, args);
     engine.step();
-    owed -= 1 / 60;
-  }
-  draw();
+  });
+  draw(clock.alpha);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 ```
 
-The `0.1` cap stops a tab that's been asleep from trying to catch up all at once.
+Pass each event's own `timeStamp`. The press then lands on the tick it belongs to, so a hit that works at 144 frames a second works at 30.
+
+`alpha` runs from 0 to 1 between two ticks. Use it to blend what you draw, and never inside the rules.
+
+| Call | What it does |
+| --- | --- |
+| `pause()`, `resume(now)` | Stops and starts. Input is ignored while it's paused |
+| `setRate(0.5)` | Slow motion. Every tick still means the same thing |
+| `reset(now)` | Back to tick 0 |
+
+Call `input.releaseKeys()` just before `pause()`. The game then hears every button let go, and nothing is stuck when you come back.
+
+After a long stall it catches up by 250 ms at most and drops the rest, so a tab that's been asleep doesn't play itself. `droppedMs` says how much was lost. Set `maxCatchUpMs` to change the limit.
 
 ### Check two runs match
 
@@ -212,11 +237,68 @@ The `0.1` cap stops a tab that's been asleep from trying to catch up all at once
 
 Particles have their own random numbers and step at screen speed. They never change the checksum.
 
+## Walls, sight and shots
+
+Ask one compiled level about feet, eyes, bullets, cameras and routes.
+
+```js
+import { ArterySpace } from './artery-space.js';
+
+const level = await (await fetch('./assets/levels/yard.alevel.json')).json();
+const space = new ArterySpace(level);
+
+space.move(player, dx, dz, 0.3);            // walks, and slides along walls
+player.y = space.floorAt(player.x, player.z);
+```
+
+Compile the file with the [level packer](https://artery.wynter.ai/docs/art/levels/). Units are meters and up is `+Y`.
+
+| Method | What it answers |
+| --- | --- |
+| `blocked(x, z, radius)` | Is there no room for a body here? |
+| `move(body, dx, dz, radius)` | Moves `body.x` and `body.z`, and returns how far it got |
+| `sight(a, b)` | Can one point see another? Give both a height |
+| `sweep(from, to, { radius, rule })` | The first thing a bullet or thrown object touches, or `null` |
+| `camera(subject, wanted, radius)` | Where a chase camera fits |
+| `findPath(from, to, radius)` | The corners to walk through, or `null` |
+| `setSolid(id, on)` | Opens a door or breaks a crate, for all of the above |
+| `prepare(radius)` | Builds the route grids for one size of body. Call it while the level loads |
+
+Feet step onto anything up to 20 cm high and climb slopes of up to 40 degrees. Taller than that needs a ramp, though anyone can jump down.
+
+### Shots
+
+```js
+const hit = space.sweep(muzzle, end, { radius: 0.05 });
+if (hit) sparks(hit.x, hit.y, hit.z, hit.normal, hit.material);
+```
+
+Sweep from where the shot was to where it is now, every step. A fast shot can't skip a thin wall that way. `hit.id` is the obstacle's name, or `ground`.
+
+### Chase someone
+
+```js
+import { ArteryPursuer, Pursuit } from './artery-space.js';
+
+const chase = new ArteryPursuer(space, { radius: 0.3, speed: 2.4 });
+if (chase.step(enemy, player, 1 / 60) === Pursuit.BLOCKED) holdPosition(enemy);
+```
+
+It walks straight when it can and around corners when it can't. The route leaves room for the body, so a wide enemy won't try a narrow gap. Give a doorway at least 15 cm more than the widest body that should use it. If something the level doesn't know about is in the way, it tries wider detours. After three that go nowhere it says `BLOCKED`, and your game picks something else to do.
+
+### Which way is forward
+
+Two conventions meet here. The [first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/) and Three.js cameras face `-Z` at yaw zero. `ArteryFpsLoop`, the genre loops and the core face `+X`. Both turn right as yaw grows.
+
+Convert once, where a pose crosses over, with `loopToFieldYaw(yaw)` and `fieldToLoopYaw(yaw)`.
+
 ## Ramps, paths and cover
 
 Ground height, group pathfinding and trigger zones, all in the core.
 
-`core/src/nav_level.blood` covers a 64 by 32 meter field with one cell per meter, centered on zero.
+`core/src/nav_level.blood` covers 64 by 32 cells of 1 meter. It's centered on zero until you call `nav_set_origin_milli` with your level's minimum corner, in thousandths of a meter.
+
+Writing your game in JavaScript? [`ArterySpace`](https://artery.wynter.ai/docs/core/level-space/) reads the same level at any size and adds sight, shots and a camera.
 
 ### Ground height
 
@@ -239,7 +321,7 @@ Block cells with `nav_add_obstacle_milli`, and use `nav_slide_obstacles_q` to sl
 | Hazard | The same, for dangerous ground |
 | Dialogue | The same, for starting a scene |
 
-Describe a level in JSON and check it with the [level packer](https://artery.wynter.ai/docs/art/levels/).
+Describe a level in JSON and compile it with the [level packer](https://artery.wynter.ai/docs/art/levels/).
 
 ## Ray casts and shapes
 
@@ -1000,9 +1082,73 @@ for (const e of game.events) react(e);
 
 For a flat 2D game, use the [2D stage](https://artery.wynter.ai/docs/render/2d-stage/) and [2D movement](https://artery.wynter.ai/docs/render/2d-movement/) instead.
 
+## First-person kit
+
+Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
+
+Four files that work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
+
+| File | What you get |
+| --- | --- |
+| `artery-fps.js` | Walking, sprinting, crouching, leaning, a firearm and enemy attacks. No renderer needed |
+| `artery-space.js` | The [level](https://artery.wynter.ai/docs/core/level-space/) it all happens in |
+| `artery-actors.js` | Jointed bodies with aim, swing, throw and fall poses |
+| `artery-viewmodel.js` | Gloved hands holding a pistol |
+
+### Walk around a level
+
+```js
+import { locomotion, firearm, threats } from './artery-fps.js';
+import { ArterySpace } from './artery-space.js';
+
+const space = new ArterySpace(level);
+const kit = space.fieldKit({ player: () => g.p });
+const { body, eyes, advance } = locomotion(kit);
+
+const g = { p: { ...body(), x: 2, z: 5, yaw: 0, pitch: 0 } };
+advance(g, 1 / 60, forward, right, sprint, crouch, lean);
+const view = eyes(g.p);
+```
+
+`fieldKit` hands the kit its floors, walls, sight and routes. Use `eyes()` for both the camera and the shot, so a player leaning around a door hits what they see.
+
+Step it from the [fixed clock](https://artery.wynter.ai/docs/core/fixed-step/). A step should be 1/60 of a second or less.
+
+### A pistol
+
+```js
+const pistol = firearm({ capacity: 15, reloadTime: 1.2, signal: (g, what) => playGunSound(what) });
+Object.assign(g, pistol.initial());
+
+pistol.equip(g);
+if (pistol.fire(g)) shoot(eyes(g.p));
+pistol.tick(g, 1 / 60);
+```
+
+An empty gun reloads instead of firing.
+
+### Enemies that give you a chance
+
+```js
+const { attack } = threats({
+  ...kit,
+  profile: (enemy) => ({ reach: 6, wind: 0.5, rest: 1.2, speedOfApproach: 2 }),
+  warn: (g, enemy, beat) => audio.warnThreat({ id: enemy.id, x: enemy.x, z: enemy.z, cue: 'draw', seconds: beat.wind }),
+  release: hurtPlayer,
+});
+```
+
+An enemy who sees you winds up for `wind` seconds before the attack lands. The aim locks partway through, so a sidestep works, and breaking sight cancels it. With no sight of you, they [walk around](https://artery.wynter.ai/docs/core/level-space/#chase-someone) until they have it.
+
+[`warnThreat`](https://artery.wynter.ai/docs/audio/sound-effects/#warn-the-player) plays the sound and tells your HUD which way to point.
+
+### The other shooter
+
+`ArteryFpsLoop` in the [genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) is a finished wave shooter on a bridge. Use that to start from a working game, and this kit to build your own. They face different ways at yaw zero, so [convert](https://artery.wynter.ai/docs/core/level-space/#which-way-is-forward) if you mix them.
+
 ## Keyboard and gamepad
 
-One set of actions for keyboard, Xbox, PlayStation and touch.
+Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
 
 ```js
 import { ArteryInput } from './artery-input.js';
@@ -1020,7 +1166,7 @@ function frame() {
 
 Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press counts forever.
 
-### Actions
+### The default actions
 
 | Action | Key | Gamepad |
 | --- | --- | --- |
@@ -1035,9 +1181,40 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 | `reload` | `R` | None |
 | `interact` | `F` | None |
 | `silencer` | `X` | None |
-| `reset` | `R` | View or Share |
+| `reset` | `Backspace` | View or Share |
 
 `WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+
+`reset` has a key of its own, so reaching for reload can't restart a match.
+
+### Your own actions
+
+```js
+import { defineActions } from './artery-actions.js';
+
+const DRIVING = defineActions({
+  id: 'driving',
+  actions: {
+    horn: { label: 'Horn', key: 'KeyH', pad: 0, touch: 'tap' },
+    brake: { label: 'Brake', key: ['Space', 'KeyB'], pad: 6, touch: 'hold' },
+    pause: { label: 'Pause', key: 'Escape', pad: 9, touch: 'tap', fixed: true },
+  },
+});
+
+input.useActions(DRIVING);   // null goes back to the defaults
+```
+
+Make one map for each kind of play and switch when the player does. Only the current map responds, each one keeps its own saved keys and the on-screen hints follow along.
+
+If two actions share a key or a pad button, `defineActions` throws and names both. Mouse buttons are `Mouse0`, `Mouse1` and `Mouse2`. `FIRST_PERSON_ACTIONS` is a ready-made map for the [first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/).
+
+### Put presses on the right tick
+
+```js
+input.onAction = (name, down, at) => clock.input(down ? name : `${name}Up`, [], at);
+```
+
+`at` is when the player pressed it. Hand that to the [fixed clock](https://artery.wynter.ai/docs/core/fixed-step/) and a slow screen won't delay the shot.
 
 ### Show the right button
 
@@ -1050,10 +1227,13 @@ Mark up your hints and they change when the player picks up a different controll
 ### Let players change keys
 
 ```js
-input.beginRebind('reload', (code, cancelled) => showKey(code));
+input.beginRebind('reload', (code, cancelled, conflict) => {
+  showKey(code);
+  if (conflict) say(`That key is already ${conflict}`);
+});
 ```
 
-The next key they press is saved. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
+The next key they press is saved, unless something else has it. Then nothing changes and `conflict` names the owner. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
 
 ### Rumble
 
@@ -1063,7 +1243,9 @@ input.rumble(0.55, 110); // strength, milliseconds
 
 ## Touch controls
 
-Two on-screen sticks for phones and tablets.
+Two sticks for vehicles, or one stick and a button for every action.
+
+### Vehicles
 
 ```js
 input.mountTouchTwinStick(document.getElementById('game'));
@@ -1073,6 +1255,25 @@ input.setVehicleModeActive(true);
 The sticks show up on touch screens while vehicle mode is on. They fill the same `moveStick` and `aimStick` as a gamepad, so the rest of your code doesn't change.
 
 Turn the mode off for menus and cutscenes with `setVehicleModeActive(false)`. To see the sticks on a computer while you test, call `setTouchTwinStickVisible(true)`.
+
+### On foot
+
+```js
+import { FIRST_PERSON_ACTIONS } from './artery-actions.js';
+
+input.useActions(FIRST_PERSON_ACTIONS);
+input.mountTouchDeck(document.getElementById('game'));
+```
+
+You get a walking stick and a button for every action in the [map](https://artery.wynter.ai/docs/gameplay/input/) that has a `touch` mode, so leaning and crouching work on a phone too. The first action in the map sits under the right thumb.
+
+| Mode | What the button does |
+| --- | --- |
+| `tap` | One press |
+| `hold` | Down for as long as the thumb is |
+| `toggle` | On until it's tapped again, for aiming and crouching |
+
+Looking around stays with your game. Read drags on the open part of the screen, and follow one finger by its `pointerId` so the stick doesn't turn the camera.
 
 ### Check on a real phone
 
@@ -1107,12 +1308,16 @@ Call it from a click. In Chrome, full screen also hands you keys like `Esc` and 
 
 ## Save the game
 
-Auto-save to the browser, with a check that catches damaged saves.
+Auto-save to the browser, and only say it's saved once it is.
 
 ```js
-import { ArterySaveManager } from './artery-systems.js';
+import { ArterySaveManager } from './artery-save.js';
 
-const saves = new ArterySaveManager({ gameId: 'my-game', onSavePulse: showSavedIcon });
+const saves = new ArterySaveManager({
+  gameId: 'my-game',
+  onSavePulse: showSavedIcon,
+  onSaveError: ({ status, message }) => showNotSaved(status, message),
+});
 
 saves.state.campaign.activeStage = 2;
 saves.markDirty('stage');
@@ -1120,13 +1325,43 @@ saves.markDirty('stage');
 
 Change `state`, then call `markDirty()`. Writes wait 320 ms so a busy fight saves once, not fifty times. Leaving the page saves right away.
 
+`onSavePulse` runs after the browser has stored the save, so it's safe to show a saved icon there.
+
 | Method | What it does |
 | --- | --- |
 | `markDirty(reason)` | Saves soon |
-| `flush(reason)` | Saves now |
+| `flush(reason)` | Saves now. Returns `true` when it's stored |
 | `getSettings()`, `updateSettings(patch)` | Reads and changes player settings |
 | `exportJson()`, `importJson(text)` | Moves a save between devices |
 | `resetAll()` | Starts over. Ask first |
+
+### When a save doesn't work
+
+`saves.status` always says where things stand.
+
+| Status | What it means |
+| --- | --- |
+| `saved` | Everything is stored |
+| `pending` | A change is waiting to be written |
+| `failed` | The browser refused, usually because it's full |
+| `unavailable` | This browser or page has no storage |
+| `locked` | A newer version of the game wrote this save, so it's left alone |
+
+A change that couldn't be written stays pending. It's tried again on the next change and when the player comes back to the page.
+
+The save before this one is kept too. If the newest is damaged, the game starts from that one and `saves.recovered` is `true`.
+
+### Change what you save
+
+```js
+new ArterySaveManager({
+  gameId: 'my-game',
+  schemaVersion: 2,
+  migrations: { 1: (old) => ({ ...old, inventory: { items: old.items || [] } }) },
+});
+```
+
+`migrations[1]` takes a version 1 save and returns version 2. Keep one real save from every version you ship and test that it still opens.
 
 ### Worth knowing
 
@@ -1219,9 +1454,9 @@ A QR code holds a link of up to 134 characters.
 Save the commands instead of the video, and fit a match in a link.
 
 ```js
-import { ArteryReplayRecorder } from './artery-net.js';
+import { ArteryReplayRecorder } from './artery-replay.js';
 
-const replay = new ArteryReplayRecorder({ gameId: 'my-game' });
+const replay = new ArteryReplayRecorder({ gameId: 'my-game', map: 'yard', build: '1.4.0' });
 
 replay.startRecording(seed, sliceId);
 replay.recordCommand(tick, 'move', [x, z]);
@@ -1230,18 +1465,32 @@ const token = replay.stopRecording(tick, engine.checksum());
 
 The token is text you can put in a link. Its size depends on how many commands were given, not how long the match ran.
 
+Record what you give the simulation, on the tick you give it. The [fixed clock](https://artery.wynter.ai/docs/core/fixed-step/) hands you both. Anything that changes the game and isn't recorded will make the replay drift.
+
 ### Play it back
 
 ```js
-if (replay.importToken(token)) {
+if (replay.importToken(token) && replay.matches()) {
   replay.startPlayback((seed, sliceId) => engine.reset(sliceId, seed));
 }
 
-// every step
+// before every step
 replay.stepPlayback(tick, runCommand, () => engine.checksum());
 ```
 
-When it ends, `replay.checksumOk` says whether it finished the way it did the first time. A `false` after you change the rules is expected. Old replays belong to old rules.
+`matches()` is `false` when the replay came from another map or build. Old replays belong to old rules.
+
+When it ends, `replay.checksumOk` says whether it finished the way it did the first time.
+
+### Long recordings
+
+There's no short limit. A long token is made of parts, and each part has its own check. Use `exportParts(size)` if you need to send them separately, and `importToken` takes them back in any order.
+
+A missing or damaged part is refused, and `replay.lastError` says why. So is a recording where the game restarted halfway. You won't get half a match that looks whole.
+
+### Catch a bug with one
+
+Record every playtest. When something goes wrong, keep the token with the report and you can watch the same mistake as often as you need.
 
 # Audio and Dialogue
 
@@ -1272,6 +1521,33 @@ audio.playSpatial('rifle', unit.x, camera.x, 13, { category: 'rifle' });
 `playSpatial` takes the sound's position, the camera's position and half the width you can see. Sounds off screen get quieter and move to one side.
 
 Names like `rifle` and `tank_cannon` are pools. Each shot plays a different recording, so a burst doesn't sound like a machine.
+
+### Sounds with a direction
+
+```js
+audio.setListener(player.x, player.z, player.yaw);   // every frame
+audio.playAt('footstep', { x: enemy.x, z: enemy.z }, { source: enemy.id, occluded: !canSee });
+```
+
+`playAt` places a sound around the player's head, for first and third person. Pass `occluded` when a wall is in the way and it's muffled. Yaw zero faces `-Z`.
+
+### Warn the player
+
+```js
+audio.onThreat = ({ id, angle, distance, seconds }) => showWarning(id, angle, seconds);
+audio.warnThreat({ id: enemy.id, x: enemy.x, z: enemy.z, cue: 'knife_draw', seconds: 0.5 });
+```
+
+One call plays the cue and tells your HUD where it came from, so a warning you can hear is always one you can see. `angle` is zero straight ahead and grows to the right. Warnings stay loud while everything else is ducked.
+
+### Make room for a voice
+
+```js
+audio.duck('radio', { ambience: 0.3, effects: 0.5 });
+audio.duck('radio', null);   // when they stop talking
+```
+
+If two things ask at once, the quieter one wins.
 
 | Method | What it does |
 | --- | --- |
@@ -1642,6 +1918,32 @@ You get the color image with its edges filled in, so no white line shows at the 
 | `--uv-sheet` | The image is already a full texture sheet |
 | `--batch-orm` | Makes material maps for every texture in a folder |
 
+### Pixel art
+
+```sh
+artery-tex-prep --pixel --in guard.png --name guard --out site/assets/pixel --ppm 32 --frames 6
+```
+
+Every pixel and color comes through exactly as you drew it. You get an indexed PNG, which is usually much smaller, and a small JSON file with the size in meters and where the feet are.
+
+| Option | What it does |
+| --- | --- |
+| `--ppm` | Pixels in one meter. Use one number for the whole game |
+| `--frames` | Frames side by side in the picture |
+| `--colors` | Reduces it to this many colors. Leave it off to keep them all, up to 256 |
+| `--mips` | For floors and walls you see from far away, so they don't shimmer |
+
+```js
+import { loadPixelArt, pixelTexture, pixelQuad, contactShadow } from './artery-pixel.js';
+
+const { meta, image } = await loadPixelArt('./assets/pixel/guard.pixel.json');
+const texture = pixelTexture(gl, image, meta);
+const quad = pixelQuad(meta, frame);        // meters around the feet
+const shadow = contactShadow(meta, height); // radius and opacity
+```
+
+Draw the quad at the character's feet and it stands on the floor. If the art slides around between frames, pass `{ planted: true }` and each frame is pinned by its own foot.
+
 ### Without any service
 
 ```sh
@@ -1650,15 +1952,18 @@ artery-sculpt-3d --in orc.png --out orc.obj --archetype biped --height 2
 
 This builds a rough solid from the picture's outline on your own machine. It's fine for a stand-in, and free.
 
-## Check a level
+## Build a level
 
-Describe ramps, walls and zones in JSON and catch mistakes early.
+Describe floors, walls and zones in JSON, then compile one file that everything reads.
 
 ```json
 {
   "id": "yard", "title": "The Yard", "boundsXZ": [-32, -16, 32, 16],
   "ramps": [{ "id": "dock", "x0": -9, "x1": -6, "x2": -1, "x3": 2, "zMin": 3, "zMax": 6, "yTop": 0.7 }],
-  "obstacles": [{ "id": "van", "minX": 4, "minZ": 1, "maxX": 7, "maxZ": 4 }],
+  "obstacles": [
+    { "id": "van", "minX": 4, "minZ": 1, "maxX": 7, "maxZ": 4, "height": 2.1, "material": "metal" },
+    { "id": "window", "minX": 8, "minZ": 9, "maxX": 8.1, "maxZ": 12, "blocks": ["move", "shot"] }
+  ],
   "zones": [{ "id": "crates", "kind": "cover", "tag": 101, "min": [-15, 0, -5], "max": [-10, 2, 5], "valuePct": 30 }]
 }
 ```
@@ -1667,9 +1972,32 @@ Describe ramps, walls and zones in JSON and catch mistakes early.
 artery-level-pack --in yard.level.json --out yard.alevel.json
 ```
 
-It stops on a ramp that's out of order or a wall with no size, and tells you how many cells are blocked. Run it with `--demo` to see the canyon's level.
+Load the compiled file with [`ArterySpace`](https://artery.wynter.ai/docs/core/level-space/). Feet, eyes, bullets, the camera and pathfinding all read the same walls from it, so they can't disagree about what's solid.
 
-Zone kinds are `cover`, `checkpoint`, `hazard` and `dialogue`. [Ramps, paths and cover](https://artery.wynter.ai/docs/core/navigation/) explains what the core does with them.
+### Bounds and cells
+
+`boundsXZ` is `minX, minZ, maxX, maxZ` in meters. The grid starts at your minimum corner, wherever that is, so you can move a whole level and keep every cell. Cells are 1 meter unless you set `cellSize`.
+
+The core's own [path field](https://artery.wynter.ai/docs/core/navigation/) holds 64 by 32 cells of 1 meter. The packer tells you when a level is too big for it. `ArterySpace` has no such limit.
+
+### Obstacles
+
+| Field | What it does | If you leave it out |
+| --- | --- | --- |
+| `height` | How tall it is | 3 meters |
+| `floor` | How high its underside is | The ground below it |
+| `material` | Comes back with every hit, for sounds and sparks | `default` |
+| `blocks` | Any of `move`, `sight` and `shot` | All three |
+
+Height does most of the work. A table 0.8 meters tall stops feet, while eyes and a high throw go over it. Use `blocks` for things like glass, which stops a bullet and hides nothing.
+
+It stops on a ramp that's out of order, a wall with no size or a name it doesn't know, and says which one.
+
+Zone kinds are `cover`, `checkpoint`, `hazard` and `dialogue`.
+
+### See it
+
+Open [the canyon with its walls showing](https://artery.wynter.ai/studio/?slice=1&level=1). Studio draws the compiled boxes over the game, along with a route and a line of sight. If a box doesn't sit on its prop, the level is wrong.
 
 ## Pack animation clips
 
@@ -1850,6 +2178,101 @@ const { ok } = ArteryBootCards.setSkipBootPreference(true, saves);
 
 Add `?skipBoot=1` to the address to go straight in. `?bootcards=1` always plays them. To stop on one card for a screenshot, call `play({ force: true, hold: 'artery' })`.
 
+## Frame health
+
+Count the slow frames players notice and find out what caused them.
+
+```js
+import { ArteryFrameHealth } from './artery-perf.js';
+
+const health = new ArteryFrameHealth({ gl });   // before anything else uses gl
+
+function frame(now) {
+  health.frame(now);
+  // draw
+  requestAnimationFrame(frame);
+}
+
+console.table(health.report());
+```
+
+An average hides the frames that hurt. Look at `p95` instead: 19 out of 20 frames were at least that fast.
+
+| Number | What it is |
+| --- | --- |
+| `p50`, `p95`, `worst` | Frame times in milliseconds, over the last 600 frames |
+| `stallCount`, `stalls` | Long freezes, with when, how long and the likely cause |
+| `textureMB` | Texture memory, counted as it's uploaded |
+| `shaders`, `shaderMs` | Shaders built, and how long the game waited for them |
+
+A stall's cause is `shaders`, `textures` or `other`. If it's one of the first two, load that before the player starts.
+
+Call `skip()` when the game pauses or the tab comes back, so the gap isn't counted as a slow frame. Call `reset()` once loading is done.
+
+### Set limits
+
+```js
+const problems = health.over({ p95: 18, stalls: 2, textureMB: 256 });
+```
+
+You get a list in plain words, or an empty one when all is well. Test on the slowest phone you care about, since a fast computer passes nearly anything.
+
+Return the report from your game's [playtest hook](https://artery.wynter.ai/docs/ship/playtest/) and every build is compared with the last one you accepted.
+
+## Playtest every branch
+
+Play a game from a script, compare it with the last good build and get failures in their shortest form.
+
+```sh
+artery-playtest -scenario playtest.json -url http://localhost:4888/
+```
+
+It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so it isn't part of a new game's setup.
+
+```json
+{
+  "goal": "Is the tank clear of the walls, and can you read where it's going?",
+  "setup": ["wait #start", "click #start"],
+  "sequence": ["shot start", "hold KeyW 1200", "expect game.x > 4", "shot moved"],
+  "choices": {
+    "take the bridge": ["shot fork", "hold KeyD 900", "expect game.onBridge", "shot bridge"],
+    "take the tunnel": ["shot fork", "hold KeyA 900", "expect game.inTunnel", "shot tunnel"]
+  },
+  "live": ["shot road", "down KeyW", "wait 1200", "up KeyW", "expect game.x > 4", "shot end"]
+}
+```
+
+`choices` are the branches, and all of them are played. `live` runs last with nothing beside it, in real time and with real keys, so its frame times mean something.
+
+| Step | What it does |
+| --- | --- |
+| `hold KeyW 900` | Holds a key for 900 ms |
+| `down KeyW`, `up KeyW` | Presses or lets go, for two keys at once |
+| `click`, `press`, `wait` | A click, a key press, or a wait for time or an element |
+| `expect` | Fails the branch when it isn't true |
+| `shot name` | Takes a picture. Each branch needs at least two |
+
+### When something fails
+
+The report has the step that broke, the last pictures before it and the shortest list of steps that still breaks it. If your game gives it a replay, that's there too.
+
+```js
+window.__ARTERY_PLAYTEST__ = () => ({ p95: health.report().p95, deaths: game.deaths, replay: token });
+```
+
+Lower is better for every number. They're compared with the last build you accepted, and a worse one stops the run. When a change is on purpose, run it again with `-accept`.
+
+| Option | What it does |
+| --- | --- |
+| `-only "take the bridge"` | Plays one branch |
+| `-view 375x812` | Picks the screen size |
+| `-jobs 3` | Plays three branches at once |
+| `-shorten 0` | Skips the search for the shortest failure |
+| `-accept` | Keeps these results as the ones to beat |
+| `-review` | Has an AI reviewer look at the pictures too |
+
+It can't hear your game or feel its controls. Put it in someone's hands as well.
+
 ## Put your game online
 
 Any static host works. It just needs the right security header.
@@ -1993,30 +2416,42 @@ Run any tool with `--help` to see all its options.
 | `artery-slot-bell-synth` | The slot machine's bell |
 | `artery-standalone` | [Desktop apps](https://artery.wynter.ai/docs/ship/desktop-apps/) |
 
+### Testing
+
+| Command | What it does |
+| --- | --- |
+| `artery-playtest` | [Plays every branch](https://artery.wynter.ai/docs/ship/playtest/) of a game and shortens any failure |
+
 ### Working on Artery itself
 
 | Command | What it does |
 | --- | --- |
 | `just build` | Builds everything |
 | `just verify` | Runs every check |
+| `just levels` | Compiles the reference levels again |
+| `just playtest-studio` | [Plays Studio](https://artery.wynter.ai/docs/ship/playtest/) and compares it with the last accepted build |
 | `just studio` | Serves Studio on port 4888 |
 | `just site` | Rebuilds this site and these docs |
 
 ## SDK modules
 
-Version 0.9.0, with every file and what it gives you.
+Version 0.10.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
 | `artery-2d.js` | `ArteryStage2D`, `ArteryWalker2D`, `clipFrame`, `clampCamera` | [2D stage](https://artery.wynter.ai/docs/render/2d-stage/) |
+| `artery-actions.js` | `defineActions`, `DEFAULT_ACTIONS`, `FIRST_PERSON_ACTIONS` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
+| `artery-actors.js` | `biped`, `costume`, `sampleAction`, `throwOrigin` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `artery-anim.js` | `evalArteryCharacterDQs`, `ARTERY_SKIN_GLSL` | [Skinning](https://artery.wynter.ai/docs/characters/skinning/) |
 | `artery-audio.js` | `ArteryAudioDirector` | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
 | `artery-boot-cards.js` | `ArteryBootCards`, `ARTERY_TITLE_CARDS` | [Title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
 | `artery-clips.js` | `ArteryClipMixer`, `sampleGltfTrack` | [Clips](https://artery.wynter.ai/docs/characters/clips/) |
+| `artery-clock.js` | `ArteryFixedClock` | [Fixed step](https://artery.wynter.ai/docs/core/fixed-step/) |
 | `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](https://artery.wynter.ai/docs/render/crowds/) |
 | `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |
+| `artery-fps.js` | `locomotion`, `firearm`, `threats` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
@@ -2024,12 +2459,19 @@ Import just the file you need. `index.js` exports everything except the 16-bit s
 | `artery-loader.js` | `ArteryBootLoader` | [Loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) |
 | `artery-loops.js` | `ArteryRpgLoop`, `ArteryFpsLoop`, `ArterySideScrollerLoop` | [Genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) |
 | `artery-music.js` | `ArteryMusicDirector` | [Music](https://artery.wynter.ai/docs/audio/adaptive-music/) |
-| `artery-net.js` | `ArteryNetRoom`, `ArteryReplayRecorder`, `renderQrSvg` | [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) |
+| `artery-net.js` | `ArteryNetRoom`, `renderQrSvg` | [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) |
+| `artery-perf.js` | `ArteryFrameHealth` | [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) |
+| `artery-pixel.js` | `loadPixelArt`, `pixelTexture`, `pixelQuad`, `contactShadow` | [Pixel art](https://artery.wynter.ai/docs/art/textures/#pixel-art) |
+| `artery-replay.js` | `ArteryReplayRecorder` | [Replays](https://artery.wynter.ai/docs/gameplay/replays/) |
+| `artery-save.js` | `ArterySaveManager`, `SaveStatus` | [Saves](https://artery.wynter.ai/docs/gameplay/saves/) |
 | `artery-snes-shader.js` | `computeArterySnesFboSize`, `GLSL_ARTERY_SNES_POST_SNIPPET` | [16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) |
-| `artery-systems.js` | `ArterySaveManager`, `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Saves](https://artery.wynter.ai/docs/gameplay/saves/) |
+| `artery-space.js` | `ArterySpace`, `ArteryPursuer`, `loopToFieldYaw` | [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space/) |
+| `artery-systems.js` | `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Ranks and profiles](https://artery.wynter.ai/docs/gameplay/ranks-and-profiles/) |
+| `artery-touch.js` | `mountTwinStick`, `mountActionDeck`, used by the input module | [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls/) |
+| `artery-viewmodel.js` | `pistolRig` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `glb-rig.js` | `loadRiggedGlb`, `parseGlbBuffer` | [Load a model](https://artery.wynter.ai/docs/characters/load-models/) |
 | `howler.js` | Howler 2.2.4, used by the audio module | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
-| `index.js` | Everything above in one import | |
+| `index.js` | Almost everything above in one import | |
 
 ## Common questions
 

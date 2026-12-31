@@ -2,11 +2,11 @@
   "commands": {
     "build": "just runtime-build",
     "lint": "blood lint",
-    "test": "just test field-check"
+    "test": "just verify"
   },
   "lastGates": {
     "date": "2026-12-31",
-    "commitSha": "0e94981",
+    "commitSha": "0020682",
     "allPassed": true,
     "anyTimedOut": false,
     "timedOutGates": [],

@@ -1,6 +1,6 @@
 # Keyboard and gamepad
 
-One set of actions for keyboard, Xbox, PlayStation and touch.
+Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
 
 ```js
 import { ArteryInput } from './artery-input.js';
@@ -18,7 +18,7 @@ function frame() {
 
 Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press counts forever.
 
-## Actions
+## The default actions
 
 | Action | Key | Gamepad |
 | --- | --- | --- |
@@ -33,9 +33,40 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 | `reload` | `R` | None |
 | `interact` | `F` | None |
 | `silencer` | `X` | None |
-| `reset` | `R` | View or Share |
+| `reset` | `Backspace` | View or Share |
 
 `WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+
+`reset` has a key of its own, so reaching for reload can't restart a match.
+
+## Your own actions
+
+```js
+import { defineActions } from './artery-actions.js';
+
+const DRIVING = defineActions({
+  id: 'driving',
+  actions: {
+    horn: { label: 'Horn', key: 'KeyH', pad: 0, touch: 'tap' },
+    brake: { label: 'Brake', key: ['Space', 'KeyB'], pad: 6, touch: 'hold' },
+    pause: { label: 'Pause', key: 'Escape', pad: 9, touch: 'tap', fixed: true },
+  },
+});
+
+input.useActions(DRIVING);   // null goes back to the defaults
+```
+
+Make one map for each kind of play and switch when the player does. Only the current map responds, each one keeps its own saved keys and the on-screen hints follow along.
+
+If two actions share a key or a pad button, `defineActions` throws and names both. Mouse buttons are `Mouse0`, `Mouse1` and `Mouse2`. `FIRST_PERSON_ACTIONS` is a ready-made map for the [first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/).
+
+## Put presses on the right tick
+
+```js
+input.onAction = (name, down, at) => clock.input(down ? name : `${name}Up`, [], at);
+```
+
+`at` is when the player pressed it. Hand that to the [fixed clock](https://artery.wynter.ai/docs/core/fixed-step/) and a slow screen won't delay the shot.
 
 ## Show the right button
 
@@ -48,10 +79,13 @@ Mark up your hints and they change when the player picks up a different controll
 ## Let players change keys
 
 ```js
-input.beginRebind('reload', (code, cancelled) => showKey(code));
+input.beginRebind('reload', (code, cancelled, conflict) => {
+  showKey(code);
+  if (conflict) say(`That key is already ${conflict}`);
+});
 ```
 
-The next key they press is saved. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
+The next key they press is saved, unless something else has it. Then nothing changes and `conflict` names the owner. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
 
 ## Rumble
 

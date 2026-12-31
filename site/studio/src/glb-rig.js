@@ -4,8 +4,8 @@
 // (`joints` Uint16Array(V*4) + `weights` Float32Array(V*4)) so limbs, wings, robes & weapons
 // deform via hierarchical Dual-Quaternion Skinning with ZERO polygon tearing or candy-wrapper collapse.
 
-import { RIG_SPECS } from './artery-anim.js?v=fa9453d933';
-import { resolveArteryBoneId } from './artery-clips.js?v=fa9453d933';
+import { RIG_SPECS } from './artery-anim.js?v=5d37b85ff4';
+import { resolveArteryBoneId } from './artery-clips.js?v=5d37b85ff4';
 
 const RAW_READERS = {
   5120: (dv, o) => dv.getInt8(o),

@@ -14,6 +14,7 @@ Add these to `/studio/`. You can combine them.
 | `model` | A model id, like `hellbrute` | The turntable |
 | `wire` | `1` | A wireframe, along with `model` |
 | `dialogue` | `studio_overpass_codec` or `studio_canyon_brief` | That scene, playing |
+| `level` | `1` | The canyon's walls, route and sight line, along with `slice=1` |
 | `crowd` | `1` | The 200-character crowd test |
 | `room` | A room code | Joins that [room](/docs/gameplay/rooms/) |
 | `replay` | A replay token | Plays that [replay](/docs/gameplay/replays/) |
@@ -24,5 +25,6 @@ Add these to `/studio/`. You can combine them.
 - [The hellbrute as a wireframe](/studio/?model=hellbrute&wire=1)
 - [6,000 particles at once](/studio/?fx=fx_stress6k)
 - [A 200-character crowd](/studio/?crowd=1)
+- [The canyon with its walls showing](/studio/?slice=1&level=1)
 
 The ids are on the [shaders](/docs/render/shaders/), [lighting](/docs/render/lighting/), [particle presets](/docs/core/particle-presets/) and [included models](/docs/characters/included-models/) pages.

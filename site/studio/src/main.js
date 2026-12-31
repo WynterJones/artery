@@ -2,25 +2,42 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=fa9453d933';
-import { ArteryAudioDirector } from './artery-audio.js?v=fa9453d933';
-import { ArteryRenderer } from './renderer.js?v=fa9453d933';
-import { mountArteryStudioUI } from './studio-ui.js?v=fa9453d933';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=fa9453d933';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=fa9453d933';
+import { ArteryBloodEngine } from './blood-bridge.js?v=5d37b85ff4';
+import { ArteryAudioDirector } from './artery-audio.js?v=5d37b85ff4';
+import { ArteryRenderer } from './renderer.js?v=5d37b85ff4';
+import { mountArteryStudioUI } from './studio-ui.js?v=5d37b85ff4';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=5d37b85ff4';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=5d37b85ff4';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=fa9453d933';
-import { ArteryMusicDirector } from './artery-music.js?v=fa9453d933';
-import { ArteryInput } from './artery-input.js?v=fa9453d933';
-import { ArteryNetRoom, ArteryReplayRecorder } from './artery-net.js?v=fa9453d933';
-import { ArteryBootLoader } from './artery-loader.js?v=fa9453d933';
-import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=fa9453d933';
-import { MouseLook } from './mouse-look.js?v=fa9453d933';
+} from './artery-systems.js?v=5d37b85ff4';
+import { ArteryMusicDirector } from './artery-music.js?v=5d37b85ff4';
+import { ArteryInput } from './artery-input.js?v=5d37b85ff4';
+import { ArteryNetRoom } from './artery-net.js?v=5d37b85ff4';
+import { ArteryReplayRecorder } from './artery-replay.js?v=5d37b85ff4';
+import { defineActions } from './artery-actions.js?v=5d37b85ff4';
+import { CoreSession } from './core-session.js?v=5d37b85ff4';
+import { LevelOverlay } from './level-overlay.js?v=5d37b85ff4';
+import { ArteryBootLoader } from './artery-loader.js?v=5d37b85ff4';
+import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=5d37b85ff4';
+import { MouseLook } from './mouse-look.js?v=5d37b85ff4';
 
 const FIXED_DT = 1 / 60;
+const TANK_RADIUS = 2.05; // where the core stops the player's tank from a wall
+
+// The shooter's own controls. R reloads here, and nothing in this map can restart the game.
+const SHOOTER_ACTIONS = defineActions({
+  id: 'studio-shooter',
+  actions: {
+    fire: { label: 'Fire', key: 'Space', pad: 7, touch: 'hold' },
+    aim: { label: 'Aim', pad: 6, touch: 'toggle' },
+    sprint: { label: 'Sprint', key: ['ShiftLeft', 'ShiftRight'], pad: 10, touch: 'toggle', touchLabel: 'RUN' },
+    reload: { label: 'Reload', key: 'KeyR', pad: 2 },
+    ability: { label: 'Grenade', key: 'KeyQ', pad: 5 },
+  },
+});
 
 async function boot() {
   const glCanvas = document.getElementById('gl');
@@ -29,6 +46,7 @@ async function boot() {
   const studioSave = new ArterySaveManager({
     gameId: 'artery-studio',
     onSavePulse: (meta) => notifySaveUi(meta),
+    onSaveError: (meta) => notifySaveUi(meta),
   });
 
   const bootLoader = ArteryBootLoader.attach({
@@ -72,14 +90,14 @@ async function boot() {
     saveManager: studioSave,
   });
   studioInput.mountTouchTwinStick(document.body);
+  studioInput.mountTouchDeck(document.body);
   const studioReplay = new ArteryReplayRecorder({ gameId: 'artery-studio' });
+  const levelOverlay = new LevelOverlay();
+  let session = null;
   const studioNet = new ArteryNetRoom({
     namespace: 'artery-studio',
     onCommand: (cmd, args) => {
-      if (!blood) return;
-      if (cmd === 'move') blood.cmdMove(args[0], args[1], Boolean(args[2]));
-      else if (cmd === 'focus') blood.cmdFocus(args[0]);
-      else if (cmd === 'strike') blood.cmdAirstrike(args[0], args[1]);
+      if (session && ['move', 'focus', 'strike'].includes(cmd)) session.remote(cmd, args);
     },
     onStatusChange: () => { if (studioUI) studioUI.render(); },
   });
@@ -123,6 +141,9 @@ async function boot() {
     getInput: () => studioInput,
     getNet: () => studioNet,
     getReplay: () => studioReplay,
+    getSession: () => session,
+    getOverlay: () => levelOverlay,
+    getHealth: () => renderer.health,
     systems: {
       save: studioSave,
       profiles: studioProfiles,
@@ -139,7 +160,20 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=fa9453d933');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=5d37b85ff4');
+  session = new CoreSession({
+    blood,
+    replay: studioReplay,
+    onCommand: (name, args) => {
+      if (['move', 'focus', 'strike'].includes(name)) studioNet.broadcastCommand(blood.tick(), name, args);
+    },
+    drive: () => vehicleControls(),
+    onTick: (tick) => {
+      if (tick % 60 === 0) studioNet.reportChecksum(tick, blood.checksum());
+      processSimEvents(performance.now());
+    },
+  });
+  levelOverlay.load('./assets/levels/iron-canyon.alevel.json');
   audio = new ArteryAudioDirector();
 
   syncVfxTunables = () => {
@@ -170,8 +204,7 @@ async function boot() {
     reducedMotion: () => reducedMotionMq.matches,
     onVoiceDuck: (isActive, kind) => {
       if (!audio) return;
-      audio.combatGainScale = isActive ? (kind === 'scene' ? 0.26 : 0.48) : 1.0;
-      if (isActive) audio.duckAmbience(0.045, 8500);
+      audio.duck('dialogue', isActive ? { ambience: 0.32, effects: kind === 'scene' ? 0.26 : 0.48 } : null);
     },
     resolveSpeakerCamera: (speakerId) => {
       const live = units.filter((u) => u.alive);
@@ -207,11 +240,11 @@ async function boot() {
     },
     onEffect: (effCode) => {
       if (effCode === 1) {
-        blood.cmdAirstrike(3.5, 0.0);
+        session.command('strike', [3.5, 0.0]);
       } else if (effCode === 2) {
         triggerFxPreset(renderer.pipeline.fxList[2], false);
       } else if (effCode === 3) {
-        blood.cmdAirstrike(renderer.camTarget[0] + 4.5, 0.0);
+        session.command('strike', [renderer.camTarget[0] + 4.5, 0.0]);
       } else if (effCode === 4) {
         applyCameraPresetForSlice(1, true);
       }
@@ -267,7 +300,7 @@ async function boot() {
   let mouseFireJust = false;
   // First-person controls. A finger drags the view, a mouse goes through MouseLook.
   let fpsDragging = false;
-  let fpsDragX = 0, fpsDragY = 0, fpsDragLastX = 0, fpsDragLastY = 0;
+  let fpsDragX = 0, fpsDragY = 0, fpsDragLastX = 0, fpsDragLastY = 0, fpsDragId = -1;
   const aimGate = document.getElementById('aim-gate');
   const aimSpeed = document.getElementById('aim-speed');
   const aimSpeedOut = document.getElementById('aim-speed-out');
@@ -361,7 +394,8 @@ async function boot() {
   switchSlice = function (sliceIdx, seed = 2026) {
     activeSliceIdx = sliceIdx;
     if (sliceIdx !== 3) mouseLook.stop();
-    blood.reset(sliceIdx === 1 ? 1 : 0, seed);
+    session.reset(sliceIdx === 1 ? 1 : 0, seed);
+    studioInput.useActions(sliceIdx === 3 ? SHOOTER_ACTIONS : null);
     if (sliceIdx === 2) rpgLoop.reset(seed);
     else if (sliceIdx === 3) fpsLoop.reset(seed);
     else if (sliceIdx === 4) sideLoop.reset(seed);
@@ -401,12 +435,12 @@ async function boot() {
     btnModeA.classList.remove('active');
     // Name the key each game really uses. In the shooter R reloads and there's one camera, so Reset and 1st-Person get none.
     const kbdA = btnModeA.querySelector('kbd');
-    const ownKey = { 0: 'A', 3: 'R', 4: 'Space' }[sliceIdx];
+    const ownKey = { 0: 'A', 4: 'Space' }[sliceIdx];
     if (ownKey) {
       kbdA.removeAttribute('data-artery-glyph');
       kbdA.textContent = ownKey;
     } else {
-      kbdA.setAttribute('data-artery-glyph', 'boost');
+      kbdA.setAttribute('data-artery-glyph', sliceIdx === 3 ? 'reload' : 'boost');
       studioInput.refreshGlyphs();
     }
     btnCam.querySelector('kbd').hidden = sliceIdx === 3;
@@ -572,10 +606,10 @@ async function boot() {
     }
   };
 
-  function triggerStrikeAtCursor() {
+  function triggerStrikeAtCursor(at) {
     audio.unlock();
     if (activeSliceIdx >= 2) {
-      justKeys.add('KeyQ');
+      justKeys.add('Strike');
       studioInput.rumble(0.65, 120);
       return;
     }
@@ -586,9 +620,7 @@ async function boot() {
       const aliveEnemy = units.find((u) => u.alive && u.team === 1);
       if (aliveEnemy) { tx = aliveEnemy.x; tz = aliveEnemy.z; }
     }
-    blood.cmdAirstrike(tx, tz);
-    studioReplay.recordCommand(blood.tick(), 'strike', [tx, tz]);
-    studioNet.broadcastCommand(blood.tick(), 'strike', [tx, tz]);
+    session.command('strike', [tx, tz], at);
     studioInput.rumble(0.75, 160);
   }
 
@@ -622,15 +654,16 @@ async function boot() {
 
     if (activeSliceIdx >= 1) {
       if (e.button === 0) {
-        mouseFireDown = true;
-        mouseFireJust = true;
-        if (activeSliceIdx === 3) {
+        // In the shooter a finger on the screen looks around, and the Fire button shoots
+        mouseFireDown = mouseFireJust = activeSliceIdx !== 3;
+        if (activeSliceIdx === 3 && !fpsDragging) {
           fpsDragging = true;
+          fpsDragId = e.pointerId;
           fpsDragLastX = e.clientX;
           fpsDragLastY = e.clientY;
         }
       } else if (e.button === 2) {
-        triggerStrikeAtCursor();
+        triggerStrikeAtCursor(e.timeStamp);
       }
       return;
     }
@@ -639,17 +672,13 @@ async function boot() {
     if (e.button === 2 || (e.button === 0 && attackMoveArmed)) {
       const clickedEnemy = renderer.screenToWorldUnit(e.clientX, e.clientY, units, 1);
       if (clickedEnemy && !attackMoveArmed) {
-        blood.cmdFocus(clickedEnemy.id);
-        studioReplay.recordCommand(blood.tick(), 'focus', [clickedEnemy.id]);
-        studioNet.broadcastCommand(blood.tick(), 'focus', [clickedEnemy.id]);
+        session.command('focus', [clickedEnemy.id], e.timeStamp);
         orderPings.push({ x: clickedEnemy.x, z: clickedEnemy.z, col: [1.0, 0.26, 0.18], life: 0.48, maxLife: 0.48 });
         audio.playUi('deploy_comms', { category: 'ui', volume: 0.46 });
       } else {
         const g = renderer.pickGround(e.clientX, e.clientY);
         if (g) {
-          blood.cmdMove(g.x, g.z, attackMoveArmed);
-          studioReplay.recordCommand(blood.tick(), 'move', [g.x, g.z, attackMoveArmed ? 1 : 0]);
-          studioNet.broadcastCommand(blood.tick(), 'move', [g.x, g.z, attackMoveArmed ? 1 : 0]);
+          session.command('move', [g.x, g.z, attackMoveArmed ? 1 : 0], e.timeStamp);
           orderPings.push({
             x: g.x,
             z: g.z,
@@ -671,15 +700,16 @@ async function boot() {
   });
 
   window.addEventListener('pointermove', (e) => {
-    mouseCssX = e.clientX;
-    mouseCssY = e.clientY;
     if (fpsDragging && fpsScreenOpen()) {
+      if (e.pointerId !== fpsDragId) return;
       fpsDragX += (e.clientX - fpsDragLastX) * 0.0042;
       fpsDragY += (e.clientY - fpsDragLastY) * 0.0034;
       fpsDragLastX = e.clientX;
       fpsDragLastY = e.clientY;
       return;
     }
+    mouseCssX = e.clientX;
+    mouseCssY = e.clientY;
     if (camDragging) {
       const dx = e.clientX - camLastX;
       const dy = e.clientY - camLastY;
@@ -703,7 +733,7 @@ async function boot() {
 
   window.addEventListener('pointerup', (e) => {
     if (e.button === 0) mouseFireDown = false;
-    fpsDragging = false;
+    if (e.pointerId === fpsDragId) fpsDragging = false;
     if (camDragging) { camDragging = false; return; }
     if (!boxDrag) return;
     const { x0, y0, x1, y1 } = boxDrag;
@@ -712,14 +742,14 @@ async function boot() {
     if (w < 7 && h < 7) {
       const enemy = renderer.screenToWorldUnit(x1, y1, units, 1);
       if (enemy) {
-        blood.cmdFocus(enemy.id);
+        session.command('focus', [enemy.id], e.timeStamp);
         orderPings.push({ x: enemy.x, z: enemy.z, col: [1.0, 0.26, 0.18], life: 0.45, maxLife: 0.45 });
         audio.playUi('deploy_comms', { category: 'ui', volume: 0.46 });
         return;
       }
       const ally = renderer.screenToWorldUnit(x1, y1, units, 0);
       if (ally) {
-        blood.selectSingle(ally.id);
+        session.command('pick', [ally.id], e.timeStamp);
         audio.playUi('ui_switch', { category: 'ui', volume: 0.40 });
       }
       return;
@@ -735,9 +765,16 @@ async function boot() {
       }
     }
     if (mask !== 0) {
-      blood.selectBox(mask);
+      session.command('box', [mask], e.timeStamp);
       audio.playUi('ui_switch', { category: 'ui', volume: 0.44 });
     }
+  });
+
+  window.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === fpsDragId) fpsDragging = false;
+    mouseFireDown = false;
+    camDragging = false;
+    boxDrag = null;
   });
 
   glCanvas.addEventListener('wheel', (e) => {
@@ -756,24 +793,25 @@ async function boot() {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (!keys.has(e.code)) justKeys.add(e.code);
     keys.add(e.code);
+    if (e.repeat) return;
 
     if (e.code === 'Digit1') {
-      if (activeSliceIdx === 0) { blood.selectMode(0); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
+      if (activeSliceIdx === 0) { session.command('mode', [0], e.timeStamp); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'Digit2') {
-      if (activeSliceIdx === 0) { blood.selectMode(1); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
+      if (activeSliceIdx === 0) { session.command('mode', [1], e.timeStamp); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'Digit3') {
-      if (activeSliceIdx === 0) { blood.selectMode(2); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
+      if (activeSliceIdx === 0) { session.command('mode', [2], e.timeStamp); audio.unlock(); audio.playUi('ui_switch', { category: 'ui', volume: 0.42 }); }
     } else if (e.code === 'KeyA' && activeSliceIdx === 0) {
       attackMoveArmed = !attackMoveArmed;
       btnModeA.classList.toggle('active', attackMoveArmed);
-    } else if (e.code === 'KeyQ' && activeSliceIdx < 2) {
-      triggerStrikeAtCursor();
+    } else if (e.code === studioInput.keymap.ability && activeSliceIdx < 2) {
+      triggerStrikeAtCursor(e.timeStamp);
     } else if (e.code === 'KeyF' && activeSliceIdx < 4) {
       const fx = renderer.pipeline.fxList[renderer.pipeline.activeFxIdx] || renderer.pipeline.fxList[0];
       triggerFxPreset(fx, true);
-    } else if (e.code === 'KeyV' && activeSliceIdx !== 3) {
+    } else if (e.code === studioInput.keymap.camera) {
       applyCameraPresetForSlice(activeSliceIdx, renderer.camPreset !== 'closeup');
-    } else if (e.code === 'KeyR' && activeSliceIdx !== 3) {
+    } else if (e.code === studioInput.keymap.reset) {
       switchSlice(activeSliceIdx, blood.seed + 1);
     }
   });
@@ -789,19 +827,18 @@ async function boot() {
       attackMoveArmed = !attackMoveArmed;
       btnModeA.classList.toggle('active', attackMoveArmed);
     } else if (activeSliceIdx === 2) {
-      justKeys.add('ShiftLeft');
+      justKeys.add('ButtonA');
     } else if (activeSliceIdx === 3) {
-      justKeys.add('KeyR');
+      justKeys.add('ButtonA');
     } else if (activeSliceIdx === 4) {
       justKeys.add('Space');
     } else {
-      keys.add('ShiftLeft');
-      btnModeA.classList.add('active');
-      setTimeout(() => { keys.delete('ShiftLeft'); btnModeA.classList.remove('active'); }, 650);
+      studioInput.holdTouch('boost', true);
+      setTimeout(() => studioInput.holdTouch('boost', false), 650);
     }
   });
 
-  btnStrike.addEventListener('click', () => triggerStrikeAtCursor());
+  btnStrike.addEventListener('click', (e) => triggerStrikeAtCursor(e.timeStamp));
   btnCam.addEventListener('click', () => {
     if (activeSliceIdx !== 3) applyCameraPresetForSlice(activeSliceIdx, renderer.camPreset !== 'closeup');
   });
@@ -852,7 +889,7 @@ async function boot() {
       const hpPct = hero && hero.alive ? Math.round((hero.hp / Math.max(1, hero.maxHp)) * 100) : 0;
       selCountEl.textContent = `${hpPct}%`;
       selLabelEl.textContent = 'M41 Interceptor';
-      btnModeA.classList.toggle('active', keys.has('ShiftLeft') || keys.has('ShiftRight'));
+      btnModeA.classList.toggle('active', studioInput.isDown('boost'));
     } else {
       let selN = 0, hasTank = false, hasMarine = false;
       for (const u of units) {
@@ -873,13 +910,13 @@ async function boot() {
     }
   }
 
-  function feedVehicleInputToBlood() {
-    studioInput.setVehicleModeActive(blood.sliceId === 1 && !renderer.pipeline.inspectedModelId);
-    if (blood.sliceId !== 1) return;
+  // This tick's controls for the tank, or null when nobody's driving
+  function vehicleControls() {
+    if (blood.sliceId !== 1) return null;
     const ms = studioInput.moveStick;
     const throttle = ms.y < -0.22 ? 1 : (ms.y > 0.22 ? -1 : 0);
     const steer = ms.x > 0.22 ? 1 : (ms.x < -0.22 ? -1 : 0);
-    const boost = studioInput.isDown('boost') || keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const boost = studioInput.isDown('boost');
     const fire = mouseFireDown || studioInput.isDown('confirm') || keys.has('Space');
     const hero = units[0];
     let aimX, aimZ;
@@ -891,8 +928,11 @@ async function boot() {
       aimX = g ? g.x : (hero ? hero.x + 9.0 : 8.0);
       aimZ = g ? g.z : (hero ? hero.z : 0.0);
     }
-    blood.setVehicleInput(throttle, steer, boost, fire, aimX, aimZ);
+    return [throttle, steer, boost, fire, aimX, aimZ];
+  }
 
+  function followTank() {
+    const hero = blood.sliceId === 1 ? units[0] : null;
     // Smooth chase camera tracks the player M41 Interceptor Tank in Slice 02
     if (hero && hero.alive && !renderer.pipeline.inspectedModelId) {
       renderer.camTarget[0] += (hero.x * 0.72 - renderer.camTarget[0]) * 0.10;
@@ -909,6 +949,8 @@ async function boot() {
     input: studioInput,
     net: studioNet,
     replay: studioReplay,
+    session,
+    overlay: levelOverlay,
     renderer,
     pipeline: renderer.pipeline,
     studioUI,
@@ -965,17 +1007,21 @@ async function boot() {
       avgMs: renderer.pipeline.avgMs,
       low1Fps: renderer.pipeline.low1Fps,
       ...renderer.pipeline.frameStats,
+      health: renderer.health.report(),
     }),
     getUnits: () => units.map((u) => ({ ...u })),
+  };
+
+  // What artery-playtest reads at the end of each branch
+  window.__ARTERY_PLAYTEST__ = () => {
+    const { p50, p95, worst, stallCount } = renderer.health.report();
+    return { p50, p95, worst, stalls: stallCount, replay: studioReplay.recording ? '' : studioReplay.exportToken() };
   };
 
   // Initial snapshot, URL deep-link state (?slice=1&tab=fx&shader=...&model=...&wire=1&fx=...), & Main 60 Hz Loop
   const qp = new URLSearchParams(window.location.search);
   if (qp.get('room')) {
     studioNet.join(qp.get('room'));
-  }
-  if (qp.get('replay') && studioReplay.importToken(qp.get('replay'))) {
-    studioReplay.startPlayback((seed, sl) => switchSlice(sl, seed));
   }
   if (qp.get('crowd') === '1') {
     renderer.pipeline.crowdBenchmarkEnabled = true;
@@ -993,6 +1039,9 @@ async function boot() {
   if (qp.get('lighting')) {
     renderer.pipeline.setLightingById(qp.get('lighting'));
   }
+  // After the slice, so nothing restarts it
+  if (qp.get('replay') && studioReplay.importToken(qp.get('replay'))) session.play(switchSlice);
+  if (qp.get('level') === '1') levelOverlay.on = true;
   if (qp.get('tab')) {
     studioUI.setTab(qp.get('tab'));
     studioUI.setDrawerOpen(true);
@@ -1071,14 +1120,14 @@ async function boot() {
     const moveX = Math.abs(ms.x) > 0.18 ? ms.x : kx;
     const moveZ = Math.abs(ms.y) > 0.18 ? ms.y : kz;
     const attackJustPressed = mouseFireJust || justKeys.has('Space') || justKeys.has('KeyJ') || studioInput.justPressed('confirm');
-    const skillJustPressed = justKeys.has('KeyQ') || studioInput.justPressed('ability');
+    const skillJustPressed = justKeys.has('Strike') || studioInput.justPressed('ability');
 
     if (activeSliceIdx === 2) {
       const aimWorld = renderer.pickGround(mouseCssX, mouseCssY);
       rpgLoop.step(dt, {
         moveX, moveZ, aimWorld,
         attackJustPressed,
-        dodgeJustPressed: justKeys.has('ShiftLeft') || justKeys.has('ShiftRight') || justKeys.has('KeyK') || studioInput.justPressed('boost'),
+        dodgeJustPressed: justKeys.has('ButtonA') || justKeys.has('KeyK') || studioInput.justPressed('boost'),
         skillJustPressed,
       });
       processLoopEvents(rpgLoop, nowMs);
@@ -1093,11 +1142,11 @@ async function boot() {
       fpsDragY = 0;
       fpsLoop.step(dt, {
         moveX, moveZ, lookDX, lookDY,
-        fireHeld: mouseLook.fire || mouseFireDown || keys.has('Space') || studioInput.isDown('confirm'),
-        attackJustPressed: attackJustPressed || mouseLook.fireJust,
-        aimHeld: mouseLook.aim,
-        sprintHeld: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-        reloadJustPressed: justKeys.has('KeyR'),
+        fireHeld: mouseLook.fire || mouseFireDown || studioInput.isDown('fire'),
+        attackJustPressed: attackJustPressed || mouseLook.fireJust || studioInput.justPressed('fire'),
+        aimHeld: mouseLook.aim || studioInput.isDown('aim'),
+        sprintHeld: studioInput.isDown('sprint'),
+        reloadJustPressed: justKeys.has('ButtonA') || studioInput.justPressed('reload'),
         skillJustPressed,
       });
       mouseLook.fireJust = false;
@@ -1122,7 +1171,7 @@ async function boot() {
     justKeys.clear();
   }
 
-  let acc = 0;
+  let wasPlaying = false;
   let fxRepeatTimer = 0;
   let lastTs = performance.now();
 
@@ -1130,12 +1179,15 @@ async function boot() {
     const rawDtMs = Math.max(0.5, now - lastTs);
     const dt = Math.min(0.1, rawDtMs / 1000);
     lastTs = now;
+    renderer.health.frame(now);
 
     studioInput.poll();
-    if (studioInput.gamepadConnected) {
-      if (studioInput.justPressed('ability')) triggerStrikeAtCursor();
-      if (studioInput.justPressed('camera')) applyCameraPresetForSlice(blood.sliceId, renderer.camPreset !== 'closeup');
-      if (studioInput.justPressed('reset')) switchSlice(blood.sliceId, blood.seed + 1);
+    studioInput.setVehicleModeActive(activeSliceIdx === 1 && !renderer.pipeline.inspectedModelId);
+    // Keys are handled as they arrive, so this is only for the pad
+    if (studioInput.gamepadConnected && studioInput.device !== 'keyboard') {
+      if (studioInput.justPressed('ability')) triggerStrikeAtCursor(now);
+      if (studioInput.justPressed('camera')) applyCameraPresetForSlice(activeSliceIdx, renderer.camPreset !== 'closeup');
+      if (studioInput.justPressed('reset')) switchSlice(activeSliceIdx, blood.seed + 1);
     }
 
     studioDialogue.update(dt);
@@ -1164,32 +1216,16 @@ async function boot() {
         }
       } else if (simOpts.stepOnce > 0) {
         simOpts.stepOnce--;
-        feedVehicleInputToBlood();
-        blood.step();
-        processSimEvents(now);
+        session.advance(now, { paused: true });
+        session.stepOnce();
+        followTank();
         syncSnapshotFromWasm();
-      } else if (!isSimPaused) {
-        acc += dt * (simOpts.speed || 1.0);
-        let steps = 0;
-        while (acc >= FIXED_DT && steps < 4) {
-          studioReplay.stepPlayback(
-            blood.tick(),
-            (cmd, args) => {
-              if (cmd === 'move') blood.cmdMove(args[0], args[1], Boolean(args[2]));
-              else if (cmd === 'focus') blood.cmdFocus(args[0]);
-              else if (cmd === 'strike') blood.cmdAirstrike(args[0], args[1]);
-            },
-            () => blood.checksum(),
-          );
-          feedVehicleInputToBlood();
-          blood.step();
-          if (blood.tick() % 60 === 0) {
-            studioNet.reportChecksum(blood.tick(), blood.checksum());
-          }
-          processSimEvents(now);
-          acc -= FIXED_DT;
-          steps++;
-        }
+      } else if (isSimPaused) {
+        session.advance(now, { paused: true });
+        syncSnapshotFromWasm(); // orders given on pause show at once
+      } else {
+        const ran = session.advance(now, { rate: simOpts.speed || 1.0 });
+        for (let i = 0; i < ran; i++) followTank();
         syncSnapshotFromWasm();
 
         // Update 3-stem dynamic battle music tension from active combat engagement & low HP!
@@ -1211,17 +1247,20 @@ async function boot() {
           if (u.team === 0) alliesAlive++;
           else demonsAlive++;
         }
-        if (alliesAlive === 0 || demonsAlive === 0) {
+        // A recording is one battle, so it stays on the last tick until you stop it
+        if ((alliesAlive === 0 || demonsAlive === 0) && !studioReplay.recording && !studioReplay.playing) {
           waveResetTimer += dt;
           if (waveResetTimer > 2.2) {
             waveResetTimer = 0;
-            blood.reset(blood.sliceId, blood.seed + 1);
+            session.reset(blood.sliceId, blood.seed + 1);
             syncSnapshotFromWasm();
           }
         } else {
           waveResetTimer = 0;
         }
       }
+    } else {
+      session.advance(now, { paused: true });
     }
 
     for (let i = orderPings.length - 1; i >= 0; i--) {
@@ -1264,18 +1303,35 @@ async function boot() {
       loopHud,
       orderPings,
       airstrikeMarker,
+      guide: activeSliceIdx === 1 ? levelOverlay.update(units[0], nearestFoe(units[0]), TANK_RADIUS) : null,
       particleSnap,
       box: activeSliceIdx === 0 ? boxDrag : null,
     }, rawDtMs);
 
     aimGate.hidden = !(fpsWaiting() && fpsScreenOpen());
     if (mouseLook.playing && !fpsScreenOpen()) mouseLook.stop();
+    if (wasPlaying !== studioReplay.playing) {
+      wasPlaying = studioReplay.playing;
+      studioUI.render();
+    }
     studioUI.updateTelemetry(now);
     updateHudDom();
     studioInput.endFrame();
     requestAnimationFrame(frame);
   }
 
+  const nearestFoe = (hero) => {
+    let best = null, bestD = Infinity;
+    if (!hero || !hero.alive) return null;
+    for (const u of units) {
+      const d = u.alive && u.team !== hero.team ? Math.hypot(u.x - hero.x, u.z - hero.z) : Infinity;
+      if (d < bestD) { bestD = d; best = u; }
+    }
+    return best;
+  };
+  // Coming back to the tab isn't a slow frame
+  document.addEventListener('visibilitychange', () => renderer.health.skip());
+  renderer.health.reset();
   requestAnimationFrame(frame);
   bootLoader.finish('ARTERY WORKBENCH LOCKED · 60 FPS');
 }

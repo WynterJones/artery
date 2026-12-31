@@ -21,6 +21,7 @@ import {
   buildCanyonEnv,
   buildLookdevStage,
 } from './environments.js';
+import { ArteryFrameHealth } from './artery-perf.js';
 import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
@@ -980,8 +981,10 @@ const BEAM_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 in vec4 vCol;
+uniform float uFlat;
 out vec4 fragColor;
 void main() {
+  if (uFlat > 0.5) { fragColor = vec4(vCol.rgb, smoothstep(1.0, 0.5, abs(vUv.y)) * 0.95); return; }
   float core = pow(max(0.0, 1.0 - abs(vUv.y)), 1.8);
   float a = core * (0.35 + 0.65 * smoothstep(-1.0, 0.4, vUv.x)) * vCol.a;
   fragColor = vec4(mix(vCol.rgb, vec3(1.0, 0.98, 0.88), core * 0.55) * a, a);
@@ -1034,6 +1037,7 @@ export class ArteryRenderer {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 required');
     this.gl = gl;
+    this.health = new ArteryFrameHealth({ gl });
 
     this.textures = {};
     this.normals = {};
@@ -1213,6 +1217,7 @@ export class ArteryRenderer {
     this.progBeam = link(gl, BEAM_VS, BEAM_FS);
     this.uBeamVP = gl.getUniformLocation(this.progBeam, 'uVP');
     this.uBeamCam = gl.getUniformLocation(this.progBeam, 'uCamPos');
+    this.uBeamFlat = gl.getUniformLocation(this.progBeam, 'uFlat');
 
     this.progDisc = link(gl, DISC_VS, DISC_FS);
     this.uDiscVP = gl.getUniformLocation(this.progDisc, 'uVP');
@@ -2274,6 +2279,13 @@ export class ArteryRenderer {
       const t = 1 - p.life / p.maxLife;
       pushD(p.x, 0.07, p.z, 0.55 + t * 1.45, p.col[0], p.col[1], p.col[2], (1 - t) * 0.95, 1);
     }
+    const guide = viewState.guide;
+    if (guide) {
+      for (let i = 0; i < guide.cells.length; i++) {
+        const c = guide.cells[i];
+        pushD(c.x, c.y, c.z, c.r, c.col[0], c.col[1], c.col[2], 0.95, 1);
+      }
+    }
 
     gl.enable(gl.BLEND);
     gl.depthMask(false);
@@ -2372,21 +2384,42 @@ export class ArteryRenderer {
       this.beamCol[o] = 1.0; this.beamCol[o+1] = 0.14; this.beamCol[o+2] = 0.10; this.beamCol[o+3] = 1;
       bn++;
     }
-    if (bn > 0) {
-      gl.useProgram(this.progBeam);
-      gl.uniformMatrix4fv(this.uBeamVP, false, this.vp);
-      gl.uniform3fv(this.uBeamCam, this.camPos);
-      gl.bindVertexArray(this.beamVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamA);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamA, 0, bn * 4);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamB);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamB, 0, bn * 4);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamCol, 0, bn * 4);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bn);
-      this.pipeline.recordDraw(bn * 2);
+    this._drawBeams(bn, 0);
+
+    // Level guides keep their colour, so red still means blocked on a bright road
+    if (guide) {
+      bn = 0;
+      for (let i = 0; i < guide.lines.length && bn < this.maxBeam; i++) {
+        const l = guide.lines[i];
+        if (!l.on) continue;
+        const o = bn * 4;
+        this.beamA[o] = l.x0; this.beamA[o+1] = l.y0; this.beamA[o+2] = l.z0; this.beamA[o+3] = l.w;
+        this.beamB[o] = l.x1; this.beamB[o+1] = l.y1; this.beamB[o+2] = l.z1; this.beamB[o+3] = 1;
+        this.beamCol[o] = l.col[0]; this.beamCol[o+1] = l.col[1]; this.beamCol[o+2] = l.col[2]; this.beamCol[o+3] = 1;
+        bn++;
+      }
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this._drawBeams(bn, 1);
     }
 
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+
+  _drawBeams(bn, flat) {
+    const gl = this.gl;
+    if (bn < 1) return;
+    gl.useProgram(this.progBeam);
+    gl.uniformMatrix4fv(this.uBeamVP, false, this.vp);
+    gl.uniform3fv(this.uBeamCam, this.camPos);
+    gl.uniform1f(this.uBeamFlat, flat);
+    gl.bindVertexArray(this.beamVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamA);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamA, 0, bn * 4);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamB);   gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamB, 0, bn * 4);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bBeamCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beamCol, 0, bn * 4);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bn);
+    this.pipeline.recordDraw(bn * 2);
   }
 
   _renderOverlay(dt, viewState, isTurntable) {

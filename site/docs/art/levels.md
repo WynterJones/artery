@@ -1,12 +1,15 @@
-# Check a level
+# Build a level
 
-Describe ramps, walls and zones in JSON and catch mistakes early.
+Describe floors, walls and zones in JSON, then compile one file that everything reads.
 
 ```json
 {
   "id": "yard", "title": "The Yard", "boundsXZ": [-32, -16, 32, 16],
   "ramps": [{ "id": "dock", "x0": -9, "x1": -6, "x2": -1, "x3": 2, "zMin": 3, "zMax": 6, "yTop": 0.7 }],
-  "obstacles": [{ "id": "van", "minX": 4, "minZ": 1, "maxX": 7, "maxZ": 4 }],
+  "obstacles": [
+    { "id": "van", "minX": 4, "minZ": 1, "maxX": 7, "maxZ": 4, "height": 2.1, "material": "metal" },
+    { "id": "window", "minX": 8, "minZ": 9, "maxX": 8.1, "maxZ": 12, "blocks": ["move", "shot"] }
+  ],
   "zones": [{ "id": "crates", "kind": "cover", "tag": 101, "min": [-15, 0, -5], "max": [-10, 2, 5], "valuePct": 30 }]
 }
 ```
@@ -15,6 +18,29 @@ Describe ramps, walls and zones in JSON and catch mistakes early.
 artery-level-pack --in yard.level.json --out yard.alevel.json
 ```
 
-It stops on a ramp that's out of order or a wall with no size, and tells you how many cells are blocked. Run it with `--demo` to see the canyon's level.
+Load the compiled file with [`ArterySpace`](https://artery.wynter.ai/docs/core/level-space/). Feet, eyes, bullets, the camera and pathfinding all read the same walls from it, so they can't disagree about what's solid.
 
-Zone kinds are `cover`, `checkpoint`, `hazard` and `dialogue`. [Ramps, paths and cover](https://artery.wynter.ai/docs/core/navigation/) explains what the core does with them.
+## Bounds and cells
+
+`boundsXZ` is `minX, minZ, maxX, maxZ` in meters. The grid starts at your minimum corner, wherever that is, so you can move a whole level and keep every cell. Cells are 1 meter unless you set `cellSize`.
+
+The core's own [path field](https://artery.wynter.ai/docs/core/navigation/) holds 64 by 32 cells of 1 meter. The packer tells you when a level is too big for it. `ArterySpace` has no such limit.
+
+## Obstacles
+
+| Field | What it does | If you leave it out |
+| --- | --- | --- |
+| `height` | How tall it is | 3 meters |
+| `floor` | How high its underside is | The ground below it |
+| `material` | Comes back with every hit, for sounds and sparks | `default` |
+| `blocks` | Any of `move`, `sight` and `shot` | All three |
+
+Height does most of the work. A table 0.8 meters tall stops feet, while eyes and a high throw go over it. Use `blocks` for things like glass, which stops a bullet and hides nothing.
+
+It stops on a ramp that's out of order, a wall with no size or a name it doesn't know, and says which one.
+
+Zone kinds are `cover`, `checkpoint`, `hazard` and `dialogue`.
+
+## See it
+
+Open [the canyon with its walls showing](https://artery.wynter.ai/studio/?slice=1&level=1). Studio draws the compiled boxes over the game, along with a route and a line of sight. If a box doesn't sit on its prop, the level is wrong.

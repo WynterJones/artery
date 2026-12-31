@@ -12,11 +12,11 @@ help:
 pipelines:
     mkdir -p dist
     go build -o dist/artery-sdk ./pipelines/sdk-pack/main.go
-    go build -o dist/artery-playtest ./pipelines/playtest/main.go
+    go build -trimpath -o dist/artery-playtest ./pipelines/playtest/main.go
     go build -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
     go build -o dist/artery-music-pack ./pipelines/music-pack/main.go
     go build -o dist/artery-level-pack ./pipelines/level-pack/main.go
-    go build -o dist/artery-tex-prep ./pipelines/tex-prep/main.go
+    (cd pipelines/tex-prep && go build -o ../../dist/artery-tex-prep .)
     go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
     (cd pipelines/art-pack && go build -trimpath -o ../../dist/artery-art .)
     (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
@@ -49,16 +49,34 @@ test:
     blood lint
     blood test
 
-# Run deterministic native <-> WASM simulation checksum, pipeline, SDK lock, 3D coplanar/UV geometry & in-scene HTML panel verification
-verify: test field-check
+# Everything that has to pass before a release. The parts don't depend on each other, so they run side by side.
+[parallel]
+verify: test field-check check-render check-art
+
+# Native <-> WASM battle checksums, docs coverage, coplanar/UV geometry and in-scene HTML panels
+[parallel]
+check-render: _check-engine _check-geometry _check-panels
+
+_check-engine:
     ./dist/artery verify
     node pipelines/check-docs.mjs
+
+_check-geometry:
     node pipelines/check-geometry.mjs
+
+_check-panels:
     node pipelines/check-html-panel.mjs
     node pipelines/check-html-panel-lifecycle.mjs
+
+# The art catalog tool and the demo it ships with
+check-art:
     (cd pipelines/art-pack && go vet ./... && go test ./...)
-    node --test pipelines/check-2d.test.mjs
     (cd demos/pier-walk && ../../dist/artery-art check)
+
+# Compile the reference levels again after a change to a .level.json or the level packer
+levels:
+    go run pipelines/level-pack/main.go --in demos/cellar-ref/cellar.level.json --out demos/cellar-ref/cellar.alevel.json
+    go run pipelines/level-pack/main.go --demo --out studio/assets/levels/iron-canyon.alevel.json
 
 # Concept art to game screen for any Artery game (see _PLANS/CONCEPT_TO_SCREEN.md)
 art *args:
@@ -85,27 +103,41 @@ status:
     ./dist/artery status
     farmwork status
 
-# Show unblocked Beads issues ready to work on
+# Show unblocked Bleeds issues ready to work on
 ready:
     bd ready
 
-# List open Beads issues
+# List open Bleeds issues
 issues:
     bd list --status open
 
-# Snapshot Beads to .bleeds/backup/
+# Snapshot Bleeds to .bleeds/bleeds-backup/
 sync:
     bd backup
 
-# Check both FPS paths, visual frame rejection and runtime packaging.
-field-check:
-    node --test pipelines/check-fps.test.mjs pipelines/check-field.test.mjs
+# Every SDK behaviour test, the Go tools' own tests and the SDK lock
+[parallel]
+field-check: _sdk-tests _tool-tests _sdk-lock
+
+_sdk-tests:
+    node --test pipelines/*.test.mjs
+
+_tool-tests:
+    go vet pipelines/playtest/main.go pipelines/playtest/main_test.go
     go test pipelines/playtest/main.go pipelines/playtest/main_test.go
+    go test pipelines/level-pack/main.go pipelines/level-pack/main_test.go
+    (cd pipelines/tex-prep && go vet . && go test .)
+
+_sdk-lock:
     go run pipelines/sdk-pack/main.go check --sdk sdk --target studio/src
 
 # Play a local browser scenario on mini. Add -review to test a visually chosen branch.
 playtest *args:
     go run pipelines/playtest/main.go {{args}}
+
+# Play every branch of Studio on mini and compare with the last accepted build. Run `just studio` first.
+playtest-studio *args:
+    go run pipelines/playtest/main.go -scenario pipelines/playtest/studio.json -url "http://localhost:4888/?skipBoot=1" -jobs 3 {{args}}
 
 # Compile the engine and SDK tools without installing a CLI or republishing Studio.
 runtime-build:

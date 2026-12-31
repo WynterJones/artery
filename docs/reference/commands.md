@@ -52,11 +52,19 @@ Run any tool with `--help` to see all its options.
 | `artery-slot-bell-synth` | The slot machine's bell |
 | `artery-standalone` | [Desktop apps](/docs/ship/desktop-apps/) |
 
+## Testing
+
+| Command | What it does |
+| --- | --- |
+| `artery-playtest` | [Plays every branch](/docs/ship/playtest/) of a game and shortens any failure |
+
 ## Working on Artery itself
 
 | Command | What it does |
 | --- | --- |
 | `just build` | Builds everything |
 | `just verify` | Runs every check |
+| `just levels` | Compiles the reference levels again |
+| `just playtest-studio` | [Plays Studio](/docs/ship/playtest/) and compares it with the last accepted build |
 | `just studio` | Serves Studio on port 4888 |
 | `just site` | Rebuilds this site and these docs |

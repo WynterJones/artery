@@ -1,0 +1,41 @@
+{
+  "view": "1280x800",
+  "branches": {
+    "call a strike and finish the recording": {
+      "steps": "21ea385c12b2f2ba",
+      "numbers": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "stalls": 3,
+        "worst": 166.6
+      }
+    },
+    "drive into the west vent and stop at its wall": {
+      "steps": "c49fa92d2ac4afbc",
+      "numbers": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "stalls": 1,
+        "worst": 266.7
+      }
+    },
+    "live": {
+      "steps": "6aa8c2927fed2110",
+      "numbers": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "stalls": 1,
+        "worst": 100
+      }
+    },
+    "sequence": {
+      "steps": "8336399e17ad31db",
+      "numbers": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "stalls": 2,
+        "worst": 200.1
+      }
+    }
+  }
+}

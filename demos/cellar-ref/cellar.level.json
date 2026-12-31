@@ -1,0 +1,16 @@
+{
+  "id": "cellar-ref",
+  "title": "Cellar reference",
+  "boundsXZ": [0, 0, 16, 12],
+  "cellSize": 0.5,
+  "ramps": [{ "id": "stair", "x0": 1, "x1": 4, "x2": 5, "x3": 5, "zMin": 9, "zMax": 11.4, "yTop": 1.6 }],
+  "obstacles": [
+    { "id": "wall_west", "minX": 6, "minZ": 0, "maxX": 6.2, "maxZ": 3, "material": "brick" },
+    { "id": "door", "minX": 6, "minZ": 3, "maxX": 6.2, "maxZ": 4.1, "height": 2.1, "material": "wood" },
+    { "id": "wall_east", "minX": 6, "minZ": 4.1, "maxX": 6.2, "maxZ": 12, "material": "brick" },
+    { "id": "furnace", "minX": 10, "minZ": 5, "maxX": 11.8, "maxZ": 6.4, "height": 2.2, "material": "iron" },
+    { "id": "table", "minX": 12.8, "minZ": 8, "maxX": 14.4, "maxZ": 8.9, "height": 0.8, "material": "wood" },
+    { "id": "window", "minX": 8, "minZ": 9.5, "maxX": 8.1, "maxZ": 12, "material": "glass", "blocks": ["move", "shot"] }
+  ],
+  "zones": [{ "id": "behind_furnace", "kind": "cover", "tag": 1, "min": [9.4, 0, 3.8], "max": [12.4, 2, 5], "valuePct": 40 }]
+}

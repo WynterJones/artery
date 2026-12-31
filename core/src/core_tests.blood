@@ -278,3 +278,41 @@ test "artery_3d_elevation_ramps_bfs_flow_field_and_cover_zones" {
     assert(nav_cover_reduction_pct(zones.view_of(), 10 * ONE, 0, 0) == 0)
     assert(nav_query_trigger_tag(zones.view_of(), ZONE_KIND_COVER, 0, 0, 0) == 7)
 }
+
+fn count_blocked(ff: NavFlowField) -> u32 {
+    let n = 0u32
+    let i: u64 = 0u64
+    while i < ff.blocked.len() {
+        if ff.blocked[i] != 0u8 { n = n + 1u32 }
+        i = i + 1u64
+    }
+    n
+}
+
+test "nav_grid_moves_with_the_level" {
+    let home = nav_flowfield_new()
+    nav_add_obstacle_milli(mut home, 100, 100, 2900, 2900)
+    assert(count_blocked(home) == 9u32)
+    nav_build_flow_field(mut home, milli_to_q(-6000), milli_to_q(1500))
+
+    // The same level and crate, 100 m along both axes, fills the same cells and flows the same way
+    let away = nav_flowfield_new()
+    nav_set_origin_milli(mut away, 68000, 84000)
+    nav_add_obstacle_milli(mut away, 100100, 100100, 102900, 102900)
+    assert(count_blocked(away) == 9u32)
+    nav_build_flow_field(mut away, milli_to_q(94000), milli_to_q(101500))
+    let i: u64 = 0u64
+    while i < home.blocked.len() {
+        assert(home.blocked[i] == away.blocked[i])
+        assert(home.dist[i] == away.dist[i])
+        assert(home.flow_x_q[i] == away.flow_x_q[i] && home.flow_z_q[i] == away.flow_z_q[i])
+        i = i + 1u64
+    }
+
+    // On the cell lines a 3 by 3 box fills 9 cells, and a box past the edge fills none
+    nav_clear_obstacles(mut home)
+    nav_add_obstacle_milli(mut home, 4000, 1000, 7000, 4000)
+    assert(count_blocked(home) == 9u32)
+    nav_add_obstacle_milli(mut home, 100100, 100100, 102900, 102900)
+    assert(count_blocked(home) == 9u32)
+}

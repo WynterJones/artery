@@ -34,7 +34,7 @@
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
 
-9. **`@artery/sdk` 0.9.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, keyboard, gamepad and touch input, checked auto-saves, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
+9. **`@artery/sdk` 0.10.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, one compiled level for movement, sight, shots, cameras and routes, a first-person kit, a fixed 60 Hz clock, keyboard, gamepad and touch input with a map per kind of play, auto-saves that report a failed write, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
 
 ## Studio Deep-Link Query Parameters
 
@@ -75,6 +75,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Engine Core
 
 - [The fixed 60 Hz step](https://artery.wynter.ai/docs/core/fixed-step.md): The rules run in whole-number math, so the same input always gives the same battle.
+- [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space.md): Ask one compiled level about feet, eyes, bullets, cameras and routes.
 - [Ramps, paths and cover](https://artery.wynter.ai/docs/core/navigation.md): Ground height, group pathfinding and trigger zones, all in the core.
 - [Ray casts and shapes](https://artery.wynter.ai/docs/core/geometry.md): Hit test 3D triangles, and turn a flat outline into a solid mesh.
 - [Load artery.wasm](https://artery.wynter.ai/docs/core/load-wasm.md): Start the engine with one fetch and no imports.
@@ -105,10 +106,11 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 
 - [Game feel](https://artery.wynter.ai/docs/gameplay/juice.md): Late jumps, early presses, hit pauses and camera kick in one small class.
 - [Start from a genre](https://artery.wynter.ai/docs/gameplay/genre-loops.md): Working rules for an action RPG, a shooter and a side-scroller.
-- [Keyboard and gamepad](https://artery.wynter.ai/docs/gameplay/input.md): One set of actions for keyboard, Xbox, PlayStation and touch.
-- [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls.md): Two on-screen sticks for phones and tablets.
+- [First-person kit](https://artery.wynter.ai/docs/gameplay/first-person.md): Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
+- [Keyboard and gamepad](https://artery.wynter.ai/docs/gameplay/input.md): Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
+- [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls.md): Two sticks for vehicles, or one stick and a button for every action.
 - [Stop accidental exits](https://artery.wynter.ai/docs/gameplay/tab-guard.md): Catch a stray Command W or swipe back before it ends a run.
-- [Save the game](https://artery.wynter.ai/docs/gameplay/saves.md): Auto-save to the browser, with a check that catches damaged saves.
+- [Save the game](https://artery.wynter.ai/docs/gameplay/saves.md): Auto-save to the browser, and only say it's saved once it is.
 - [Ranks, upgrades and profiles](https://artery.wynter.ai/docs/gameplay/ranks-and-profiles.md): A ready-made progress system you can use or skip.
 - [Play together with a room code](https://artery.wynter.ai/docs/gameplay/rooms.md): Four letters or a QR code put two players in the same battle.
 - [Record and share a replay](https://artery.wynter.ai/docs/gameplay/replays.md): Save the commands instead of the video, and fit a match in a link.
@@ -129,7 +131,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 - [Check every screen has art](https://artery.wynter.ai/docs/art/check-art.md): Fail the build when a screen skipped the painting or a file was changed by hand.
 - [Make a 3D model](https://artery.wynter.ai/docs/art/make-models.md): Go from one picture to a model that's small enough for a browser.
 - [Prepare textures](https://artery.wynter.ai/docs/art/textures.md): Fill the edges and make normal and material maps from one image.
-- [Check a level](https://artery.wynter.ai/docs/art/levels.md): Describe ramps, walls and zones in JSON and catch mistakes early.
+- [Build a level](https://artery.wynter.ai/docs/art/levels.md): Describe floors, walls and zones in JSON, then compile one file that everything reads.
 - [Pack animation clips](https://artery.wynter.ai/docs/art/animation-packs.md): Look inside a GLB file and shrink its animation.
 - [Pack sounds, voices and music](https://artery.wynter.ai/docs/art/audio-packs.md): Make one small file per job, in both formats browsers need.
 - [Pack and audit game UI](https://artery.wynter.ai/docs/art/ui-pack.md): Pack emblems into one image and catch HUDs that look like a website.
@@ -138,6 +140,8 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 
 - [The loading screen](https://artery.wynter.ai/docs/ship/loading-screen.md): Show your key art right away and real progress while the game loads.
 - [The title cards](https://artery.wynter.ai/docs/ship/boot-cards.md): Every Artery game opens with two painted cards, Wynter.ai and then Artery.
+- [Frame health](https://artery.wynter.ai/docs/ship/frame-health.md): Count the slow frames players notice and find out what caused them.
+- [Playtest every branch](https://artery.wynter.ai/docs/ship/playtest.md): Play a game from a script, compare it with the last good build and get failures in their shortest form.
 - [Put your game online](https://artery.wynter.ai/docs/ship/hosting.md): Any static host works. It just needs the right security header.
 - [Update the SDK](https://artery.wynter.ai/docs/ship/update-sdk.md): Copy the newest modules into your game and catch any that were edited.
 - [Make a desktop app](https://artery.wynter.ai/docs/ship/desktop-apps.md): Wrap your finished site as a Mac app and a Windows and Linux download.
@@ -145,7 +149,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.9.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.10.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

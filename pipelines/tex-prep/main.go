@@ -1,9 +1,11 @@
 // artery-tex-prep — Artery 3D Character Albedo Edge-Bleed, Normal-Map, ORM PBR & Auto-UV Calibrator (Go CLI)
 // Converts a white-background (#FFFFFF) character reference render into:
-//   1. <out>/<name>_uv.jpg     — 512x512 border-flood-masked Voronoi-dilated UV albedo (zero white seam halo!)
-//   2. <out>/<name>_uv_n.jpg   — 512x512 multi-scale Sobel tangent-space normal map for gritty PS2 surface relief
-//   3. <out>/<name>_uv_orm.jpg — 512x512 channel-packed glTF PBR ORM map (R=Cavity AO, G=Roughness, B=Metallic)
-//   4. <out>/<name>_uv.json    — Exact normalized silhouette bbox [uMin, uMax, yTop, yBot] for Baku Pixel-Match UVs
+//  1. <out>/<name>_uv.jpg     — 512x512 border-flood-masked Voronoi-dilated UV albedo (zero white seam halo!)
+//  2. <out>/<name>_uv_n.jpg   — 512x512 multi-scale Sobel tangent-space normal map for gritty PS2 surface relief
+//  3. <out>/<name>_uv_orm.jpg — 512x512 channel-packed glTF PBR ORM map (R=Cavity AO, G=Roughness, B=Metallic)
+//  4. <out>/<name>_uv.json    — Exact normalized silhouette bbox [uMin, uMax, yTop, yBot] for Baku Pixel-Match UVs
+//
+// With --pixel it packs pixel art instead: every pixel kept, indexed colour, real-world size and foot pivots.
 package main
 
 import (
@@ -12,8 +14,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	_ "image/jpeg"
 	"image/jpeg"
+	_ "image/jpeg"
 	_ "image/png"
 	"math"
 	"os"
@@ -47,7 +49,23 @@ func main() {
 	size := flag.Int("size", 512, "Output square texture resolution")
 	uvSheet := flag.Bool("uv-sheet", false, "Input is already a full 360 UV texture sheet (skip white-border flood mask)")
 	batchOrmDir := flag.String("batch-orm", "", "Generate <base>_orm.jpg maps for all *_uv.jpg / base textures in directory")
+	pixel := flag.Bool("pixel", false, "Pack pixel art without losing a pixel: <name>.png + <name>.pixel.json")
+	ppm := flag.Float64("ppm", 32, "--pixel: pixels in one metre")
+	frames := flag.Int("frames", 1, "--pixel: frames side by side in the image")
+	colors := flag.Int("colors", 0, "--pixel: reduce to this many colours (default: keep every colour, up to 256)")
+	mips := flag.Bool("mips", false, "--pixel: ask for mipmaps, for floors and walls seen from far away")
 	flag.Parse()
+
+	if *pixel {
+		meta, err := packPixels(*inPath, *outDir, *name, pixelOptions{PPM: *ppm, Frames: *frames, Colors: *colors, Mips: *mips})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "artery-tex-prep --pixel: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("OK artery-tex-prep --pixel · %s · %dx%d · %d colours · %.2f x %.2f m · feet at %.1f,%.1f\n",
+			*name, meta.Width, meta.Height, meta.Colors, meta.Metres[0], meta.Metres[1], meta.Pivot[0], meta.Pivot[1])
+		return
+	}
 
 	if *batchOrmDir != "" {
 		if err := generateBatchOrm(*batchOrmDir); err != nil {

@@ -4,7 +4,7 @@
 // crossfaded smoothly by live battle tension `0..1`, with automatic 880 Hz Biquad low-pass ducking
 // during Voiced Codec Dialogue, Intro/Endgame Narration, or Tactical Pause Menus.
 
-import { getAudioContext } from './artery-audio.js?v=fa9453d933';
+import { getAudioContext } from './artery-audio.js?v=5d37b85ff4';
 
 export const ARTERY_MUSIC_MODES = [
   { id: 'auto',    code: 'M0', name: 'Adaptive Combat Tension', tag: 'Live 0..100% battlefield tension crossfades Recon -> Clash -> Siege' },

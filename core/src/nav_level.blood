@@ -41,6 +41,8 @@ pub struct NavObstacleBox {
 pub struct NavFlowField {
     pub cols: u32
     pub rows: u32
+    pub origin_x_q: i32 // World position of cell (0, 0). Match it to the level's boundsXZ.
+    pub origin_z_q: i32
     pub blocked: Vec<u8>
     pub dist: Vec<i32>
     pub flow_x_q: Vec<i32>
@@ -122,6 +124,8 @@ pub fn nav_flowfield_new() -> NavFlowField {
     NavFlowField {
         cols: NAV_COLS,
         rows: NAV_ROWS,
+        origin_x_q: NAV_ORIGIN_X_Q,
+        origin_z_q: NAV_ORIGIN_Z_Q,
         blocked: Vec.filled<u8>(n, 0u8),
         dist: Vec.filled<i32>(n, 999999),
         flow_x_q: Vec.filled<i32>(n, 0),
@@ -145,10 +149,17 @@ pub fn nav_clear_obstacles(mut ff: NavFlowField) {
     }
 }
 
-fn nav_world_to_cell(x_q: i32, z_q: i32) -> (i32, i32) {
-    let cx = (x_q - NAV_ORIGIN_X_Q) / ONE
-    let cz = (z_q - NAV_ORIGIN_Z_Q) / ONE
-    (qclamp(cx, 0, NAV_COLS.to_i32() - 1), qclamp(cz, 0, NAV_ROWS.to_i32() - 1))
+/// Puts cell (0, 0) at a level's own minimum corner. Clears the obstacles, because their cells move with it.
+pub fn nav_set_origin_milli(mut ff: NavFlowField, x_m: i32, z_m: i32) {
+    ff.origin_x_q = milli_to_q(x_m)
+    ff.origin_z_q = milli_to_q(z_m)
+    nav_clear_obstacles(mut ff)
+}
+
+fn nav_world_to_cell(ff: NavFlowField, x_q: i32, z_q: i32) -> (i32, i32) {
+    let cx = (x_q - ff.origin_x_q) / ONE
+    let cz = (z_q - ff.origin_z_q) / ONE
+    (qclamp(cx, 0, ff.cols.to_i32() - 1), qclamp(cz, 0, ff.rows.to_i32() - 1))
 }
 
 pub fn nav_add_obstacle_milli(mut ff: NavFlowField, min_x_m: i32, min_z_m: i32, max_x_m: i32, max_z_m: i32) {
@@ -161,8 +172,14 @@ pub fn nav_add_obstacle_milli(mut ff: NavFlowField, min_x_m: i32, min_z_m: i32, 
     ff.obstacles.push(bx)
     ff.last_goal_cell = -1
 
-    let (c0, r0) = nav_world_to_cell(bx.min_x_q, bx.min_z_q)
-    let (c1, r1) = nav_world_to_cell(bx.max_x_q, bx.max_z_q)
+    // A box past the edge has no cells. Clamping it would block the border instead.
+    let end_x_q = ff.origin_x_q + ff.cols.to_i32() * ONE
+    let end_z_q = ff.origin_z_q + ff.rows.to_i32() * ONE
+    if bx.max_x_q <= ff.origin_x_q || bx.min_x_q >= end_x_q || bx.max_z_q <= ff.origin_z_q || bx.min_z_q >= end_z_q { return }
+
+    // Half-open, like artery-level-pack: a box that ends on a cell line stops there.
+    let (c0, r0) = nav_world_to_cell(ff, bx.min_x_q, bx.min_z_q)
+    let (c1, r1) = nav_world_to_cell(ff, bx.max_x_q - 1, bx.max_z_q - 1)
     let r = r0
     while r <= r1 {
         let c = c0
@@ -176,7 +193,7 @@ pub fn nav_add_obstacle_milli(mut ff: NavFlowField, min_x_m: i32, min_z_m: i32, 
 }
 
 pub fn nav_build_flow_field(mut ff: NavFlowField, goal_x_q: i32, goal_z_q: i32) {
-    let (gc, gr) = nav_world_to_cell(goal_x_q, goal_z_q)
+    let (gc, gr) = nav_world_to_cell(ff, goal_x_q, goal_z_q)
     let goal_idx = (gr.to_u32() * ff.cols + gc.to_u32()).to_i32()
     if goal_idx == ff.last_goal_cell { return }
     ff.last_goal_cell = goal_idx
@@ -302,7 +319,7 @@ pub fn nav_build_flow_field(mut ff: NavFlowField, goal_x_q: i32, goal_z_q: i32) 
 }
 
 pub fn nav_sample_flow_q(ff: NavFlowField, x_q: i32, z_q: i32) -> (i32, i32) {
-    let (c, r) = nav_world_to_cell(x_q, z_q)
+    let (c, r) = nav_world_to_cell(ff, x_q, z_q)
     let idx = (r.to_u32() * ff.cols + c.to_u32()).to_u64()
     (ff.flow_x_q[idx], ff.flow_z_q[idx])
 }

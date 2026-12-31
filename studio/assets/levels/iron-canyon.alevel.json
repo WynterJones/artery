@@ -1,0 +1,367 @@
+{
+  "schema": "artery.level.v2",
+  "id": "iron-canyon-blitz",
+  "title": "Slice 02 · Iron Canyon Blitz",
+  "navGrid": [
+    64,
+    32
+  ],
+  "blockedCells": 21,
+  "rampCount": 1,
+  "zoneCount": 0,
+  "grid": {
+    "origin": [
+      -32,
+      -16
+    ],
+    "cellSize": 1,
+    "cols": 64,
+    "rows": 32
+  },
+  "solids": [
+    {
+      "id": "fumarole_west",
+      "minX": -3.55,
+      "minZ": -4.05,
+      "maxX": -1.25,
+      "maxZ": -1.75,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true
+    },
+    {
+      "id": "fumarole_east",
+      "minX": 4.25,
+      "minZ": 1.55,
+      "maxX": 6.55,
+      "maxZ": 3.85,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true
+    }
+  ],
+  "cells": [
+    {
+      "c": 28,
+      "r": 11,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 29,
+      "r": 11,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 30,
+      "r": 11,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 28,
+      "r": 12,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 29,
+      "r": 12,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 30,
+      "r": 12,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 28,
+      "r": 13,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 29,
+      "r": 13,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 30,
+      "r": 13,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 28,
+      "r": 14,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 29,
+      "r": 14,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 30,
+      "r": 14,
+      "floor": 0,
+      "top": 2.35,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_west"
+      ]
+    },
+    {
+      "c": 36,
+      "r": 17,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 37,
+      "r": 17,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 38,
+      "r": 17,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 36,
+      "r": 18,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 37,
+      "r": 18,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 38,
+      "r": 18,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 36,
+      "r": 19,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 37,
+      "r": 19,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    },
+    {
+      "c": 38,
+      "r": 19,
+      "floor": 0,
+      "top": 2.15,
+      "material": "basalt",
+      "move": true,
+      "sight": true,
+      "shot": true,
+      "solids": [
+        "fumarole_east"
+      ]
+    }
+  ],
+  "manifest": {
+    "id": "iron-canyon-blitz",
+    "title": "Slice 02 · Iron Canyon Blitz",
+    "boundsXZ": [
+      -32,
+      -16,
+      32,
+      16
+    ],
+    "ramps": [
+      {
+        "id": "north_gunnery_causeway",
+        "x0": -9.5,
+        "x1": -6.2,
+        "x2": -0.8,
+        "x3": 2.5,
+        "zMin": 3.3,
+        "zMax": 6.6,
+        "yTop": 0.72
+      }
+    ],
+    "obstacles": [
+      {
+        "id": "fumarole_west",
+        "minX": -3.55,
+        "minZ": -4.05,
+        "maxX": -1.25,
+        "maxZ": -1.75,
+        "height": 2.35,
+        "material": "basalt"
+      },
+      {
+        "id": "fumarole_east",
+        "minX": 4.25,
+        "minZ": 1.55,
+        "maxX": 6.55,
+        "maxZ": 3.85,
+        "height": 2.15,
+        "material": "basalt"
+      }
+    ],
+    "zones": []
+  }
+}

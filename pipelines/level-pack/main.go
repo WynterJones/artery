@@ -1,14 +1,32 @@
-// artery-level-pack — Declarative 3D Level Blockout, HeightRamp, NavMesh & TriggerZone Compiler
-// Validates and compiles `.level.json` descriptors (ramps, obstacles, cover/trigger volumes, spawn points)
-// into compact deterministic level manifests ready for `artery_core` (`nav_level.blood`) & WebGL2 extrusion.
+// artery-level-pack compiles a `.level.json` into the one description of space a game uses.
+// Movement, sight, shots, pathfinding and the Studio overlay all read the same solids and cells,
+// so a prop can't stop a player's feet and let a bullet through.
+//
+// World metres, +Y up. Cell (0,0) starts at the level's own minX,minZ, wherever that is.
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
+	"slices"
 )
+
+const (
+	schema     = "artery.level.v2"
+	wallHeight = 3.0
+	maxCells   = 1 << 18
+	// The core's flow field is a fixed 64x32 grid of one metre cells with a movable origin.
+	coreCols, coreRows = 64, 32
+	// Far less than a millimetre, so an edge that lands on a cell line stays there after a move.
+	eps = 1e-6
+)
+
+var rules = []string{"move", "sight", "shot"}
 
 type RampSpec struct {
 	ID   string  `json:"id"`
@@ -21,135 +39,336 @@ type RampSpec struct {
 	YTop float64 `json:"yTop"`
 }
 
+// ObstacleSpec is a box standing on the ground. Height defaults to a wall, Floor to the ground
+// under it, and Blocks to everything.
 type ObstacleSpec struct {
-	ID   string  `json:"id"`
-	MinX float64 `json:"minX"`
-	MinZ float64 `json:"minZ"`
-	MaxX float64 `json:"maxX"`
-	MaxZ float64 `json:"maxZ"`
+	ID       string   `json:"id"`
+	MinX     float64  `json:"minX"`
+	MinZ     float64  `json:"minZ"`
+	MaxX     float64  `json:"maxX"`
+	MaxZ     float64  `json:"maxZ"`
+	Floor    *float64 `json:"floor,omitempty"`
+	Height   *float64 `json:"height,omitempty"`
+	Material string   `json:"material,omitempty"`
+	Blocks   []string `json:"blocks,omitempty"`
 }
 
 type ZoneSpec struct {
-	ID       string  `json:"id"`
-	Kind     string  `json:"kind"` // cover | checkpoint | hazard | dialogue
-	Tag      int     `json:"tag"`
+	ID       string     `json:"id"`
+	Kind     string     `json:"kind"` // cover | checkpoint | hazard | dialogue
+	Tag      int        `json:"tag"`
 	Min      [3]float64 `json:"min"`
 	Max      [3]float64 `json:"max"`
-	ValuePct int     `json:"valuePct"`
+	ValuePct int        `json:"valuePct"`
 }
 
 type LevelManifest struct {
 	ID        string         `json:"id"`
 	Title     string         `json:"title"`
 	BoundsXZ  [4]float64     `json:"boundsXZ"`
+	CellSize  float64        `json:"cellSize,omitempty"`
 	Ramps     []RampSpec     `json:"ramps"`
 	Obstacles []ObstacleSpec `json:"obstacles"`
 	Zones     []ZoneSpec     `json:"zones"`
 }
 
+type Grid struct {
+	Origin   [2]float64 `json:"origin"`
+	CellSize float64    `json:"cellSize"`
+	Cols     int        `json:"cols"`
+	Rows     int        `json:"rows"`
+}
+
+// Solid is an obstacle with every default filled in.
+type Solid struct {
+	ID       string  `json:"id"`
+	MinX     float64 `json:"minX"`
+	MinZ     float64 `json:"minZ"`
+	MaxX     float64 `json:"maxX"`
+	MaxZ     float64 `json:"maxZ"`
+	Floor    float64 `json:"floor"`
+	Top      float64 `json:"top"`
+	Material string  `json:"material"`
+	Move     bool    `json:"move"`
+	Sight    bool    `json:"sight"`
+	Shot     bool    `json:"shot"`
+}
+
+// Cell is one occupied square. Where solids overlap, it spans all of them and names each one.
+type Cell struct {
+	Col      int      `json:"c"`
+	Row      int      `json:"r"`
+	Floor    float64  `json:"floor"`
+	Top      float64  `json:"top"`
+	Material string   `json:"material"`
+	Move     bool     `json:"move"`
+	Sight    bool     `json:"sight"`
+	Shot     bool     `json:"shot"`
+	Solids   []string `json:"solids"`
+}
+
 type CompiledLevel struct {
-	Schema     string `json:"schema"`
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	NavGrid    [2]int `json:"navGrid"`
-	BlockedCnt int    `json:"blockedCells"`
-	RampCnt    int    `json:"rampCount"`
-	ZoneCnt    int    `json:"zoneCount"`
+	Schema     string        `json:"schema"`
+	ID         string        `json:"id"`
+	Title      string        `json:"title"`
+	NavGrid    [2]int        `json:"navGrid"`
+	BlockedCnt int           `json:"blockedCells"`
+	RampCnt    int           `json:"rampCount"`
+	ZoneCnt    int           `json:"zoneCount"`
+	Grid       Grid          `json:"grid"`
+	Solids     []Solid       `json:"solids"`
+	Cells      []Cell        `json:"cells"`
 	Source     LevelManifest `json:"manifest"`
 }
 
-func main() {
-	inFlag := flag.String("in", "", "Input .level.json manifest (or --demo to emit sample level)")
-	outFlag := flag.String("out", "", "Optional output compiled .alevel.json path")
-	demoFlag := flag.Bool("demo", false, "Validate built-in Slice 02 Iron Canyon level descriptor")
-	flag.Parse()
-
-	var lvl LevelManifest
-	if *demoFlag || *inFlag == "" {
-		lvl = LevelManifest{
-			ID:       "iron-canyon-blitz",
-			Title:    "Slice 02 · Iron Canyon Blitz",
-			BoundsXZ: [4]float64{-32, -16, 32, 16},
-			Ramps: []RampSpec{
-				{ID: "north_gunnery_causeway", X0: -9.5, X1: -6.2, X2: -0.8, X3: 2.5, ZMin: 3.3, ZMax: 6.6, YTop: 0.72},
-			},
-			Obstacles: []ObstacleSpec{
-				{ID: "fumarole_west", MinX: -3.75, MinZ: -4.25, MaxX: -1.05, MaxZ: -1.55},
-				{ID: "fumarole_east", MinX: 4.05, MinZ: 1.35, MaxX: 6.75, MaxZ: 4.05},
-			},
-			Zones: []ZoneSpec{
-				{ID: "west_vanguard_cover", Kind: "cover", Tag: 101, Min: [3]float64{-15.0, -0.2, -5.5}, Max: [3]float64{-10.5, 2.5, 5.5}, ValuePct: 30},
-			},
-		}
-	} else {
-		raw, err := os.ReadFile(*inFlag)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "artery-level-pack read error: %v\n", err)
-			os.Exit(1)
-		}
-		if err := json.Unmarshal(raw, &lvl); err != nil {
-			fmt.Fprintf(os.Stderr, "artery-level-pack parse error: %v\n", err)
-			os.Exit(1)
+func finite(values ...float64) bool {
+	for _, v := range values {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return false
 		}
 	}
+	return true
+}
 
-	// Validate ramps & stamp 64x32 navmesh cells
+// groundAt matches nav_sample_height_q in core/src/nav_level.blood.
+func groundAt(ramps []RampSpec, x, z float64) float64 {
+	best := 0.0
+	for _, r := range ramps {
+		if z < r.ZMin || z > r.ZMax || x < r.X0 || x > r.X3 {
+			continue
+		}
+		h := r.YTop
+		if x < r.X1 {
+			h *= (x - r.X0) / (r.X1 - r.X0)
+		} else if x > r.X2 {
+			h *= (r.X3 - x) / (r.X3 - r.X2)
+		}
+		best = math.Max(best, h)
+	}
+	return best
+}
+
+// A prop on a slope starts at the lowest ground it covers, so nothing slips under it.
+func groundUnder(ramps []RampSpec, o ObstacleSpec) float64 {
+	low := math.Inf(1)
+	for i := 0; i <= 4; i++ {
+		for j := 0; j <= 4; j++ {
+			x := o.MinX + (o.MaxX-o.MinX)*float64(i)/4
+			z := o.MinZ + (o.MaxZ-o.MinZ)*float64(j)/4
+			low = math.Min(low, groundAt(ramps, x, z))
+		}
+	}
+	return low
+}
+
+func makeGrid(b [4]float64, size float64) (Grid, error) {
+	if !finite(b[:]...) || b[2]-b[0] <= eps || b[3]-b[1] <= eps {
+		return Grid{}, errors.New("boundsXZ must be [minX, minZ, maxX, maxZ] with some size to it")
+	}
+	if size == 0 {
+		size = 1
+	}
+	if !finite(size) || size < 0.05 {
+		return Grid{}, errors.New("cellSize must be at least 0.05 metres")
+	}
+	cols, rows := math.Ceil((b[2]-b[0])/size-eps), math.Ceil((b[3]-b[1])/size-eps)
+	if cols*rows > maxCells {
+		return Grid{}, fmt.Errorf("%.0f by %.0f cells is too many, raise cellSize", cols, rows)
+	}
+	return Grid{Origin: [2]float64{b[0], b[1]}, CellSize: size, Cols: int(cols), Rows: int(rows)}, nil
+}
+
+// span is the half-open run of cells an interval covers. A wall that ends on a cell line stops there.
+func span(lo, hi, origin, size float64, n int) (int, int) {
+	first := int(math.Floor((lo-origin)/size + eps))
+	end := int(math.Ceil((hi-origin)/size - eps))
+	return max(first, 0), min(end, n)
+}
+
+func compile(lvl LevelManifest) (CompiledLevel, error) {
+	fail := func(format string, args ...any) (CompiledLevel, error) {
+		return CompiledLevel{}, fmt.Errorf(format, args...)
+	}
+	grid, err := makeGrid(lvl.BoundsXZ, lvl.CellSize)
+	if err != nil {
+		return CompiledLevel{}, err
+	}
 	for _, r := range lvl.Ramps {
-		if !(r.X0 <= r.X1 && r.X1 <= r.X2 && r.X2 <= r.X3) || r.ZMin >= r.ZMax {
-			fmt.Fprintf(os.Stderr, "artery-level-pack invalid ramp bounds on %q\n", r.ID)
-			os.Exit(1)
+		if !finite(r.X0, r.X1, r.X2, r.X3, r.ZMin, r.ZMax, r.YTop) || !(r.X0 <= r.X1 && r.X1 <= r.X2 && r.X2 <= r.X3) || r.ZMin >= r.ZMax {
+			return fail("invalid ramp bounds on %q", r.ID)
 		}
 	}
-
-	var grid [32][64]bool
-	blocked := 0
-	for _, ob := range lvl.Obstacles {
-		if ob.MinX >= ob.MaxX || ob.MinZ >= ob.MaxZ {
-			fmt.Fprintf(os.Stderr, "artery-level-pack invalid obstacle AABB on %q\n", ob.ID)
-			os.Exit(1)
+	for _, z := range lvl.Zones {
+		if !slices.Contains([]string{"cover", "checkpoint", "hazard", "dialogue"}, z.Kind) {
+			return fail("zone %q has an unknown kind %q", z.ID, z.Kind)
 		}
-		c0 := clampInt(int(ob.MinX+32.0), 0, 63)
-		c1 := clampInt(int(ob.MaxX+32.0), 0, 63)
-		r0 := clampInt(int(ob.MinZ+16.0), 0, 31)
-		r1 := clampInt(int(ob.MaxZ+16.0), 0, 31)
-		for r := r0; r <= r1; r++ {
-			for c := c0; c <= c1; c++ {
-				if !grid[r][c] {
-					grid[r][c] = true
-					blocked++
-				}
+		for i := range z.Min {
+			if !finite(z.Min[i], z.Max[i]) || z.Min[i] >= z.Max[i] {
+				return fail("zone %q has no size", z.ID)
 			}
 		}
 	}
 
-	comp := CompiledLevel{
-		Schema:     "artery.level.v1",
-		ID:         lvl.ID,
-		Title:      lvl.Title,
-		NavGrid:    [2]int{64, 32},
-		BlockedCnt: blocked,
-		RampCnt:    len(lvl.Ramps),
-		ZoneCnt:    len(lvl.Zones),
-		Source:     lvl,
-	}
+	seen := map[string]bool{}
+	solids := []Solid{}
+	index := map[[2]int]int{}
+	cells := []Cell{}
+	for _, o := range lvl.Obstacles {
+		if o.ID == "" || seen[o.ID] {
+			return fail("every obstacle needs its own id, check %q", o.ID)
+		}
+		seen[o.ID] = true
+		if !finite(o.MinX, o.MinZ, o.MaxX, o.MaxZ) || o.MinX >= o.MaxX || o.MinZ >= o.MaxZ {
+			return fail("invalid obstacle AABB on %q", o.ID)
+		}
+		b := lvl.BoundsXZ
+		if o.MaxX <= b[0] || o.MinX >= b[2] || o.MaxZ <= b[1] || o.MinZ >= b[3] {
+			return fail("obstacle %q is outside boundsXZ", o.ID)
+		}
+		s := Solid{ID: o.ID, MinX: o.MinX, MinZ: o.MinZ, MaxX: o.MaxX, MaxZ: o.MaxZ, Material: o.Material}
+		if s.Material == "" {
+			s.Material = "default"
+		}
+		height := wallHeight
+		if o.Height != nil {
+			height = *o.Height
+		}
+		if o.Floor != nil {
+			s.Floor = *o.Floor
+		} else {
+			s.Floor = groundUnder(lvl.Ramps, o)
+		}
+		s.Top = s.Floor + height
+		if !finite(s.Floor, s.Top) || height <= 0 {
+			return fail("obstacle %q needs a height above zero", o.ID)
+		}
+		blocks := o.Blocks
+		if blocks == nil {
+			blocks = rules
+		}
+		for _, rule := range blocks {
+			switch rule {
+			case "move":
+				s.Move = true
+			case "sight":
+				s.Sight = true
+			case "shot":
+				s.Shot = true
+			default:
+				return fail("obstacle %q blocks %q, expected move, sight or shot", o.ID, rule)
+			}
+		}
+		solids = append(solids, s)
 
-	if *outFlag != "" {
-		enc, _ := json.MarshalIndent(comp, "", "  ")
-		if err := os.WriteFile(*outFlag, append(enc, '\n'), 0o644); err != nil {
-			fmt.Fprintf(os.Stderr, "artery-level-pack write error: %v\n", err)
-			os.Exit(1)
+		c0, c1 := span(s.MinX, s.MaxX, grid.Origin[0], grid.CellSize, grid.Cols)
+		r0, r1 := span(s.MinZ, s.MaxZ, grid.Origin[1], grid.CellSize, grid.Rows)
+		for r := r0; r < r1; r++ {
+			for c := c0; c < c1; c++ {
+				at, ok := index[[2]int{c, r}]
+				if !ok {
+					index[[2]int{c, r}] = len(cells)
+					cells = append(cells, Cell{c, r, s.Floor, s.Top, s.Material, s.Move, s.Sight, s.Shot, []string{s.ID}})
+					continue
+				}
+				cell := &cells[at]
+				if s.Top > cell.Top {
+					cell.Top, cell.Material = s.Top, s.Material
+				}
+				cell.Floor = math.Min(cell.Floor, s.Floor)
+				cell.Move, cell.Sight, cell.Shot = cell.Move || s.Move, cell.Sight || s.Sight, cell.Shot || s.Shot
+				cell.Solids = append(cell.Solids, s.ID)
+			}
 		}
 	}
-	fmt.Printf("OK artery-level-pack · %s · nav=64x32 blocked=%d ramps=%d zones=%d\n",
-		comp.ID, comp.BlockedCnt, comp.RampCnt, comp.ZoneCnt)
+	slices.SortFunc(cells, func(a, b Cell) int { return (a.Row-b.Row)*grid.Cols + a.Col - b.Col })
+	blocked := 0
+	for _, c := range cells {
+		if c.Move {
+			blocked++
+		}
+	}
+	return CompiledLevel{
+		Schema: schema, ID: lvl.ID, Title: lvl.Title,
+		NavGrid: [2]int{grid.Cols, grid.Rows}, BlockedCnt: blocked,
+		RampCnt: len(lvl.Ramps), ZoneCnt: len(lvl.Zones),
+		Grid: grid, Solids: solids, Cells: cells, Source: lvl,
+	}, nil
 }
 
-func clampInt(x, lo, hi int) int {
-	if x < lo {
-		return lo
+// A misspelled field would quietly turn into a default, so unknown names stop the build.
+func parse(raw []byte) (LevelManifest, error) {
+	var lvl LevelManifest
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&lvl); err != nil {
+		return lvl, err
 	}
-	if x > hi {
-		return hi
+	if dec.More() {
+		return lvl, errors.New("only one level per file")
 	}
-	return x
+	return lvl, nil
+}
+
+// demo is Slice 02. core/src/slices.blood loads the same ramp and boxes, and
+// pipelines/check-level.test.mjs fails when the two disagree.
+func demo() LevelManifest {
+	west, east := 2.35, 2.15
+	return LevelManifest{
+		ID:       "iron-canyon-blitz",
+		Title:    "Slice 02 · Iron Canyon Blitz",
+		BoundsXZ: [4]float64{-32, -16, 32, 16},
+		Ramps: []RampSpec{
+			{ID: "north_gunnery_causeway", X0: -9.5, X1: -6.2, X2: -0.8, X3: 2.5, ZMin: 3.3, ZMax: 6.6, YTop: 0.72},
+		},
+		Obstacles: []ObstacleSpec{
+			{ID: "fumarole_west", MinX: -3.55, MinZ: -4.05, MaxX: -1.25, MaxZ: -1.75, Height: &west, Material: "basalt"},
+			{ID: "fumarole_east", MinX: 4.25, MinZ: 1.55, MaxX: 6.55, MaxZ: 3.85, Height: &east, Material: "basalt"},
+		},
+		Zones: []ZoneSpec{},
+	}
+}
+
+func run() error {
+	in := flag.String("in", "", "Input .level.json")
+	out := flag.String("out", "", "Compiled .alevel.json to write")
+	useDemo := flag.Bool("demo", false, "Compile the Iron Canyon level from Studio")
+	flag.Parse()
+
+	lvl := demo()
+	if !*useDemo && *in != "" {
+		raw, err := os.ReadFile(*in)
+		if err != nil {
+			return err
+		}
+		if lvl, err = parse(raw); err != nil {
+			return fmt.Errorf("%s: %w", *in, err)
+		}
+	}
+	comp, err := compile(lvl)
+	if err != nil {
+		return err
+	}
+	if *out != "" {
+		enc, err := json.MarshalIndent(comp, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(*out, append(enc, '\n'), 0o644); err != nil {
+			return err
+		}
+	}
+	core := "fits"
+	if comp.Grid.Cols > coreCols || comp.Grid.Rows > coreRows || comp.Grid.CellSize != 1 {
+		core = "too big for the core flow field, use artery-space.js"
+	}
+	fmt.Printf("OK artery-level-pack · %s · nav=%dx%d origin=%g,%g blocked=%d ramps=%d zones=%d core=%s\n",
+		comp.ID, comp.Grid.Cols, comp.Grid.Rows, comp.Grid.Origin[0], comp.Grid.Origin[1], comp.BlockedCnt, comp.RampCnt, comp.ZoneCnt, core)
+	return nil
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintf(os.Stderr, "artery-level-pack: %v\n", err)
+		os.Exit(1)
+	}
 }

@@ -7,22 +7,35 @@ The core steps 60 times a second no matter how fast the screen draws. Positions 
 ## Step from your frame loop
 
 ```js
-let owed = 0;
-let last = performance.now();
+import { ArteryFixedClock } from './artery-clock.js';
+
+const clock = new ArteryFixedClock();
+addEventListener('mousedown', (e) => clock.input('fire', [], e.timeStamp));
+
 function frame(now) {
-  owed = Math.min(owed + (now - last) / 1000, 0.1);
-  last = now;
-  while (owed >= 1 / 60) {
+  clock.advance(now, (tick, inputs) => {
+    for (const { name, args } of inputs) run(name, args);
     engine.step();
-    owed -= 1 / 60;
-  }
-  draw();
+  });
+  draw(clock.alpha);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 ```
 
-The `0.1` cap stops a tab that's been asleep from trying to catch up all at once.
+Pass each event's own `timeStamp`. The press then lands on the tick it belongs to, so a hit that works at 144 frames a second works at 30.
+
+`alpha` runs from 0 to 1 between two ticks. Use it to blend what you draw, and never inside the rules.
+
+| Call | What it does |
+| --- | --- |
+| `pause()`, `resume(now)` | Stops and starts. Input is ignored while it's paused |
+| `setRate(0.5)` | Slow motion. Every tick still means the same thing |
+| `reset(now)` | Back to tick 0 |
+
+Call `input.releaseKeys()` just before `pause()`. The game then hears every button let go, and nothing is stuck when you come back.
+
+After a long stall it catches up by 250 ms at most and drops the rest, so a tab that's been asleep doesn't play itself. `droppedMs` says how much was lost. Set `maxCatchUpMs` to change the limit.
 
 ## Check two runs match
 
