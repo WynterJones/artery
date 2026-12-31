@@ -121,11 +121,8 @@ function initLightbox() {
   const cap = document.getElementById("lightbox-caption");
   const closeBtn = document.getElementById("lightbox-close");
 
-  document.querySelectorAll("[data-lightbox-src], [data-board-preview]").forEach((control) => {
-    control.addEventListener("click", (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const btn = control.closest(".proof-card").querySelector("[data-lightbox-src]");
-      event.preventDefault();
+  document.querySelectorAll("[data-lightbox-src]").forEach((btn) => {
+    btn.addEventListener("click", () => {
       const src = btn.getAttribute("data-lightbox-src") || "";
       const title = btn.getAttribute("data-lightbox-title") || "Artery Studio capture";
       const alt = btn.getAttribute("data-lightbox-alt") || title;

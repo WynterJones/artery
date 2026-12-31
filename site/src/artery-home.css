@@ -353,8 +353,77 @@
 
 .slice-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.slice-grid > .proof-card {
+  grid-column: span 2;
+}
+
+.slice-grid > .is-wide {
+  grid-column: span 3;
+}
+
+.proof-card > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.slice-grid > .is-wide > img {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.home .proof-body kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--ink);
+  font: 600 .82em/1.4 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* The rest of the SDK, each one a way into its article. */
+.sdk-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sdk-list a {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: .92rem;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: border-color 130ms ease;
+}
+
+.sdk-list a:hover {
+  border-color: #8d9eaf;
+}
+
+.sdk-list strong {
+  color: var(--ink);
+  font-size: 1.02rem;
+}
+
+.sdk-list span {
+  text-wrap: pretty;
 }
 
 .proof-card {
@@ -496,12 +565,6 @@
   background: rgba(163, 230, 53, 0.14);
   border: 1px solid rgba(163, 230, 53, 0.48);
   color: var(--cta-bright);
-}
-
-.game-status.is-wip {
-  background: rgba(251, 191, 36, 0.13);
-  border: 1px solid rgba(251, 191, 36, 0.46);
-  color: #fde68a;
 }
 
 .game-actions-row {
@@ -740,6 +803,8 @@
   .verify-core { width: 100%; justify-self: center; text-align: center; }
   .stage-shell { grid-area: auto; }
   .home :is(.games-grid, .proof-grid, .slice-grid, .p2-grid) { grid-template-columns: minmax(0, 1fr); }
+  .home .slice-grid > .proof-card { grid-column: auto; }
+  .sdk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-cta-row, .builder-actions { justify-content: center; }
   .hero-proof-strip { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home :is(.footer-row, .footer-links) { justify-content: center; }
@@ -773,7 +838,7 @@
   .p2-pad { grid-template-columns: 1fr 1fr 1.4fr; }
   .p2-keys { display: none; }
   .p2-pad .btn { min-height: 52px; }
-  .p2-trio { grid-template-columns: minmax(0, 1fr); }
+  .p2-trio, .sdk-list { grid-template-columns: minmax(0, 1fr); }
   .centered-head { margin-bottom: 24px; }
   .proof-body { padding: 16px; }
   .tab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -276,7 +276,7 @@ e.artery_step(world);
 
 The empty `{}` is right. The module asks the browser for nothing.
 
-The current engine build is 106 KB. The homepage preview runs a smaller 93 KB reference build of the same core.
+The engine build is 106 KB. The demo on the homepage runs it too.
 
 ### Two things that catch people out
 

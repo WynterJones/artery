@@ -19,9 +19,10 @@
 
 1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign (Sector 04 Overpass, Shattered Gorge Bailey Bridge Weld, Abyssal Citadel). Uses 9-clip Dual-Quaternion IK skinning, 8-shot 3D story cinema, 3-stem adaptive music, gamepad haptics, and 4-letter QR Co-Op rooms.
 2. **GangstaBricks (Live — https://gangstabricks.wynter.ai/):** 2D pixel-art street RPG and arcade campaign, drawn in WebGL2 with the Artery SDK for loading, saves and console chrome.
-3. **Dead Reckoning (In Development):** Turn-based occult tactical mini-game on an `8x8` floating pixel-diorama island. Honest enemy attack telegraphs, void-edge shoves, a wrecked sedan's 2-lane blinding headlight beam, Survivor & Echo duo abilities, and Plan-and-Execute timelines.
+3. **BLACKWARD (Live — https://blackward.wynter.ai/):** First-person cel-pixel raids to track down 11 missing residents. Its title screen and menus were painted first, then built from layers of that painting over a live 3D street.
+4. **Dead Reckoning (Live — https://deadreckoning.wynter.ai/):** Free turn-based tactics on an 8x8 floating island. Enemies show their attacks as red tiles, shoves send them off the edge and a wrecked sedan's headlights blind whatever stands in two lanes.
 
-## Six Integrated Engine Pipelines
+## Engine Pipelines
 
 1. **Blood Core & Zero-Import WASM (`106 KB`):** Q16.16 fixed-point physics (`ONE = 65536`), generational `HandlePool` (`Handle { index, gen }`), median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, and `earcut_2d` + `extrude_poly_3d` runtime geometry. Zero WebAssembly imports (`WebAssembly.instantiate(bytes, {})`).
 2. **8,192-Particle Fire, Smoke & Sparks (`0.30 ms/frame`):** Preallocated 8,192-particle + 32-emitter zero-GC solver in `core/src/particles.blood` with 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, O(N) 16-bin camera-depth radix sorting, and 1-draw-call WebGL2 instanced soft particles (`gl.ONE, gl.ONE_MINUS_SRC_ALPHA` Premultiplied Alpha + MSAA depth reconstruction + dual-octave FBM erosion + 1300K-6500K blackbody LUT + 3D soot hemisphere lighting).
@@ -32,6 +33,8 @@
 7. **Diegetic Console Dialogue & Tactical Codec (`dialogue.blood` + `artery-dialogue-pack`):** Deterministic branching dialogue state machine, 5-archetype 22.05 kHz character voice-blip PCM synthesizers, 1-request WebP portrait strip packer & static DAG verifier, dual-portrait CRT codec choices, and non-blocking combat radio barks.
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
+
+9. **`@artery/sdk` 0.8.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, keyboard, gamepad and touch input, checked auto-saves, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
 
 ## Studio Deep-Link Query Parameters
 

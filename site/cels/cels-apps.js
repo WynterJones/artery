@@ -1,5 +1,5 @@
-// The homepage runs the 93 KiB, zero-import Artery core from revision 0186b04.
-// Studio keeps its own build. Resolve everything before Cels swaps out the poster.
+// The homepage runs its own copy of the 106 KB, zero-import Artery core (SDK 0.8.0).
+// Copy studio/assets/artery.wasm here when the engine changes. Resolve everything before Cels swaps out the poster.
 const FIRE = 0, WIPE = 1, RADAR = 2
 const SPLIT = 0, RECOIL = 1, IMPACT = 2 // One Blood spring per radar lane, from channel 2.
 const POP = 0, SETTLE = 1, SNAP = 3
@@ -284,7 +284,7 @@ function telemetry(g, sim) {
   G.glow(g, 23, 25, 15, '#4ADE8099')
   G.ring(g, 23, 25, 3, GREEN, 5)
   G.text(g, 'artery.wasm', 42, 25, 21)
-  G.text(g, '93 KB', 205, 25, 20, LIME)
+  G.text(g, '106 KB', 205, 25, 20, LIME)
   G.text(g, 'IMPORTS: []', 618, 25, 19, GREEN, 'right')
   G.brackets(g, 14, 62, 612, 266, '#FFFFFF70')
   G.text(g, 'Q16.16', 22, 365, 18, WHITE)

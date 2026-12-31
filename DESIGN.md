@@ -2,7 +2,7 @@
 
 ## Job and visual direction
 Artery ships two dark-obsidian hardware surfaces on `https://artery.wynter.ai`:
-1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Run the 93 KB reference core on the homepage, explore its particle solver, shader wipe and four-lane radar, then play a vertical slice in Studio. Keep the model pipeline, zero-import WASM ABI, `<wynter-ecosystem theme="dark">` and single-row `Created by Wynter Jones` footer.
+1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Run the 106 KB core on the homepage, explore its particle solver, shader wipe and four-lane radar, then play a vertical slice in Studio. Keep the model pipeline, zero-import WASM ABI, `<wynter-ecosystem theme="dark">` and single-row `Created by Wynter Jones` footer.
 2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players experiment live with playable Bloodlang+WebGL2 vertical slices in the main 3D viewport while tweaking **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Look-Dev Hangar Model Turntables**, **Blood Procedural SFX**, **Console Codec Dialogues**, and **Vertical Slices** in a collapsible `360px` right-hand Studio Workbench.
 
 Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `#10141A` alternating bands, `#151A22` elevated cards) paired with **Artery Crimson (`#EF4444`)** unified wordmark accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** tactile primary actions, live telemetry, and solid active selection fills.
@@ -20,6 +20,8 @@ Every screen, HUD, popup and results view in an Artery game is painted before it
 - **Homepage:** Keep the angled sticker and one dominant Studio action. Align the promise beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
 - **Docs (`/docs/`):** One article per page, grouped by category and subcategory. The sidebar is one `<details>` per category with the current one open, wrapping links, the current article filled lime and its sections nested under it. It's a 272px sticky column with its own scroll above `1080px`, and a popover behind a **Browse docs** button below that with `>= 44px` rows. Articles are written in `docs/` and built by `scripts/build-docs.mjs`. Never edit `site/docs/` by hand.
 - **Art to Game (`/#art-to-game`):** One pier scene shown three ways with the same three-button control as the hero: the painting, its layers spread in perspective, and the playable 2D game. It rests on the game. The scene stops drawing when nothing moves or it leaves the screen. Arrow keys and Space work once it has focus, and the on-screen buttons stay `>= 44px`. Without WebGL2 the painting stays up and the controls hide. A row of three BLACKWARD images shows the same steps in 3D.
+- **Five small games (`/#slices`):** One card per Studio slice with its own capture, never a shared or borrowed picture. The two core games sit on the wide row and the three SDK loops below them.
+- **SDK (`/#sdk`):** Three captures you can open in Studio, then nine one-line links into the docs. When the SDK gains a module players or makers would notice, add it here.
 - **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right `44px` live FPS KPI strip + `Studio` toggle button; right-side collapsible `360px` Studio Workbench (`\` toggles, vertical 7-tab icon rail + spacious preset list + live sliders + bottom stats footer); bottom-center tactile game command bar.
 - **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `42px` `Studio` button and opens as a clean bottom sheet (`max-height: 60dvh`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
 - **Field Terminal Lab (`/studio/lab/html-panel/`):** One WebGL2 scene with a single diegetic terminal (a real form) drawn on a steel slab, plus a chamfered status plate with three fixed-width readouts and two `44px` actions. Without HTML-in-Canvas the same terminal sits flat over the slab and the two scene actions hide. It goes back to the deck the same way while the WebGL context is lost, and returns to the scene when the context does. The sway starts paused under reduced motion and holds while the pointer or keyboard focus is on the terminal. Every control stays `>= 44px` with a lime `:focus-visible` ring, there's zero horizontal overflow from `320px` up, and a viewport too short for the terminal scrolls instead of clipping the form.
@@ -54,6 +56,16 @@ expect art_steps.count == 4
 
 target proof_cards #pipelines .proof-grid .proof-card
 expect proof_cards.count == 3
+
+target slice_cards #slices .slice-grid .proof-card
+expect slice_cards.count == 5
+
+target sdk_cards #sdk .proof-grid .proof-card
+expect sdk_cards.count == 3
+
+target sdk_links #sdk .sdk-list a
+expect sdk_links.count == 9
+expect sdk_links.height >= 44px
 
 target ecosystem_band wynter-ecosystem
 expect ecosystem_band.count == 1
