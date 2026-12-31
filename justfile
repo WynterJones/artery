@@ -12,6 +12,7 @@ help:
 pipelines:
     mkdir -p dist
     go build -o dist/artery-sdk ./pipelines/sdk-pack/main.go
+    go build -o dist/artery-playtest ./pipelines/playtest/main.go
     go build -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
     go build -o dist/artery-music-pack ./pipelines/music-pack/main.go
     go build -o dist/artery-level-pack ./pipelines/level-pack/main.go
@@ -49,16 +50,14 @@ test:
     blood test
 
 # Run deterministic native <-> WASM simulation checksum, pipeline, SDK lock, 3D coplanar/UV geometry & in-scene HTML panel verification
-verify: test
+verify: test field-check
     ./dist/artery verify
-    ./dist/artery-sdk check --sdk sdk --target studio/src
     node pipelines/check-docs.mjs
     node pipelines/check-geometry.mjs
     node pipelines/check-html-panel.mjs
     node pipelines/check-html-panel-lifecycle.mjs
     (cd pipelines/art-pack && go vet ./... && go test ./...)
     node --test pipelines/check-2d.test.mjs
-    node --test pipelines/check-fps.test.mjs
     (cd demos/pier-walk && ../../dist/artery-art check)
 
 # Concept art to game screen for any Artery game (see _PLANS/CONCEPT_TO_SCREEN.md)
@@ -70,7 +69,7 @@ studio port="4888":
     python3 -m http.server {{port}} --bind 0.0.0.0 --directory studio
 
 # Run full quality & security verification gates
-check: test
+check:
     farmwork gates
 
 # Run deterministic secrets & dependency security scan
@@ -97,3 +96,21 @@ issues:
 # Snapshot Beads to .bleeds/backup/
 sync:
     bd backup
+
+# Check both FPS paths, visual frame rejection and runtime packaging.
+field-check:
+    node --test pipelines/check-fps.test.mjs pipelines/check-field.test.mjs
+    go test pipelines/playtest/main.go pipelines/playtest/main_test.go
+    go run pipelines/sdk-pack/main.go check --sdk sdk --target studio/src
+
+# Play a local browser scenario on mini. Add -review to test a visually chosen branch.
+playtest *args:
+    go run pipelines/playtest/main.go {{args}}
+
+# Compile the engine and SDK tools without installing a CLI or republishing Studio.
+runtime-build:
+    mkdir -p dist
+    blood check
+    blood build cli --release -o dist/artery
+    go build -o /dev/null ./pipelines/sdk-pack/main.go
+    go build -o /dev/null ./pipelines/playtest/main.go

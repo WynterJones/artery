@@ -1,22 +1,22 @@
 {
   "commands": {
-    "build": null,
-    "lint": null,
-    "test": null
+    "build": "just runtime-build",
+    "lint": "blood lint",
+    "test": "just test field-check"
   },
   "lastGates": {
-    "date": "2026-12-30",
-    "commitSha": "15386c4",
+    "date": "2026-12-31",
+    "commitSha": "0e94981",
     "allPassed": true,
     "anyTimedOut": false,
     "timedOutGates": [],
-    "ranCount": 1,
-    "passedCount": 1,
+    "ranCount": 4,
+    "passedCount": 4,
     "gates": {
-      "build": "skipped",
-      "lint": "skipped",
+      "build": "passed",
+      "lint": "passed",
       "security": "passed",
-      "test": "skipped"
+      "test": "passed"
     }
   },
   "name": "artery",
