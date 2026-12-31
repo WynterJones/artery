@@ -18,6 +18,7 @@ Every screen, HUD, popup and results view in an Artery game is painted before it
 
 ## States and layout
 - **Homepage:** Keep the angled sticker and one dominant Studio action. Align the promise beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
+- **Docs (`/docs/`):** One article per page, grouped by category and subcategory. The sidebar is one `<details>` per category with the current one open, wrapping links, the current article filled lime and its sections nested under it. It's a 272px sticky column with its own scroll above `1080px`, and a popover behind a **Browse docs** button below that with `>= 44px` rows. Articles are written in `docs/` and built by `scripts/build-docs.mjs`. Never edit `site/docs/` by hand.
 - **Art to Game (`/#art-to-game`):** One pier scene shown three ways with the same three-button control as the hero: the painting, its layers spread in perspective, and the playable 2D game. It rests on the game. The scene stops drawing when nothing moves or it leaves the screen. Arrow keys and Space work once it has focus, and the on-screen buttons stay `>= 44px`. Without WebGL2 the painting stays up and the controls hide. A row of three BLACKWARD images shows the same steps in 3D.
 - **Desktop (`>= 900px`):** Full-bleed WebGL2 canvas; top-left overhanging Artery sticker logo + active Slice switcher pills; top-right `44px` live FPS KPI strip + `Studio` toggle button; right-side collapsible `360px` Studio Workbench (`\` toggles, vertical 7-tab icon rail + spacious preset list + live sliders + bottom stats footer); bottom-center tactile game command bar.
 - **Mobile / Narrow (`<= 899px`):** Inspector collapses by default behind a `42px` `Studio` button and opens as a clean bottom sheet (`max-height: 60dvh`), keeping zero horizontal overflow (`scrollWidth == innerWidth`).
@@ -65,25 +66,30 @@ expect site_footer.count == 1
 target header_logo .site-header .brand-sticker
 expect header_logo.count == 1
 
-target docs_heading .sub-hero .hero-title
+target docs_heading .docs-intro h1
 expect docs_heading.count == 1
 expect docs_heading.clipped == 0
 
-target docs_toc .docs-toc
-expect docs_toc.count == 1
-
-target docs_tables .docs-stack table.cmp-table
-expect docs_tables.count == 5
-expect docs_tables.crushed == 0
-
-target docs_sections .docs-stack article.card
-expect docs_sections.count == 11
+target docs_cards .docs-cards .docs-card
+expect docs_cards.count == 9
 
 target ecosystem_band wynter-ecosystem
 expect ecosystem_band.count == 1
 
 target site_footer footer.site-footer
 expect site_footer.count == 1
+```
+
+```bloodline /docs/core/wasm-exports/
+target article .docs-stack article.docs-article
+expect article.count == 1
+
+target article_heading .docs-article h1
+expect article_heading.count == 1
+expect article_heading.clipped == 0
+
+target article_tables .docs-article table.cmp-table
+expect article_tables.crushed == 0
 ```
 
 ```bloodline /studio/

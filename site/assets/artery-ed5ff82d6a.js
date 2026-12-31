@@ -150,51 +150,56 @@ function initLightbox() {
   }
 }
 
-function initDocsToc() {
-  const links = Array.from(document.querySelectorAll(".toc-list a[href^='#']"));
-  if (!links.length) return;
-  const byId = new Map();
-  links.forEach((link) => {
-    const id = (link.getAttribute("href") || "").slice(1);
-    if (id) byId.set(id, link);
-  });
-  const sections = Array.from(byId.keys())
-    .map((id) => document.getElementById(id))
-    .filter(Boolean);
-  if (!sections.length) return;
-
-  function setActive(activeId) {
-    links.forEach((link) => {
-      const match = link.getAttribute("href") === `#${activeId}`;
-      link.classList.toggle("is-active", match);
-    });
+function initDocs() {
+  // The docs used to be one page. Send its old #anchors to the article that replaced each one.
+  const intro = document.querySelector("[data-moved]");
+  if (intro) {
+    const moved = JSON.parse(intro.dataset.moved);
+    const follow = () => {
+      const id = location.hash.slice(1);
+      if (Object.hasOwn(moved, id)) location.replace(`/docs/${moved[id]}/`);
+    };
+    window.addEventListener("hashchange", follow);
+    follow();
   }
 
-  links.forEach((link) => {
-    link.addEventListener("click", () => {
-      const id = (link.getAttribute("href") || "").slice(1);
-      if (id) setActive(id);
-    });
+  const nav = document.getElementById("docs-nav");
+  if (!nav) return;
+  const current = nav.querySelector("a[aria-current='page']");
+  const reveal = () => {
+    if (!current) return;
+    const box = nav.getBoundingClientRect();
+    const row = current.getBoundingClientRect();
+    if (row.top < box.top || row.bottom > box.bottom - 80) nav.scrollTop += row.top - box.top - box.height / 3;
+  };
+  reveal();
+  nav.addEventListener("toggle", (e) => {
+    if (e.target === nav && e.newState === "open") reveal();
   });
 
-  if (!("IntersectionObserver" in window)) return;
-  const visible = new Set();
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) visible.add(entry.target.id);
-        else visible.delete(entry.target.id);
-      });
-      const current = sections.find((sec) => visible.has(sec.id));
-      if (current) setActive(current.id);
-    },
-    { rootMargin: "-96px 0px -62% 0px", threshold: [0, 0.2] },
-  );
-  sections.forEach((sec) => io.observe(sec));
+  const links = Array.from(nav.querySelectorAll(".docs-sections a"));
+  if (!links.length) return;
+  const heads = links.map((link) => document.getElementById(link.hash.slice(1)));
+  const spy = () => {
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    let active = atEnd ? heads.length - 1 : -1;
+    if (!atEnd) heads.forEach((head, i) => { if (head.getBoundingClientRect().top < 140) active = i; });
+    links.forEach((link, i) => link.classList.toggle("is-active", i === active));
+  };
+  links.forEach((link) => link.addEventListener("click", () => {
+    if (nav.matches(":popover-open")) nav.hidePopover();
+  }));
+  let queued = false;
+  window.addEventListener("scroll", () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; spy(); });
+  }, { passive: true });
+  spy();
 }
 
 initCopyButtons();
 initTabs();
 initHomepage();
 initLightbox();
-initDocsToc();
+initDocs();

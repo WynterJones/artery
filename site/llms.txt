@@ -1,6 +1,6 @@
 # Artery (https://artery.wynter.ai)
 
-> Deterministic 60 FPS 2D and 3D browser and native game engine written in Bloodlang. Compiles one pure-Bloodlang core (`artery_core`) into a 93.0 KB zero-import WebAssembly runtime (`artery.wasm`) and a native CLI (`artery`) with bit-identical Q16.16 simulation hashes, an 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model baking, 10 post-process shaders with 16x16x16 `.cube` 3D LUTs, 22.05 kHz procedural PCM audio, and a live 6-pipeline WebGL2 look-dev workbench (`Artery Studio`).
+> Deterministic 60 FPS 2D and 3D browser and native game engine written in Bloodlang. Compiles one pure-Bloodlang core (`artery_core`) into a 106 KB zero-import WebAssembly runtime (`artery.wasm`) and a native CLI (`artery`) with bit-identical Q16.16 simulation hashes, an 8,192-particle curl-vortex fire and volumetric smoke solver, AI-to-Baku PS2 3D model baking, 10 post-process shaders with 16x16x16 `.cube` 3D LUTs, 22.05 kHz procedural PCM audio, and a live 6-pipeline WebGL2 look-dev workbench (`Artery Studio`).
 
 ## Key URLs
 
@@ -9,7 +9,8 @@
 - [Live 60 FPS 3D Engine Workbench (`Artery Studio`)](https://artery.wynter.ai/studio/)
 - [200-Unit Instanced Skinned Crowd Benchmark](https://artery.wynter.ai/studio/?crowd=1)
 - [Field Terminal Lab: a real HTML form drawn in the 3D scene](https://artery.wynter.ai/studio/lab/html-panel/)
-- [Full Engine & WASM ABI Documentation](https://artery.wynter.ai/docs/)
+- [Artery Docs](https://artery.wynter.ai/docs/)
+- [Every docs article in one file (`docs.md`)](https://artery.wynter.ai/docs.md)
 - [Markdown Overview (`index.md`)](https://artery.wynter.ai/index.md)
 - [Terms of Use](https://artery.wynter.ai/terms/)
 - [Privacy Policy](https://artery.wynter.ai/privacy/)
@@ -22,12 +23,12 @@
 
 ## Six Integrated Engine Pipelines
 
-1. **Blood Core & Zero-Import WASM (`93.0 KB`):** Q16.16 fixed-point physics (`ONE = 65536`), generational `HandlePool` (`Handle { index, gen }`), median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, and `earcut_2d` + `extrude_poly_3d` runtime geometry. Zero WebAssembly imports (`WebAssembly.instantiate(bytes, {})`).
+1. **Blood Core & Zero-Import WASM (`106 KB`):** Q16.16 fixed-point physics (`ONE = 65536`), generational `HandlePool` (`Handle { index, gen }`), median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, and `earcut_2d` + `extrude_poly_3d` runtime geometry. Zero WebAssembly imports (`WebAssembly.instantiate(bytes, {})`).
 2. **8,192-Particle Fire, Smoke & Sparks (`0.30 ms/frame`):** Preallocated 8,192-particle + 32-emitter zero-GC solver in `core/src/particles.blood` with 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, O(N) 16-bin camera-depth radix sorting, and 1-draw-call WebGL2 instanced soft particles (`gl.ONE, gl.ONE_MINUS_SRC_ALPHA` Premultiplied Alpha + MSAA depth reconstruction + dual-octave FBM erosion + 1300K-6500K blackbody LUT + 3D soot hemisphere lighting).
 3. **10 Post-Process Shaders & 3D `.cube` LUTs:** Pure-Blood `16x16x16` RGBA8 `sampler3D` LUT generator (PS2 Amber War, Bleached Steel, Hellfire Rift, Matrix Ops, Clean Neutral) plus PS2 16-bit Ordered Bayer Dither, Sobel Comic Ink, CRT Trinitron, Night-Vision Recon, and Split A/B comparison slider.
-4. **6 Lighting Rigs & Real PCF Shadows:** `2048x2048` depth shadow map with 9-tap Percentage-Closer Filtering, hemisphere sky/ground bounce, specular rim, and 4 flickering point lights.
+4. **5 Lighting Rigs & Real PCF Shadows:** `2048x2048` depth shadow map with 9-tap Percentage-Closer Filtering, hemisphere sky/ground bounce, specular rim, and 4 flickering point lights.
 5. **AI-to-Baku PS2 Model Pipeline:** Concept art -> image-to-3D mesh -> Blender quadric decimation (2,800-4,200 triangles), zero-degenerate-face stripping, hard-surface vertex normals, weapon socket welding, and 16-color indexed PS2 palette quantization. Includes 360-degree wireframe turntable inspector.
-6. **22.05 kHz Procedural PCM Audio & Vertical Slices:** 6 zero-asset 16-bit PCM waveforms synthesized in Blood (`rifle_burst`, `cannon_boom`, `cleaver_hit`, `airstrike_siren`, `demon_roar`, `ui_click`) driving two playable vertical slices (`01 Overpass RTS` and `02 Canyon Tank Blitz`).
+6. **22.05 kHz Procedural PCM Audio & Vertical Slices:** 6 zero-asset 16-bit PCM waveforms synthesized in Blood (`rifle_burst`, `cannon_boom`, `cleaver_hit`, `airstrike_siren`, `demon_roar`, `ui_click`) heard across five playable vertical slices.
 7. **Diegetic Console Dialogue & Tactical Codec (`dialogue.blood` + `artery-dialogue-pack`):** Deterministic branching dialogue state machine, 5-archetype 22.05 kHz character voice-blip PCM synthesizers, 1-request WebP portrait strip packer & static DAG verifier, dual-portrait CRT codec choices, and non-blocking combat radio barks.
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
@@ -36,6 +37,9 @@
 
 - `https://artery.wynter.ai/studio/?slice=0` — Overpass RTS (C&C lane micro)
 - `https://artery.wynter.ai/studio/?slice=1` — Canyon Tank Blitz (WASD + turret aim)
+- `https://artery.wynter.ai/studio/?slice=2` — Obsidian Rift (action RPG)
+- `https://artery.wynter.ai/studio/?slice=3` — Bridge Breach (first-person shooter)
+- `https://artery.wynter.ai/studio/?slice=4` — Gorge Runner (side-scroller)
 - `https://artery.wynter.ai/studio/?tab=dialogue&dialogue=studio_overpass_codec` — Live Dual-Portrait Branching Tactical Codec
 - `https://artery.wynter.ai/studio/?tab=fx&fx=fx_napalm` — 8K Fire & Volumetric Smoke Lab
 - `https://artery.wynter.ai/studio/?tab=fx&fx=fx_stress6k` — 6,000-particle 60 FPS stress benchmark
@@ -48,10 +52,99 @@
 ```sh
 artery status                         # Print workspace health, crates, and pipeline inventory
 artery verify                         # Run 120-tick deterministic RTS + Blitz hash & 4.4K particle verification
-artery lut <preset> [out.cube]        # Export 16x16x16 Adobe/Resolve .cube 3D color-grading LUT
-artery sfx <preset> [out.wav]         # Synthesize 22.05 kHz 16-bit mono RIFF WAV effect
+artery lut <0-4> <out.cube>           # Export 16x16x16 Adobe/Resolve .cube 3D color-grading LUT
+artery sfx <0-5> <out.wav>            # Synthesize 22.05 kHz 16-bit mono RIFF WAV effect
 artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest under slices/<slug>/
 ```
+
+## Docs
+
+<!-- docs -->
+
+### Get Started
+
+- [Set up Artery](https://artery.wynter.ai/docs/start/setup.md): Build the tools and check that the engine works on your machine.
+- [Start a new game](https://artery.wynter.ai/docs/start/new-game.md): One command gives you a workspace with the SDK, a build file and an art catalog.
+- [How it fits together](https://artery.wynter.ai/docs/start/how-it-fits.md): Blood runs the rules, JavaScript draws and plays them, and offline tools make the files.
+- [Use Artery Studio](https://artery.wynter.ai/docs/start/studio.md): Try shaders, lights, effects, models and sounds on a running game.
+- [Link to a Studio view](https://artery.wynter.ai/docs/start/studio-links.md): Open Studio on an exact game, tab, shader, model or replay.
+
+### Engine Core
+
+- [The fixed 60 Hz step](https://artery.wynter.ai/docs/core/fixed-step.md): The rules run in whole-number math, so the same input always gives the same battle.
+- [Ramps, paths and cover](https://artery.wynter.ai/docs/core/navigation.md): Ground height, group pathfinding and trigger zones, all in the core.
+- [Ray casts and shapes](https://artery.wynter.ai/docs/core/geometry.md): Hit test 3D triangles, and turn a flat outline into a solid mesh.
+- [Load artery.wasm](https://artery.wynter.ai/docs/core/load-wasm.md): Start the engine with one fetch and no imports.
+- [Read units, shots and events](https://artery.wynter.ai/docs/core/read-buffers.md): Copy the world into arrays you allocate once and reuse every frame.
+- [Every WebAssembly function](https://artery.wynter.ai/docs/core/wasm-exports.md): All 38 engine functions, grouped by job.
+- [Fire, smoke and sparks](https://artery.wynter.ai/docs/core/particles.md): 8,192 particles that sort, fade and light themselves in one draw call.
+- [Particle presets](https://artery.wynter.ai/docs/core/particle-presets.md): Eight ready-made effects and the ids that fire them.
+
+### Rendering
+
+- [The 2D stage](https://artery.wynter.ai/docs/render/2d-stage.md): Draw layered scenes, sprites and a following camera in WebGL2.
+- [2D running and jumping](https://artery.wynter.ai/docs/render/2d-movement.md): A platform character with forgiving jumps built in.
+- [Screen looks and color grades](https://artery.wynter.ai/docs/render/shaders.md): Ten finished looks, five of them graded by a 3D color table from the core.
+- [Lighting setups](https://artery.wynter.ai/docs/render/lighting.md): Five starting points for sun, sky and fog.
+- [The 16-bit look](https://artery.wynter.ai/docs/render/16-bit-look.md): Chunky pixels that don't shimmer when a 3D camera turns.
+- [Draw a crowd](https://artery.wynter.ai/docs/render/crowds.md): Up to 256 animated characters, with everyone off screen skipped.
+- [HTML panels in the scene](https://artery.wynter.ai/docs/render/html-panels.md): Put a real form, menu or text on a surface in your 3D world.
+- [When a panel can't draw](https://artery.wynter.ai/docs/render/html-panel-fallback.md): The element always goes back to being normal HTML, and tells you why.
+
+### Characters
+
+- [Load a model](https://artery.wynter.ai/docs/characters/load-models.md): Read a GLB file and get skin weights, even if the file has none.
+- [Included models](https://artery.wynter.ai/docs/characters/included-models.md): What's in the box, with real triangle counts and file sizes.
+- [Animation clips](https://artery.wynter.ai/docs/characters/clips.md): Nine combat moves that blend into each other.
+- [Bones and skinning](https://artery.wynter.ai/docs/characters/skinning.md): How 16 bones move a mesh without pinched elbows.
+
+### Gameplay
+
+- [Game feel](https://artery.wynter.ai/docs/gameplay/juice.md): Late jumps, early presses, hit pauses and camera kick in one small class.
+- [Start from a genre](https://artery.wynter.ai/docs/gameplay/genre-loops.md): Working rules for an action RPG, a shooter and a side-scroller.
+- [Keyboard and gamepad](https://artery.wynter.ai/docs/gameplay/input.md): One set of actions for keyboard, Xbox, PlayStation and touch.
+- [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls.md): Two on-screen sticks for phones and tablets.
+- [Stop accidental exits](https://artery.wynter.ai/docs/gameplay/tab-guard.md): Catch a stray Command W or swipe back before it ends a run.
+- [Save the game](https://artery.wynter.ai/docs/gameplay/saves.md): Auto-save to the browser, with a check that catches damaged saves.
+- [Ranks, upgrades and profiles](https://artery.wynter.ai/docs/gameplay/ranks-and-profiles.md): A ready-made progress system you can use or skip.
+- [Play together with a room code](https://artery.wynter.ai/docs/gameplay/rooms.md): Four letters or a QR code put two players in the same battle.
+- [Record and share a replay](https://artery.wynter.ai/docs/gameplay/replays.md): Save the commands instead of the video, and fit a match in a link.
+
+### Audio and Dialogue
+
+- [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects.md): One packed file for every effect, placed left, right, near and far.
+- [Music that follows the fight](https://artery.wynter.ai/docs/audio/adaptive-music.md): Three loops that stay in time while the battle fades between them.
+- [Sounds with no files](https://artery.wynter.ai/docs/audio/synth-sounds.md): The core can make its own effects and voice blips.
+- [Dialogue scenes and barks](https://artery.wynter.ai/docs/audio/dialogue-scenes.md): Two portraits, typed lines, choices and quick radio calls.
+- [Radio and monster voices](https://artery.wynter.ai/docs/audio/voice-effects.md): Record clean voices once and change how they sound live.
+
+### Art and Assets
+
+- [Turn a painting into a game screen](https://artery.wynter.ai/docs/art/art-to-game.md): Paint the whole screen first, then build it from pieces of that painting.
+- [Split a painting into layers](https://artery.wynter.ai/docs/art/split-layers.md): Nano Banana 3 separates the scene and fills in what was hidden.
+- [Cut parts and pack them](https://artery.wynter.ai/docs/art/cut-and-pack.md): Turn layers into HUD plates, characters and icons your game can load.
+- [Check every screen has art](https://artery.wynter.ai/docs/art/check-art.md): Fail the build when a screen skipped the painting or a file was changed by hand.
+- [Make a 3D model](https://artery.wynter.ai/docs/art/make-models.md): Go from one picture to a model that's small enough for a browser.
+- [Prepare textures](https://artery.wynter.ai/docs/art/textures.md): Fill the edges and make normal and material maps from one image.
+- [Check a level](https://artery.wynter.ai/docs/art/levels.md): Describe ramps, walls and zones in JSON and catch mistakes early.
+- [Pack animation clips](https://artery.wynter.ai/docs/art/animation-packs.md): Look inside a GLB file and shrink its animation.
+- [Pack sounds, voices and music](https://artery.wynter.ai/docs/art/audio-packs.md): Make one small file per job, in both formats browsers need.
+- [Pack and audit game UI](https://artery.wynter.ai/docs/art/ui-pack.md): Pack emblems into one image and catch HUDs that look like a website.
+
+### Ship It
+
+- [The loading screen](https://artery.wynter.ai/docs/ship/loading-screen.md): Show your key art right away and real progress while the game loads.
+- [The title cards](https://artery.wynter.ai/docs/ship/boot-cards.md): A four-second 16-bit intro that plays while your game loads.
+- [Put your game online](https://artery.wynter.ai/docs/ship/hosting.md): Any static host works. It just needs the right security header.
+- [Update the SDK](https://artery.wynter.ai/docs/ship/update-sdk.md): Copy the newest modules into your game and catch any that were edited.
+- [Make a desktop app](https://artery.wynter.ai/docs/ship/desktop-apps.md): Wrap your finished site as a Mac app and a Windows and Linux download.
+
+### Reference
+
+- [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.8.0, with every file and what it gives you.
+- [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
+<!-- /docs -->
 
 ## Contact
 

@@ -239,7 +239,7 @@ p {
 
 /* Solid Active States (Zero bottom/left accent border bars) */
 .tab-btn[aria-selected="true"],
-.nav-links a[aria-current="page"] {
+.nav-links a[aria-current] {
   background-color: var(--cta);
   background-image: linear-gradient(180deg, var(--cta-bright) 0%, var(--cta-deep) 100%);
   color: var(--cta-ink);
@@ -316,7 +316,7 @@ p {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.nav-links a[aria-current="page"] {
+.nav-links a[aria-current] {
   font-weight: 700;
 }
 
@@ -369,7 +369,7 @@ p {
   background: rgba(255, 255, 255, 0.03);
 }
 
-.mobile-nav-list a[aria-current="page"] {
+.mobile-nav-list a[aria-current] {
   background: var(--cta);
   color: var(--cta-ink);
   font-weight: 700;
@@ -548,8 +548,7 @@ p {
     width: 158px;
   }
 
-  .card,
-  .docs-stack .card {
+  .card {
     padding: 20px;
   }
 }
@@ -560,20 +559,10 @@ p {
     width: calc(100% - 20px);
   }
 
-  .card,
-  .docs-stack .card {
+  .card {
     padding: 16px;
   }
 
-  .faq-item,
-  .docs-subcard {
-    padding: 14px;
-  }
-
-  .toc-list a {
-    min-height: 44px;
-    font-size: 0.8rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

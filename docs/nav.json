@@ -1,0 +1,50 @@
+{
+  "categories": [
+    { "id": "start", "title": "Get Started", "summary": "Set up Artery, start a game and open Studio.", "groups": [
+      { "title": "First steps", "articles": ["setup", "new-game", "how-it-fits"] },
+      { "title": "Artery Studio", "articles": ["studio", "studio-links"] }
+    ] },
+    { "id": "core", "title": "Engine Core", "summary": "The simulation, the WebAssembly build and particles.", "groups": [
+      { "title": "Simulation", "articles": ["fixed-step", "navigation", "geometry"] },
+      { "title": "WebAssembly", "articles": ["load-wasm", "read-buffers", "wasm-exports"] },
+      { "title": "Fire and smoke", "articles": ["particles", "particle-presets"] }
+    ] },
+    { "id": "render", "title": "Rendering", "summary": "The 2D stage, 3D shaders, crowds and HTML panels.", "groups": [
+      { "title": "2D games", "articles": ["2d-stage", "2d-movement"] },
+      { "title": "3D scenes", "articles": ["shaders", "lighting", "16-bit-look", "crowds"] },
+      { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
+    ] },
+    { "id": "characters", "title": "Characters", "summary": "Load models, skin them and play animation clips.", "groups": [
+      { "title": "Models", "articles": ["load-models", "included-models"] },
+      { "title": "Animation", "articles": ["clips", "skinning"] }
+    ] },
+    { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [
+      { "title": "Game feel", "articles": ["juice", "genre-loops"] },
+      { "title": "Controls", "articles": ["input", "touch-controls", "tab-guard"] },
+      { "title": "Progress", "articles": ["saves", "ranks-and-profiles"] },
+      { "title": "Multiplayer", "articles": ["rooms", "replays"] }
+    ] },
+    { "id": "audio", "title": "Audio and Dialogue", "summary": "Effects, adaptive music, voices and scenes.", "groups": [
+      { "title": "Sound", "articles": ["sound-effects", "adaptive-music", "synth-sounds"] },
+      { "title": "Dialogue", "articles": ["dialogue-scenes", "voice-effects"] }
+    ] },
+    { "id": "art", "title": "Art and Assets", "summary": "Turn paintings, models and recordings into game files.", "groups": [
+      { "title": "Art to game", "articles": ["art-to-game", "split-layers", "cut-and-pack", "check-art"] },
+      { "title": "3D assets", "articles": ["make-models", "textures"] },
+      { "title": "Packers", "articles": ["levels", "animation-packs", "audio-packs", "ui-pack"] }
+    ] },
+    { "id": "ship", "title": "Ship It", "summary": "Loading screens, hosting, updates and desktop apps.", "groups": [
+      { "title": "Startup", "articles": ["loading-screen", "boot-cards"] },
+      { "title": "Release", "articles": ["hosting", "update-sdk", "desktop-apps"] }
+    ] },
+    { "id": "reference", "title": "Reference", "summary": "Every command, every module and common questions.", "groups": [
+      { "title": "Look it up", "articles": ["commands", "sdk-modules", "faq"] }
+    ] }
+  ],
+  "moved": {
+    "architecture": "start/how-it-fits", "wasm-abi": "core/wasm-exports", "particles": "core/particles",
+    "models": "characters/included-models", "shaders": "render/shaders", "dialogue": "audio/dialogue-scenes",
+    "systems": "gameplay/saves", "v05-systems": "reference/sdk-modules", "html-panels": "render/html-panels",
+    "csp": "ship/hosting", "art-to-game": "art/art-to-game", "faq": "reference/faq"
+  }
+}

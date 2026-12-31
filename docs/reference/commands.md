@@ -1,0 +1,62 @@
+---
+title: Every command
+summary: What each tool does and where to read more.
+---
+Run any tool with `--help` to see all its options.
+
+## The engine
+
+| Command | What it does |
+| --- | --- |
+| `artery status` | Lists the engine's parts |
+| `artery verify` | Replays two known battles and checks the result |
+| `artery lut <0-4> <out.cube>` | Exports a [color grade](/docs/render/shaders/) |
+| `artery sfx <0-5> <out.wav>` | Exports a [synthesized sound](/docs/audio/synth-sounds/) |
+| `artery new <slug> [title]` | Adds settings for a new game inside the Artery repo |
+| `artery init <folder> [name]` | [Starts a new game](/docs/start/new-game/). Run it from the Artery repo |
+
+## The SDK
+
+| Command | What it does |
+| --- | --- |
+| `artery-sdk init` | [Starts a new game](/docs/start/new-game/). `--2d` for a 2D one |
+| `artery-sdk sync` | [Copies in the newest modules](/docs/ship/update-sdk/) |
+| `artery-sdk check` | Fails if a copy is old or edited |
+
+## Art
+
+| Command | What it does |
+| --- | --- |
+| `artery-art init` | Starts the [art catalog](/docs/art/art-to-game/) |
+| `artery-art brief` | Prints a prompt and spends nothing |
+| `artery-art concept` | Paints a screen |
+| `artery-art layers` | [Splits it](/docs/art/split-layers/) |
+| `artery-art cut` | [Lifts out parts](/docs/art/cut-and-pack/) |
+| `artery-art pack` | Writes the files your game loads |
+| `artery-art compare` | Puts the painting beside your game |
+| `artery-art check` | [Fails the build](/docs/art/check-art/) if something's missing |
+
+## Packers
+
+| Command | What it does |
+| --- | --- |
+| `artery-tex-prep` | [Textures](/docs/art/textures/) and their maps |
+| `artery-sculpt-3d` | A rough [3D shape](/docs/art/textures/) from a picture |
+| `artery-rig-pack` | [Animation clips](/docs/art/animation-packs/) |
+| `artery-level-pack` | [Levels](/docs/art/levels/) |
+| `artery-sfx-pack` | [Sound effects](/docs/art/audio-packs/) |
+| `artery-vo-pack` | [Story voices](/docs/art/audio-packs/) |
+| `artery-music-pack` | [Music stems](/docs/art/audio-packs/) |
+| `artery-dialogue-pack` | [Dialogue and portraits](/docs/audio/dialogue-scenes/) |
+| `artery-ui-pack` | [Emblems, and the UI audit](/docs/art/ui-pack/) |
+| `artery-slot-bell-synth` | The slot machine's bell |
+| `artery-standalone` | [Desktop apps](/docs/ship/desktop-apps/) |
+
+## Working on Artery itself
+
+| Command | What it does |
+| --- | --- |
+| `just build` | Builds everything |
+| `just verify` | Runs every check |
+| `just studio` | Serves Studio on port 4888 |
+| `just site` | Rebuilds this site and these docs |

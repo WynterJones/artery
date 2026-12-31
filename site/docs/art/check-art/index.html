@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Check every screen has art | Artery Docs</title>
+  <meta name="description" content="Fail the build when a screen skipped the painting or a file was changed by hand." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/docs/art/check-art/" />
+  <link rel="alternate" type="text/markdown" href="/docs/art/check-art.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Check every screen has art | Artery Docs" />
+  <meta property="og:description" content="Fail the build when a screen skipped the painting or a file was changed by hand." />
+  <meta property="og:url" content="https://artery.wynter.ai/docs/art/check-art/" />
+  <meta property="og:image" content="https://artery.wynter.ai/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Check every screen has art | Artery Docs" />
+  <meta name="twitter:description" content="Fail the build when a screen skipped the painting or a file was changed by hand." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-3d5df7e3d3.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Check every screen has art","description":"Fail the build when a screen skipped the painting or a file was changed by hand.","url":"https://artery.wynter.ai/docs/art/check-art/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://artery.wynter.ai/docs/"},{"@type":"ListItem","position":2,"name":"Art and Assets","item":"https://artery.wynter.ai/docs/art/"},{"@type":"ListItem","position":3,"name":"Check every screen has art","item":"https://artery.wynter.ai/docs/art/check-art/"}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/#pipelines">Pipelines</a></li>
+          <li><a href="/#slices">Slices</a></li>
+          <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+        <li><a href="/">Overview</a></li>
+        <li><a href="/#games">Games Showcase</a></li>
+        <li><a href="/#pipelines">Pipelines</a></li>
+        <li><a href="/#slices">Vertical Slices</a></li>
+        <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
+        <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="docs-wrap docs-layout">
+      <div class="docs-bar"><button type="button" class="btn btn-ghost" popovertarget="docs-nav">Browse docs</button></div>
+<nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+<a class="docs-link-row docs-home" href="/docs/">All docs</a>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Get Started</span></summary><div class="docs-cat"><p class="docs-group" id="nav-start-first-steps">First steps</p><ul aria-labelledby="nav-start-first-steps"><li><a class="docs-link-row" href="/docs/start/setup/">Set up Artery</a></li><li><a class="docs-link-row" href="/docs/start/new-game/">Start a new game</a></li><li><a class="docs-link-row" href="/docs/start/how-it-fits/">How it fits together</a></li></ul><p class="docs-group" id="nav-start-artery-studio">Artery Studio</p><ul aria-labelledby="nav-start-artery-studio"><li><a class="docs-link-row" href="/docs/start/studio/">Use Artery Studio</a></li><li><a class="docs-link-row" href="/docs/start/studio-links/">Link to a Studio view</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Engine Core</span></summary><div class="docs-cat"><p class="docs-group" id="nav-core-simulation">Simulation</p><ul aria-labelledby="nav-core-simulation"><li><a class="docs-link-row" href="/docs/core/fixed-step/">The fixed 60 Hz step</a></li><li><a class="docs-link-row" href="/docs/core/navigation/">Ramps, paths and cover</a></li><li><a class="docs-link-row" href="/docs/core/geometry/">Ray casts and shapes</a></li></ul><p class="docs-group" id="nav-core-webassembly">WebAssembly</p><ul aria-labelledby="nav-core-webassembly"><li><a class="docs-link-row" href="/docs/core/load-wasm/">Load artery.wasm</a></li><li><a class="docs-link-row" href="/docs/core/read-buffers/">Read units, shots and events</a></li><li><a class="docs-link-row" href="/docs/core/wasm-exports/">Every WebAssembly function</a></li></ul><p class="docs-group" id="nav-core-fire-and-smoke">Fire and smoke</p><ul aria-labelledby="nav-core-fire-and-smoke"><li><a class="docs-link-row" href="/docs/core/particles/">Fire, smoke and sparks</a></li><li><a class="docs-link-row" href="/docs/core/particle-presets/">Particle presets</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Rendering</span></summary><div class="docs-cat"><p class="docs-group" id="nav-render-2d-games">2D games</p><ul aria-labelledby="nav-render-2d-games"><li><a class="docs-link-row" href="/docs/render/2d-stage/">The 2D stage</a></li><li><a class="docs-link-row" href="/docs/render/2d-movement/">2D running and jumping</a></li></ul><p class="docs-group" id="nav-render-3d-scenes">3D scenes</p><ul aria-labelledby="nav-render-3d-scenes"><li><a class="docs-link-row" href="/docs/render/shaders/">Screen looks and color grades</a></li><li><a class="docs-link-row" href="/docs/render/lighting/">Lighting setups</a></li><li><a class="docs-link-row" href="/docs/render/16-bit-look/">The 16-bit look</a></li><li><a class="docs-link-row" href="/docs/render/crowds/">Draw a crowd</a></li></ul><p class="docs-group" id="nav-render-html-in-the-scene">HTML in the scene</p><ul aria-labelledby="nav-render-html-in-the-scene"><li><a class="docs-link-row" href="/docs/render/html-panels/">HTML panels in the scene</a></li><li><a class="docs-link-row" href="/docs/render/html-panel-fallback/">When a panel can't draw</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Characters</span></summary><div class="docs-cat"><p class="docs-group" id="nav-characters-models">Models</p><ul aria-labelledby="nav-characters-models"><li><a class="docs-link-row" href="/docs/characters/load-models/">Load a model</a></li><li><a class="docs-link-row" href="/docs/characters/included-models/">Included models</a></li></ul><p class="docs-group" id="nav-characters-animation">Animation</p><ul aria-labelledby="nav-characters-animation"><li><a class="docs-link-row" href="/docs/characters/clips/">Animation clips</a></li><li><a class="docs-link-row" href="/docs/characters/skinning/">Bones and skinning</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Gameplay</span></summary><div class="docs-cat"><p class="docs-group" id="nav-gameplay-game-feel">Game feel</p><ul aria-labelledby="nav-gameplay-game-feel"><li><a class="docs-link-row" href="/docs/gameplay/juice/">Game feel</a></li><li><a class="docs-link-row" href="/docs/gameplay/genre-loops/">Start from a genre</a></li></ul><p class="docs-group" id="nav-gameplay-controls">Controls</p><ul aria-labelledby="nav-gameplay-controls"><li><a class="docs-link-row" href="/docs/gameplay/input/">Keyboard and gamepad</a></li><li><a class="docs-link-row" href="/docs/gameplay/touch-controls/">Touch controls</a></li><li><a class="docs-link-row" href="/docs/gameplay/tab-guard/">Stop accidental exits</a></li></ul><p class="docs-group" id="nav-gameplay-progress">Progress</p><ul aria-labelledby="nav-gameplay-progress"><li><a class="docs-link-row" href="/docs/gameplay/saves/">Save the game</a></li><li><a class="docs-link-row" href="/docs/gameplay/ranks-and-profiles/">Ranks, upgrades and profiles</a></li></ul><p class="docs-group" id="nav-gameplay-multiplayer">Multiplayer</p><ul aria-labelledby="nav-gameplay-multiplayer"><li><a class="docs-link-row" href="/docs/gameplay/rooms/">Play together with a room code</a></li><li><a class="docs-link-row" href="/docs/gameplay/replays/">Record and share a replay</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Audio and Dialogue</span></summary><div class="docs-cat"><p class="docs-group" id="nav-audio-sound">Sound</p><ul aria-labelledby="nav-audio-sound"><li><a class="docs-link-row" href="/docs/audio/sound-effects/">Sound effects</a></li><li><a class="docs-link-row" href="/docs/audio/adaptive-music/">Music that follows the fight</a></li><li><a class="docs-link-row" href="/docs/audio/synth-sounds/">Sounds with no files</a></li></ul><p class="docs-group" id="nav-audio-dialogue">Dialogue</p><ul aria-labelledby="nav-audio-dialogue"><li><a class="docs-link-row" href="/docs/audio/dialogue-scenes/">Dialogue scenes and barks</a></li><li><a class="docs-link-row" href="/docs/audio/voice-effects/">Radio and monster voices</a></li></ul></div></details>
+<details open><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Art and Assets</span></summary><div class="docs-cat"><p class="docs-group" id="nav-art-art-to-game">Art to game</p><ul aria-labelledby="nav-art-art-to-game"><li><a class="docs-link-row" href="/docs/art/art-to-game/">Turn a painting into a game screen</a></li><li><a class="docs-link-row" href="/docs/art/split-layers/">Split a painting into layers</a></li><li><a class="docs-link-row" href="/docs/art/cut-and-pack/">Cut parts and pack them</a></li><li><a class="docs-link-row" href="/docs/art/check-art/" aria-current="page">Check every screen has art</a></li></ul><p class="docs-group" id="nav-art-3d-assets">3D assets</p><ul aria-labelledby="nav-art-3d-assets"><li><a class="docs-link-row" href="/docs/art/make-models/">Make a 3D model</a></li><li><a class="docs-link-row" href="/docs/art/textures/">Prepare textures</a></li></ul><p class="docs-group" id="nav-art-packers">Packers</p><ul aria-labelledby="nav-art-packers"><li><a class="docs-link-row" href="/docs/art/levels/">Check a level</a></li><li><a class="docs-link-row" href="/docs/art/animation-packs/">Pack animation clips</a></li><li><a class="docs-link-row" href="/docs/art/audio-packs/">Pack sounds, voices and music</a></li><li><a class="docs-link-row" href="/docs/art/ui-pack/">Pack and audit game UI</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Ship It</span></summary><div class="docs-cat"><p class="docs-group" id="nav-ship-startup">Startup</p><ul aria-labelledby="nav-ship-startup"><li><a class="docs-link-row" href="/docs/ship/loading-screen/">The loading screen</a></li><li><a class="docs-link-row" href="/docs/ship/boot-cards/">The title cards</a></li></ul><p class="docs-group" id="nav-ship-release">Release</p><ul aria-labelledby="nav-ship-release"><li><a class="docs-link-row" href="/docs/ship/hosting/">Put your game online</a></li><li><a class="docs-link-row" href="/docs/ship/update-sdk/">Update the SDK</a></li><li><a class="docs-link-row" href="/docs/ship/desktop-apps/">Make a desktop app</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Reference</span></summary><div class="docs-cat"><p class="docs-group" id="nav-reference-look-it-up">Look it up</p><ul aria-labelledby="nav-reference-look-it-up"><li><a class="docs-link-row" href="/docs/reference/commands/">Every command</a></li><li><a class="docs-link-row" href="/docs/reference/sdk-modules/">SDK modules</a></li><li><a class="docs-link-row" href="/docs/reference/faq/">Common questions</a></li></ul></div></details>
+</nav>
+      <div class="docs-stack">
+<article class="card docs-article"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/art/">Art and Assets</a></li><li><a href="/docs/art/#art-to-game">Art to game</a></li></ol></nav>
+<h1>Check every screen has art</h1><p class="docs-summary">Fail the build when a screen skipped the painting or a file was changed by hand.</p>
+<pre class="code-block" tabindex="0"><code>artery-art check</code></pre>
+<p>New games already have it as <code>just art-check</code>. Make your build depend on it.</p>
+<p>It fails when:</p>
+<ul><li>A screen or <code>&lt;dialog&gt;</code> has no painting</li><li>A group is missing its <code>direction</code></li><li>Art changed after the last pack</li><li>Someone edited a packed file by hand</li></ul>
+<p>It can't tell you if the art is any good. That part's still yours.</p>
+<h2 id="name-your-screens">Name your screens</h2>
+<pre class="code-block" tabindex="0"><code>&lt;section data-art-view=&quot;raid&quot;&gt;</code></pre>
+<p>Use a space-separated list for one dialog with several tabs. List screens that only exist in code under <code>views</code>.</p></article>
+<nav class="docs-pager" aria-label="More articles"><a class="is-prev" href="/docs/art/cut-and-pack/"><span>Previous</span>Cut parts and pack them</a><a class="is-next" href="/docs/art/make-models/"><span>Next</span>Make a 3D model</a></nav>
+      </div>
+    </div>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-ed5ff82d6a.js"></script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines</title>
-  <meta name="description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <title>Artery Docs: build 2D and 3D browser games</title>
+  <meta name="description" content="Set up Artery, draw 2D and 3D scenes, add sound, saves and multiplayer, turn paintings into game art and ship it." />
   <meta name="theme-color" content="#0a0c0e" />
   <link rel="canonical" href="https://artery.wynter.ai/docs/" />
   <link rel="alternate" type="text/markdown" href="/docs.md" />
@@ -13,22 +13,22 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Artery" />
-  <meta property="og:title" content="Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines" />
-  <meta property="og:description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <meta property="og:title" content="Artery Docs: build 2D and 3D browser games" />
+  <meta property="og:description" content="Set up Artery, draw 2D and 3D scenes, add sound, saves and multiplayer, turn paintings into game art and ship it." />
   <meta property="og:url" content="https://artery.wynter.ai/docs/" />
   <meta property="og:image" content="https://artery.wynter.ai/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Artery Docs — Bloodlang Crates, WASM ABI, 8K Soft Particles &amp; PS2 Pipelines" />
-  <meta name="twitter:description" content="Complete technical documentation for Artery: Bloodlang workspace crates, zero-import wasm32 ABI, 8,192-particle fire and smoke solver, AI-to-Baku PS2 GLB pipeline, 3D LUTs, and CLI." />
+  <meta name="twitter:title" content="Artery Docs: build 2D and 3D browser games" />
+  <meta name="twitter:description" content="Set up Artery, draw 2D and 3D scenes, add sound, saves and multiplayer, turn paintings into game art and ship it." />
   <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-b28836e631.css" />
+  <link rel="stylesheet" href="/assets/artery-3d5df7e3d3.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Artery Engine Architecture, Zero-Import WASM ABI & Pipeline Reference","url":"https://artery.wynter.ai/docs/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does artery.wasm have zero WebAssembly imports?","acceptedAnswer":{"@type":"Answer","text":"All trigonometry, PRNG, fixed-point physics, 3D curl turbulence, .cube LUT math, and 22.05 kHz PCM audio synthesis run in pure Bloodlang without libm or host callbacks, so WebAssembly.instantiate(bytes, {}) boots anywhere with zero host shims."}},{"@type":"Question","name":"How does Artery render both dark occluding smoke and bright glowing fire in one draw call?","acceptedAnswer":{"@type":"Answer","text":"Artery sorts particles in O(N) using a 16-bin camera-depth radix pass in Blood and renders them with unified Premultiplied Alpha (gl.ONE, gl.ONE_MINUS_SRC_ALPHA). Hot flames keep low soot alpha for additive HDR bloom, then smoothly gain soot opacity as they cool into 3D sunlit smoke."}},{"@type":"Question","name":"What Content-Security-Policy header is required to host Artery Studio?","acceptedAnswer":{"@type":"Answer","text":"Include 'wasm-unsafe-eval' in script-src inside your _headers file so browsers allow WebAssembly compilation without enabling unsafe-eval for JavaScript."}},{"@type":"Question","name":"Why does the particle solver use a separate RNG from gameplay simulation?","acceptedAnswer":{"@type":"Answer","text":"Keeping visual particle turbulence on its own PRNG allows particles to step smoothly at variable 60-144 Hz monitor refresh rates while 60 Hz Q16.16 gameplay simulation checksums stay bit-identical between native CLI and WebAssembly."}}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Artery Docs","url":"https://artery.wynter.ai/docs/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -43,7 +43,7 @@
           <li><a href="/#games">Games</a></li>
           <li><a href="/#pipelines">Pipelines</a></li>
           <li><a href="/#slices">Slices</a></li>
-          <li><a href="/docs/" aria-current="page">Engine Docs</a></li>
+          <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
@@ -63,673 +63,39 @@
         <li><a href="/#games">Games Showcase</a></li>
         <li><a href="/#pipelines">Pipelines</a></li>
         <li><a href="/#slices">Vertical Slices</a></li>
-        <li><a href="/docs/" aria-current="page">Engine Docs</a></li>
+        <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
         <li><a href="/studio/">Open 3D Studio</a></li>
       </ul>
     </nav>
   </header>
 
   <main id="main">
-    <section class="sub-hero">
-      <div class="docs-wrap">
-        <h1 class="hero-title">Artery Engine &amp; Pipeline&nbsp;Reference</h1>
-        <p class="lead">
-          How every Bloodlang crate, zero-import WebAssembly export, 8,192-particle fire and smoke pass, topological PS2 model rig, 3D <code>.cube</code> LUT, spatial audio bank, and console codec fits&nbsp;together.
-        </p>
-        <div class="docs-meta-strip" aria-label="Engine kernel telemetry">
-          <span class="docs-meta-pill"><strong>93.0 KB</strong> zero-import WASM</span>
-          <span class="docs-meta-pill"><strong>60 Hz</strong> Q16.16 deterministic sim</span>
-          <span class="docs-meta-pill"><strong>8,192</strong> soft fire &amp; smoke slots</span>
-          <span class="docs-meta-pill"><strong>10</strong> shaders + <strong>5</strong> 3D LUTs</span>
-        </div>
+    <div class="docs-wrap docs-layout">
+      <div class="docs-bar"><button type="button" class="btn btn-ghost" popovertarget="docs-nav">Browse docs</button></div>
+<nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+<a class="docs-link-row docs-home" href="/docs/" aria-current="page">All docs</a>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Get Started</span></summary><div class="docs-cat"><p class="docs-group" id="nav-start-first-steps">First steps</p><ul aria-labelledby="nav-start-first-steps"><li><a class="docs-link-row" href="/docs/start/setup/">Set up Artery</a></li><li><a class="docs-link-row" href="/docs/start/new-game/">Start a new game</a></li><li><a class="docs-link-row" href="/docs/start/how-it-fits/">How it fits together</a></li></ul><p class="docs-group" id="nav-start-artery-studio">Artery Studio</p><ul aria-labelledby="nav-start-artery-studio"><li><a class="docs-link-row" href="/docs/start/studio/">Use Artery Studio</a></li><li><a class="docs-link-row" href="/docs/start/studio-links/">Link to a Studio view</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Engine Core</span></summary><div class="docs-cat"><p class="docs-group" id="nav-core-simulation">Simulation</p><ul aria-labelledby="nav-core-simulation"><li><a class="docs-link-row" href="/docs/core/fixed-step/">The fixed 60 Hz step</a></li><li><a class="docs-link-row" href="/docs/core/navigation/">Ramps, paths and cover</a></li><li><a class="docs-link-row" href="/docs/core/geometry/">Ray casts and shapes</a></li></ul><p class="docs-group" id="nav-core-webassembly">WebAssembly</p><ul aria-labelledby="nav-core-webassembly"><li><a class="docs-link-row" href="/docs/core/load-wasm/">Load artery.wasm</a></li><li><a class="docs-link-row" href="/docs/core/read-buffers/">Read units, shots and events</a></li><li><a class="docs-link-row" href="/docs/core/wasm-exports/">Every WebAssembly function</a></li></ul><p class="docs-group" id="nav-core-fire-and-smoke">Fire and smoke</p><ul aria-labelledby="nav-core-fire-and-smoke"><li><a class="docs-link-row" href="/docs/core/particles/">Fire, smoke and sparks</a></li><li><a class="docs-link-row" href="/docs/core/particle-presets/">Particle presets</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Rendering</span></summary><div class="docs-cat"><p class="docs-group" id="nav-render-2d-games">2D games</p><ul aria-labelledby="nav-render-2d-games"><li><a class="docs-link-row" href="/docs/render/2d-stage/">The 2D stage</a></li><li><a class="docs-link-row" href="/docs/render/2d-movement/">2D running and jumping</a></li></ul><p class="docs-group" id="nav-render-3d-scenes">3D scenes</p><ul aria-labelledby="nav-render-3d-scenes"><li><a class="docs-link-row" href="/docs/render/shaders/">Screen looks and color grades</a></li><li><a class="docs-link-row" href="/docs/render/lighting/">Lighting setups</a></li><li><a class="docs-link-row" href="/docs/render/16-bit-look/">The 16-bit look</a></li><li><a class="docs-link-row" href="/docs/render/crowds/">Draw a crowd</a></li></ul><p class="docs-group" id="nav-render-html-in-the-scene">HTML in the scene</p><ul aria-labelledby="nav-render-html-in-the-scene"><li><a class="docs-link-row" href="/docs/render/html-panels/">HTML panels in the scene</a></li><li><a class="docs-link-row" href="/docs/render/html-panel-fallback/">When a panel can't draw</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Characters</span></summary><div class="docs-cat"><p class="docs-group" id="nav-characters-models">Models</p><ul aria-labelledby="nav-characters-models"><li><a class="docs-link-row" href="/docs/characters/load-models/">Load a model</a></li><li><a class="docs-link-row" href="/docs/characters/included-models/">Included models</a></li></ul><p class="docs-group" id="nav-characters-animation">Animation</p><ul aria-labelledby="nav-characters-animation"><li><a class="docs-link-row" href="/docs/characters/clips/">Animation clips</a></li><li><a class="docs-link-row" href="/docs/characters/skinning/">Bones and skinning</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Gameplay</span></summary><div class="docs-cat"><p class="docs-group" id="nav-gameplay-game-feel">Game feel</p><ul aria-labelledby="nav-gameplay-game-feel"><li><a class="docs-link-row" href="/docs/gameplay/juice/">Game feel</a></li><li><a class="docs-link-row" href="/docs/gameplay/genre-loops/">Start from a genre</a></li></ul><p class="docs-group" id="nav-gameplay-controls">Controls</p><ul aria-labelledby="nav-gameplay-controls"><li><a class="docs-link-row" href="/docs/gameplay/input/">Keyboard and gamepad</a></li><li><a class="docs-link-row" href="/docs/gameplay/touch-controls/">Touch controls</a></li><li><a class="docs-link-row" href="/docs/gameplay/tab-guard/">Stop accidental exits</a></li></ul><p class="docs-group" id="nav-gameplay-progress">Progress</p><ul aria-labelledby="nav-gameplay-progress"><li><a class="docs-link-row" href="/docs/gameplay/saves/">Save the game</a></li><li><a class="docs-link-row" href="/docs/gameplay/ranks-and-profiles/">Ranks, upgrades and profiles</a></li></ul><p class="docs-group" id="nav-gameplay-multiplayer">Multiplayer</p><ul aria-labelledby="nav-gameplay-multiplayer"><li><a class="docs-link-row" href="/docs/gameplay/rooms/">Play together with a room code</a></li><li><a class="docs-link-row" href="/docs/gameplay/replays/">Record and share a replay</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Audio and Dialogue</span></summary><div class="docs-cat"><p class="docs-group" id="nav-audio-sound">Sound</p><ul aria-labelledby="nav-audio-sound"><li><a class="docs-link-row" href="/docs/audio/sound-effects/">Sound effects</a></li><li><a class="docs-link-row" href="/docs/audio/adaptive-music/">Music that follows the fight</a></li><li><a class="docs-link-row" href="/docs/audio/synth-sounds/">Sounds with no files</a></li></ul><p class="docs-group" id="nav-audio-dialogue">Dialogue</p><ul aria-labelledby="nav-audio-dialogue"><li><a class="docs-link-row" href="/docs/audio/dialogue-scenes/">Dialogue scenes and barks</a></li><li><a class="docs-link-row" href="/docs/audio/voice-effects/">Radio and monster voices</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Art and Assets</span></summary><div class="docs-cat"><p class="docs-group" id="nav-art-art-to-game">Art to game</p><ul aria-labelledby="nav-art-art-to-game"><li><a class="docs-link-row" href="/docs/art/art-to-game/">Turn a painting into a game screen</a></li><li><a class="docs-link-row" href="/docs/art/split-layers/">Split a painting into layers</a></li><li><a class="docs-link-row" href="/docs/art/cut-and-pack/">Cut parts and pack them</a></li><li><a class="docs-link-row" href="/docs/art/check-art/">Check every screen has art</a></li></ul><p class="docs-group" id="nav-art-3d-assets">3D assets</p><ul aria-labelledby="nav-art-3d-assets"><li><a class="docs-link-row" href="/docs/art/make-models/">Make a 3D model</a></li><li><a class="docs-link-row" href="/docs/art/textures/">Prepare textures</a></li></ul><p class="docs-group" id="nav-art-packers">Packers</p><ul aria-labelledby="nav-art-packers"><li><a class="docs-link-row" href="/docs/art/levels/">Check a level</a></li><li><a class="docs-link-row" href="/docs/art/animation-packs/">Pack animation clips</a></li><li><a class="docs-link-row" href="/docs/art/audio-packs/">Pack sounds, voices and music</a></li><li><a class="docs-link-row" href="/docs/art/ui-pack/">Pack and audit game UI</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Ship It</span></summary><div class="docs-cat"><p class="docs-group" id="nav-ship-startup">Startup</p><ul aria-labelledby="nav-ship-startup"><li><a class="docs-link-row" href="/docs/ship/loading-screen/">The loading screen</a></li><li><a class="docs-link-row" href="/docs/ship/boot-cards/">The title cards</a></li></ul><p class="docs-group" id="nav-ship-release">Release</p><ul aria-labelledby="nav-ship-release"><li><a class="docs-link-row" href="/docs/ship/hosting/">Put your game online</a></li><li><a class="docs-link-row" href="/docs/ship/update-sdk/">Update the SDK</a></li><li><a class="docs-link-row" href="/docs/ship/desktop-apps/">Make a desktop app</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Reference</span></summary><div class="docs-cat"><p class="docs-group" id="nav-reference-look-it-up">Look it up</p><ul aria-labelledby="nav-reference-look-it-up"><li><a class="docs-link-row" href="/docs/reference/commands/">Every command</a></li><li><a class="docs-link-row" href="/docs/reference/sdk-modules/">SDK modules</a></li><li><a class="docs-link-row" href="/docs/reference/faq/">Common questions</a></li></ul></div></details>
+</nav>
+      <div class="docs-stack">
+<div class="docs-intro" data-moved="{&quot;architecture&quot;:&quot;start/how-it-fits&quot;,&quot;wasm-abi&quot;:&quot;core/wasm-exports&quot;,&quot;particles&quot;:&quot;core/particles&quot;,&quot;models&quot;:&quot;characters/included-models&quot;,&quot;shaders&quot;:&quot;render/shaders&quot;,&quot;dialogue&quot;:&quot;audio/dialogue-scenes&quot;,&quot;systems&quot;:&quot;gameplay/saves&quot;,&quot;v05-systems&quot;:&quot;reference/sdk-modules&quot;,&quot;html-panels&quot;:&quot;render/html-panels&quot;,&quot;csp&quot;:&quot;ship/hosting&quot;,&quot;art-to-game&quot;:&quot;art/art-to-game&quot;,&quot;faq&quot;:&quot;reference/faq&quot;}"><h1 class="hero-title">Artery Docs</h1><p class="lead">New here? <a href="/docs/start/setup/">Set up Artery</a>, then <a href="/docs/start/new-game/">start a game</a>.</p></div><div class="docs-cards"><section class="card docs-card"><h2><a href="/docs/start/">Get Started</a></h2><p>Set up Artery, start a game and open Studio.</p><h3>First steps</h3><ul><li><a href="/docs/start/setup/">Set up Artery</a></li><li><a href="/docs/start/new-game/">Start a new game</a></li><li><a href="/docs/start/how-it-fits/">How it fits together</a></li></ul><h3>Artery Studio</h3><ul><li><a href="/docs/start/studio/">Use Artery Studio</a></li><li><a href="/docs/start/studio-links/">Link to a Studio view</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/core/">Engine Core</a></h2><p>The simulation, the WebAssembly build and particles.</p><h3>Simulation</h3><ul><li><a href="/docs/core/fixed-step/">The fixed 60 Hz step</a></li><li><a href="/docs/core/navigation/">Ramps, paths and cover</a></li><li><a href="/docs/core/geometry/">Ray casts and shapes</a></li></ul><h3>WebAssembly</h3><ul><li><a href="/docs/core/load-wasm/">Load artery.wasm</a></li><li><a href="/docs/core/read-buffers/">Read units, shots and events</a></li><li><a href="/docs/core/wasm-exports/">Every WebAssembly function</a></li></ul><h3>Fire and smoke</h3><ul><li><a href="/docs/core/particles/">Fire, smoke and sparks</a></li><li><a href="/docs/core/particle-presets/">Particle presets</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/render/">Rendering</a></h2><p>The 2D stage, 3D shaders, crowds and HTML panels.</p><h3>2D games</h3><ul><li><a href="/docs/render/2d-stage/">The 2D stage</a></li><li><a href="/docs/render/2d-movement/">2D running and jumping</a></li></ul><h3>3D scenes</h3><ul><li><a href="/docs/render/shaders/">Screen looks and color grades</a></li><li><a href="/docs/render/lighting/">Lighting setups</a></li><li><a href="/docs/render/16-bit-look/">The 16-bit look</a></li><li><a href="/docs/render/crowds/">Draw a crowd</a></li></ul><h3>HTML in the scene</h3><ul><li><a href="/docs/render/html-panels/">HTML panels in the scene</a></li><li><a href="/docs/render/html-panel-fallback/">When a panel can't draw</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/characters/">Characters</a></h2><p>Load models, skin them and play animation clips.</p><h3>Models</h3><ul><li><a href="/docs/characters/load-models/">Load a model</a></li><li><a href="/docs/characters/included-models/">Included models</a></li></ul><h3>Animation</h3><ul><li><a href="/docs/characters/clips/">Animation clips</a></li><li><a href="/docs/characters/skinning/">Bones and skinning</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/gameplay/">Gameplay</a></h2><p>Controls, game feel, saves and multiplayer.</p><h3>Game feel</h3><ul><li><a href="/docs/gameplay/juice/">Game feel</a></li><li><a href="/docs/gameplay/genre-loops/">Start from a genre</a></li></ul><h3>Controls</h3><ul><li><a href="/docs/gameplay/input/">Keyboard and gamepad</a></li><li><a href="/docs/gameplay/touch-controls/">Touch controls</a></li><li><a href="/docs/gameplay/tab-guard/">Stop accidental exits</a></li></ul><h3>Progress</h3><ul><li><a href="/docs/gameplay/saves/">Save the game</a></li><li><a href="/docs/gameplay/ranks-and-profiles/">Ranks, upgrades and profiles</a></li></ul><h3>Multiplayer</h3><ul><li><a href="/docs/gameplay/rooms/">Play together with a room code</a></li><li><a href="/docs/gameplay/replays/">Record and share a replay</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/audio/">Audio and Dialogue</a></h2><p>Effects, adaptive music, voices and scenes.</p><h3>Sound</h3><ul><li><a href="/docs/audio/sound-effects/">Sound effects</a></li><li><a href="/docs/audio/adaptive-music/">Music that follows the fight</a></li><li><a href="/docs/audio/synth-sounds/">Sounds with no files</a></li></ul><h3>Dialogue</h3><ul><li><a href="/docs/audio/dialogue-scenes/">Dialogue scenes and barks</a></li><li><a href="/docs/audio/voice-effects/">Radio and monster voices</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/art/">Art and Assets</a></h2><p>Turn paintings, models and recordings into game files.</p><h3>Art to game</h3><ul><li><a href="/docs/art/art-to-game/">Turn a painting into a game screen</a></li><li><a href="/docs/art/split-layers/">Split a painting into layers</a></li><li><a href="/docs/art/cut-and-pack/">Cut parts and pack them</a></li><li><a href="/docs/art/check-art/">Check every screen has art</a></li></ul><h3>3D assets</h3><ul><li><a href="/docs/art/make-models/">Make a 3D model</a></li><li><a href="/docs/art/textures/">Prepare textures</a></li></ul><h3>Packers</h3><ul><li><a href="/docs/art/levels/">Check a level</a></li><li><a href="/docs/art/animation-packs/">Pack animation clips</a></li><li><a href="/docs/art/audio-packs/">Pack sounds, voices and music</a></li><li><a href="/docs/art/ui-pack/">Pack and audit game UI</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/ship/">Ship It</a></h2><p>Loading screens, hosting, updates and desktop apps.</p><h3>Startup</h3><ul><li><a href="/docs/ship/loading-screen/">The loading screen</a></li><li><a href="/docs/ship/boot-cards/">The title cards</a></li></ul><h3>Release</h3><ul><li><a href="/docs/ship/hosting/">Put your game online</a></li><li><a href="/docs/ship/update-sdk/">Update the SDK</a></li><li><a href="/docs/ship/desktop-apps/">Make a desktop app</a></li></ul></section>
+<section class="card docs-card"><h2><a href="/docs/reference/">Reference</a></h2><p>Every command, every module and common questions.</p><h3>Look it up</h3><ul><li><a href="/docs/reference/commands/">Every command</a></li><li><a href="/docs/reference/sdk-modules/">SDK modules</a></li><li><a href="/docs/reference/faq/">Common questions</a></li></ul></section></div>
       </div>
-    </section>
-
-    <section class="prose-section">
-      <div class="docs-wrap docs-layout">
-
-        <aside class="docs-rail" aria-label="Documentation navigation">
-          <nav class="docs-toc" aria-label="On this page">
-            <h2 class="toc-heading">On This Page</h2>
-            <ol class="toc-list">
-              <li><a class="is-active" href="#architecture">01 &middot; Workspace &amp; Targets</a></li>
-              <li><a href="#wasm-abi">02 &middot; Zero-Import WASM ABI</a></li>
-              <li><a href="#particles">03 &middot; 8K Fire &amp; Smoke VFX</a></li>
-              <li><a href="#models">04 &middot; 3-Workflow 3D Asset Forge</a></li>
-              <li><a href="#shaders">05 &middot; Shaders, LUTs &amp; Audio</a></li>
-              <li><a href="#dialogue">06 &middot; Voiced Codec &amp; Voice DSP</a></li>
-              <li><a href="#systems">07 &middot; Profiles, Ranks &amp; AutoSave</a></li>
-              <li><a href="#v05-systems">08 &middot; v0.5 SDK, Music, Nav, Net &amp; Crowds</a></li>
-              <li><a href="#csp">09 &middot; Hosting, CSP &amp; Slices</a></li>
-              <li><a href="#art-to-game">10 &middot; Art to Game &amp; 2D Stage</a></li>
-              <li><a href="#faq">11 &middot; Engine FAQ</a></li>
-            </ol>
-          </nav>
-
-          <div class="rail-specs">
-            <span class="rail-specs-title">Kernel Snapshot</span>
-            <dl class="rail-dl">
-              <dt>Engine</dt><dd>Artery v0.8.0</dd>
-              <dt>Compiler</dt><dd>blood 0.0.23</dd>
-              <dt>WASM ABI</dt><dd>38 exports</dd>
-              <dt>Host Imports</dt><dd>0 ([])</dd>
-              <dt>SDK Lock</dt><dd>20 SHA-256 mods</dd>
-            </dl>
-            <a class="btn btn-primary btn-sm" href="/studio/">Launch 3D Studio &rarr;</a>
-          </div>
-        </aside>
-
-        <div class="docs-stack">
-
-          <article class="card" id="architecture">
-            <h2 class="section-title">1. Workspace Layout &amp; Build&nbsp;Targets</h2>
-            <p>
-              Artery compiles one pure-Bloodlang simulation and asset kernel (<code>artery_core</code>) to two targets: a native systems CLI (<code>artery</code>) and a <code>93.0 KB</code> zero-import browser WebAssembly module (<code>artery.wasm</code>) with bit-identical frame&nbsp;checksums.
-            </p>
-            <div class="table-shell" tabindex="0" role="region" aria-label="Workspace crates and runtime modules">
-              <table class="cmp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Module Path</th>
-                    <th scope="col">Crate / Layer</th>
-                    <th scope="col">What Lives Here</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="col-key"><code>core/src/math.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Q16.16 fixed-point arithmetic (<code>ONE = 65536</code>), 64-bit integer Newton <code>sqrt</code>, Bhaskara-refined 4096-step parabolic sine and cosine, xorshift32 PRNG, and 3-octave 2D FBM&nbsp;noise.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/arena.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Generational <code>HandlePool</code> (<code>Handle</code> index + generation counter) with O(1) free-list slot recycling that rejects stale entity handles and double&nbsp;frees.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/spatial.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Median-split AABB and triangle <code>BvhTree</code> with M&ouml;ller&ndash;Trumbore raycasting, <code>earcut_2d</code> concave polygon triangulation, and <code>extrude_poly_3d</code> runtime 3D cliff&nbsp;extrusion.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/particles.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Preallocated <code>8,192</code>-particle and <code>32</code>-emitter zero-GC solver: 3D curl-vortex turbulence, thermal buoyancy, spark ground bounce, damaged-unit smoke, and O(N) 16-bin depth radix&nbsp;sort.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/lut_sfx.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Five <code>16&times;16&times;16</code> 3D color-grading LUT generators (WebGL2 <code>RGBA8</code> + Adobe <code>.cube</code> export) and six <code>22,050 Hz</code> procedural PCM/RIFF WAV sound&nbsp;synthesizers.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/dialogue.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Deterministic zero-allocation branching <code>DialogueMachine</code> (conditional story flags, once-only latches, bark cooldowns) plus five <code>22,050 Hz</code> character codec voice-blip&nbsp;formants.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/nav_level.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Q16.16 <code>HeightField3D</code> 3D elevation ramps, walkable slope grade gates, <code>64&times;32</code> integer BFS obstacle-avoiding <code>NavFlowField</code>, and 3D tactical cover/trigger&nbsp;volumes.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>sdk/*.js</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>@artery/sdk</code></td>
-                    <td class="col-desc">Single-source 12-module browser runtime (<code>artery-sdk sync/check/init</code>) shared across Artery Studio and shipping games with SHA-256 drift&nbsp;verification.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>core/src/slices.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_core</code></td>
-                    <td class="col-desc">Deterministic 60&nbsp;Hz multi-slice host running Slice&nbsp;01 (<em>Sector 04 Overpass RTS</em>) and Slice&nbsp;02 (<em>Iron Canyon Tank Blitz</em>) with FNV-1a world state&nbsp;checksums.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>wasm/src/lib.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_wasm</code></td>
-                    <td class="col-desc"><code>wasm32-unknown-unknown</code> C-ABI cdylib (<code>93.0 KB</code>, <code>IMPORTS: []</code>) exporting 37 flat symbols for zero-copy WebGL2 and WebAudio&nbsp;views.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>cli/src/main.blood</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer"><code>artery_cli</code></td>
-                    <td class="col-desc">Native systems CLI binary (<code>artery status</code>, <code>artery verify</code>, <code>artery lut</code>, <code>artery sfx</code>, and <code>artery new</code>).</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>studio/</code></td>
-                    <td class="col-nowrap" data-label="Crate / Layer">7-Tab Workbench</td>
-                    <td class="col-desc">360&nbsp;px collapsible look-dev workbench and multi-pass WebGL2 renderer covering Shaders, Lighting, 8K FX, 3D Models, Audio, Dialogue, and Slices (<a href="/studio/">live at&nbsp;/studio/</a>).</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="docs-subgrid" aria-label="Asset baker pipelines and browser runtime modules">
-              <div class="docs-subcard">
-                <h3>Offline Asset Baker Suite (<code>pipelines/</code>)</h3>
-                <p>
-                  Go and headless Blender&nbsp;5.3 tools compile raw art into verified runtime budgets: <code>artery-tex-prep</code> (Voronoi UV edge-bleed + Sobel normals), <code>artery-sculpt-3d</code> (anatomical medial-axis SDF sculptor), <code>artery-rig-bake</code> + <code>model-ps2.mjs</code> (PS2 GLB &amp; topological joint weights), <code>artery-ui-pack</code>, <code>artery-dialogue-pack</code>, and&nbsp;<code>artery-sfx-pack</code>.
-                </p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Console Polish Runtime (<code>site/src/</code>)</h3>
-                <p>
-                  Shared zero-dependency browser modules drive Dual-Quaternion + 2-Bone Arm IK skinning (<code>artery-anim.js</code>), diegetic console HUD blades &amp; 3-pass hull collision (<code>artery-ui.js</code>), fixed-height Dual-Portrait CRT codec scenes (<code>artery-dialogue.js</code>), and Studio-Foley&nbsp;audio&nbsp;(<code>artery-audio.js</code>).
-                </p>
-              </div>
-            </div>
-
-            <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>just verify   # blood check + blood lint (0 findings) + blood test (7/7) + artery verify
-just build    # builds dist/artery (~/.local/bin/artery), studio/assets/artery.wasm, and site/
-just studio   # serves Artery Studio locally on port 4888</code></pre>
-          </article>
-
-          <article class="card" id="wasm-abi">
-            <h2 class="section-title">2. Zero-Import WebAssembly ABI &amp; Stride&nbsp;Contracts</h2>
-            <p>
-              <code>artery.wasm</code> builds with <code class="code-sig">--target wasm32-unknown-unknown --emit cdylib --release --opt s</code> and requires zero JavaScript host imports (<code class="code-sig">WebAssembly.instantiate(bytes, {})</code>). In Blood <code>0.0.23</code> on <code>wasm32</code>, 64-bit world handles cross into JavaScript as <code>BigInt</code> values, while slice buffers lower to <code>(ptr, len)</code> 32-bit byte&nbsp;offsets.
-            </p>
-            <div class="table-shell" tabindex="0" role="region" aria-label="WebAssembly exported ABI symbols and memory strides">
-              <table class="cmp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Exported Symbol</th>
-                    <th scope="col">WASM Signature</th>
-                    <th scope="col">Stride &amp; Behavior</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_create(seed, slice_id)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i32, i32) -&gt; i64</code></td>
-                    <td class="col-desc">Allocates an <code>EngineWorld</code> plus a pre-warmed 8K <code>ParticleSystem</code> on the Blood heap and returns its <code>BigInt</code> world&nbsp;handle.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>artery_step(h)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code>(i64) -&gt; void</code></td>
-                    <td class="col-desc">Advances one deterministic <code>1/60s</code> Q16.16 simulation tick covering AI targeting, bursts, projectiles, vehicle drift, and soft&nbsp;collision.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>artery_checksum(h)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code>(i64) -&gt; i32</code></td>
-                    <td class="col-desc">Computes the 32-bit FNV-1a world state hash, verified bit-identical to the native CLI (<code>1251120570</code> on RTS, <code>589454302</code> on&nbsp;Blitz).</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_copy_units(h, ptr, cap)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Packs <code>18 floats/unit</code> into linear memory (including 3D ramp elevation <code>y</code> &amp; tactical <code>coverPct</code>):<code class="code-stride">[id, team, kind, alive, x, z, yaw, turretYaw, hp, maxHp, animState, animT, recoil, flash, selected, targetIdx, y, coverPct]</code></td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_copy_projs(h, ptr, cap)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Packs <code>8 floats/projectile</code> for ballistic shells, tracers, and plasma&nbsp;bolts:<code class="code-stride">[kind, x, y, z, vx, vy, vz, lifeTicks]</code></td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_copy_events(h, ptr, cap)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Packs <code>8 floats/event</code> driving dynamic point lights, tracers, damage ticks, and spatial&nbsp;audio:<code class="code-stride">[kind, x0, y0, z0, x1, y1, z1, val]</code></td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_vfx_step(h, dt)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, f32) -&gt; void</code></td>
-                    <td class="col-desc">Steps active emitters, damaged-hull smoke, projectile trails, and up to <code>8,192</code> particles at monitor refresh rate without mutating gameplay&nbsp;RNG.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_vfx_pack(h, cx, cy, cz, ptr, cap)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, f32, f32, f32, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Executes an O(N) 16-bin camera-depth radix sort and writes <code>12 floats/particle</code> (<code>48 B</code>) ready for <code>gl.bufferSubData</code>.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_vfx_spawn_preset(h, id, x, y, z)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i64, i32, f32, f32, f32) -&gt; void</code></td>
-                    <td class="col-desc">Spawns any of the 8 built-in FX presets (<code>0</code> Ordnance Blast through <code>7</code> 6,000-Particle Stress Benchmark) at world <code>(x, y, z)</code>.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_fill_lut3d(preset, ptr, len)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i32, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Generates <code class="code-sig">16 &times; 16 &times; 16 &times; 4 = 16,384</code> RGBA floats directly in WASM memory for WebGL2 <code>texImage3D</code> upload.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_synth_sfx(id, ptr, len)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i32, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Synthesizes mono <code>22,050 Hz</code> <code>Float32</code> procedural combat waveforms into linear memory for instant WebAudio&nbsp;playback.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_synth_codec_blip(voice, ptr, len)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i32, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Synthesizes 5 character radio-codec voice formants (<code>132 Hz</code> Brass, <code>234 Hz</code> Intercom, <code>86 Hz</code> Overlord, <code>368 Hz</code> Coven, PTT&nbsp;Squelch).</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code class="code-sig">artery_extrude_poly(pts, n, y0, y1, uv, out, cap)</code></td>
-                    <td class="col-type col-span" data-label="WASM Signature"><code class="code-sig">(i32, i32, f32, f32, f32, i32, i32) -&gt; i32</code></td>
-                    <td class="col-desc">Triangulates 2D footprints via Earcut and extrudes 3D cliff/fortress&nbsp;geometry:<code class="code-stride">[px, py, pz, nx, ny, nz, u, v]</code></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="card" id="particles">
-            <h2 class="section-title">3. 8,192-Particle Fire, Volumetric Smoke &amp; Soft-Depth&nbsp;Pipeline</h2>
-            <p>
-              Browser particle systems typically stall in two places: JavaScript GC pauses from allocating particle objects, and fragment overdraw from evaluating multi-octave noise and point lights per pixel. Artery eliminates both&nbsp;bottlenecks:
-            </p>
-            <ul class="proof-asks" style="margin-top: 14px;">
-              <li><strong>Zero-GC Blood Pool + O(N) 16-Bin Radix Sort (<code>0.30 ms</code>):</strong> <code>ParticleSystem</code> preallocates <code>8,192</code> slots once at boot, recycles dead particles via O(1) swap-remove, and sorts volumetric smoke across 15 back-to-front depth bins (<code>0..14</code>) while reserving bin <code>15</code> for incandescent sparks and plasma&nbsp;cores.</li>
-              <li><strong>Boot-Baked 256&times;256 4-Channel Noise &amp; Normal Atlas:</strong> At startup, WebGL2 bakes one tileable <code>RGBA8</code> atlas where channel <code>R</code> holds 4-octave periodic FBM billow density, <code>G</code> holds 2-octave inverted Worley flame tongues, and <code>B, A</code> store puff surface&nbsp;normals.</li>
-              <li><strong>Per-Vertex Point-Light &amp; Mie Backscatter:</strong> Barrel fire lights, dynamic explosion flashes, distance fog, and sun Mie scattering evaluate per-vertex in <code>UBER_PART_VS</code> (4 vertices per quad instead of millions of overlapping pixels), cutting fragment shader work by over&nbsp;70%.</li>
-              <li><strong>Feedback-Free Soft Particles &amp; Unified Premultiplied Alpha:</strong> After opaque rigs render, <code>gl.blitFramebuffer</code> copies the scene depth buffer so billboards feather cleanly against asphalt and armor. One <code class="code-sig">gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)</code> instanced draw renders both Planck blackbody fire and 3D-lit dark&nbsp;smoke.</li>
-            </ul>
-            <div style="margin-top: 18px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?tab=fx&amp;fx=fx_napalm">Open Live 8K Fire &amp; Smoke Lab &rarr;</a>
-            </div>
-          </article>
-
-          <article class="card" id="models">
-            <h2 class="section-title">4. Three-Workflow 3D Asset Forge &amp; Topological IK&nbsp;Rigs</h2>
-            <p>
-              Naive high-poly AI decimation shreds UV charts into chalk-white triangles and melts hard-surface tank plates. Artery ships <code>pipelines/asset-forge.mjs</code> with three dedicated game-art workflows&mdash;<strong>Workflow&nbsp;1 (<code>rodin-quad</code>)</strong> via Replicate <code>hyper3d/rodin</code> Gen-2 Quad direct-bake for organic characters and monsters, <strong>Workflow&nbsp;2 (<code>trellis2-rebake</code>)</strong> via <code>fishwowater/trellis2</code> + Blender&nbsp;5.3 Cycles <code>SELECTED_TO_ACTIVE</code> cage rebaking, and <strong>Workflow&nbsp;3 (<code>hard-surface-baku</code>)</strong> via precision multi-material Blender&nbsp;5.3 CAD rigs for vehicles and weapons&mdash;audited by <code>check-geometry.mjs</code> for zero coplanar overlaps and zero split-normal&nbsp;shards:
-            </p>
-            <div class="table-shell" tabindex="0" role="region" aria-label="PS2 3D model triangle budgets and GPU skinning rigs">
-              <table class="cmp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Asset</th>
-                    <th scope="col">Source Pipeline</th>
-                    <th scope="col" class="num">Triangles</th>
-                    <th scope="col" class="num">GLB Size</th>
-                    <th scope="col">Topological Skinning &amp; IK Rig</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="col-key"><code>tank.glb</code> (M41 Bulldog)</td>
-                    <td class="col-span" data-label="Source Pipeline"><code>baku-m41-tank.js</code> Hard-Surface</td>
-                    <td class="num" data-label="Triangles">7,320</td>
-                    <td class="num" data-label="GLB Size">595 KB</td>
-                    <td class="col-desc"><code>uRigType=3</code>: Multi-material hull, 360&deg; welded turret yaw, 90mm breech recoil, and 3-pass elliptical hull&nbsp;collision.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>marine.glb</code> (Armored Rifleman)</td>
-                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
-                    <td class="num" data-label="Triangles">8,200</td>
-                    <td class="num" data-label="GLB Size">207 KB</td>
-                    <td class="col-desc"><code>uRigType=1</code>: Unarmed 35&deg; A-pose Quad direct-bake, topological Dual-Quaternion stride, and 2-Bone Arm&nbsp;IK.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>assault_rifle.glb</code> (SCAR-H)</td>
-                    <td class="col-span" data-label="Source Pipeline">Baku Blender 5.3 Hard-Surface</td>
-                    <td class="num" data-label="Triangles">2,824</td>
-                    <td class="num" data-label="GLB Size">324 KB</td>
-                    <td class="col-desc"><code>uRigType=4</code>: Locked to Marine right-hand grip socket with two-handed off-hand foregrip IK, bolt recoil, and AN/PEQ red&nbsp;laser.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>hellbrute.glb</code> (Minotaur)</td>
-                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
-                    <td class="num" data-label="Triangles">8,399</td>
-                    <td class="num" data-label="GLB Size">217 KB</td>
-                    <td class="col-desc"><code>uRigType=2</code>: Topological Dual-Quaternion torso twist, heavy cloven stomp, 2-stage overhead cleave arc, and pulsing magma&nbsp;veins.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>gore_stalker.glb</code> (Hellhound)</td>
-                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
-                    <td class="num" data-label="Triangles">6,799</td>
-                    <td class="num" data-label="GLB Size">200 KB</td>
-                    <td class="col-desc"><code>uRigType=6</code>: True 360&deg; quadruped predator with rotary gallop, articulated tail whip, and aerial pounce-bite&nbsp;lunge.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>demon_warlock.glb</code> (Caster)</td>
-                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
-                    <td class="num" data-label="Triangles">7,590</td>
-                    <td class="num" data-label="GLB Size">210 KB</td>
-                    <td class="col-desc"><code>uRigType=7</code>: Levitating occult hover, 2-tier billowing dark robes, and dual-arm Hellfire Bolt&nbsp;cast.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>arch_demon.glb</code> (Overlord)</td>
-                    <td class="col-span" data-label="Source Pipeline">Rodin Gen-2 Quad + 1024px UV</td>
-                    <td class="num" data-label="Triangles">8,761</td>
-                    <td class="num" data-label="GLB Size">246 KB</td>
-                    <td class="col-desc"><code>uRigType=8</code>: Articulated 3D dorsal bat-wings, armored boss stride, and dual-arm shockwave&nbsp;slam.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>hell_cleaver.glb</code> (Great-Axe)</td>
-                    <td class="col-span" data-label="Source Pipeline">Baku Blender 5.3 Profile Extrusion</td>
-                    <td class="num" data-label="Triangles">1,108</td>
-                    <td class="num" data-label="GLB Size">313 KB</td>
-                    <td class="col-desc"><code>uRigType=5</code>: Locked to Hellbrute right clawed fist socket across windup, overhead apex, and ground-impact&nbsp;cleave.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>military_bridge.glb</code> + Keeps</td>
-                    <td class="col-span" data-label="Source Pipeline"><code>baku-warbridge.js</code> (Blender 5.3)</td>
-                    <td class="num" data-label="Triangles">9,524</td>
-                    <td class="num" data-label="GLB Size">1.96 MB</td>
-                    <td class="col-desc"><code>uRigType=0</code>: Monumental <code>72m &times; 20.4m</code> 4-lane war bridge with <code>8m</code> recessed spawn tunnels (zero open-air&nbsp;pop-in).</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?tab=models&amp;model=marine">Open Look-Dev Hangar Turntable &rarr;</a>
-              <a class="btn btn-ghost btn-sm" href="/studio/?tab=models&amp;model=hellbrute&amp;wire=1">Inspect GPU Barycentric Wireframes</a>
-            </div>
-          </article>
-
-          <article class="card" id="shaders">
-            <h2 class="section-title">5. 10 Post-Process Shaders, 3D <code>.cube</code> LUTs &amp; Spatial&nbsp;Audio</h2>
-            <p>
-              Every frame executes a <code>2048&times;2048</code> PCF directional shadow pass, a scaled internal-resolution scene FBO (<code>0.40x</code> to <code>1.00x</code>), a quarter-res separable Gaussian halation bloom pass, and a final WebGL2 <code>sampler3D</code> composite with live split-screen <code>A/B Wipe</code>. For sound, <code>ArteryAudioDirector</code> pairs a mastered Studio-Foley Opus/MP3 spatial bank (distance rolloff, stereo pan, pitch variance, polyphony caps) with Blood's zero-import <code>22,050 Hz</code> WASM procedural&nbsp;synthesizer:
-            </p>
-            <div class="table-shell" tabindex="0" role="region" aria-label="10 post-process shader presets and 3D LUT tables">
-              <table class="cmp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Shader Preset</th>
-                    <th scope="col">Internal Res</th>
-                    <th scope="col">Blood 3D LUT</th>
-                    <th scope="col">Composite Techniques</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="col-key"><code>01</code> &middot; PS2 Golden Era</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Golden Halation</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.78x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 0 (Golden)</td>
-                    <td class="col-desc">Sub-pixel GS accumulation ghosting, warm halation bloom, and 4&times;4 ordered Bayer&nbsp;dither.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>02</code> &middot; Clean WebGL2</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Reference Baseline</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>1.00x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">Neutral</td>
-                    <td class="col-desc">Directional luma FXAA with neutral ACES-fitted filmic tone&nbsp;mapping.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>03</code> &middot; Bleach-Bypass</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Killzone Grit</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.90x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 1 (Silver)</td>
-                    <td class="col-desc">Edge chromatic aberration, high-contrast silver retention LUT, and animated 35mm&nbsp;grain.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>04</code> &middot; Tactical Cel-Ink</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Graphic Novel</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>1.00x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">Direct</td>
-                    <td class="col-desc">3-band toon diffuse quantization paired with linearized-depth and luma Sobel ink&nbsp;outlines.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>05</code> &middot; Retro 240p</td>
-                    <td class="col-nowrap" data-label="Shader Preset">PS1 Vertex-Dither</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.40x</code> Nearest</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">Direct</td>
-                    <td class="col-desc">Clip-space vertex grid snapping with 15-bit RGB555 ordered Bayer&nbsp;quantization.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>06</code> &middot; Sony PVM CRT</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Trinitron Broadcast</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.68x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 0 (Golden)</td>
-                    <td class="col-desc">Barrel screen curvature, RGB aperture-grille phosphor triads, and horizontal&nbsp;scanlines.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>07</code> &middot; Grimdark Hellfire</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Occult Contrast</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.95x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 2 (Hellfire)</td>
-                    <td class="col-desc">Cold moonlight steel shadows balanced against high-bloom molten magma&nbsp;reds.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>08</code> &middot; Valkyria Sketch</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Ink Cross-Hatch</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>1.00x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">Direct</td>
-                    <td class="col-desc">Warm parchment canvas tint with dual-angle shadow hatching and sepia contour&nbsp;ink.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>09</code> &middot; Blood &amp; Ember</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Selective Noir</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.96x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 3 (Noir)</td>
-                    <td class="col-desc">Crushed monochrome shadows isolating gunfire flashes, targeting lasers, and&nbsp;hellfire.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key"><code>10</code> &middot; Military NVG</td>
-                    <td class="col-nowrap" data-label="Shader Preset">Phosphor / Hot-FLIR</td>
-                    <td class="col-nowrap" data-label="Internal Res"><code>0.82x</code> Linear</td>
-                    <td class="col-nowrap" data-label="Blood 3D LUT">LUT 4 (NVG/FLIR)</td>
-                    <td class="col-desc">Phosphor-green night-vision tube vignette with white-hot thermal demon&nbsp;signatures.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="card" id="dialogue">
-            <h2 class="section-title">6. Voiced Console Dialogue &amp; Real-Time WebAudio Voice&nbsp;DSP</h2>
-            <p>
-              Great console games treat dialogue as diegetic radio and world audio rather than silent web text boxes. Artery pairs its Bloodlang branching state machine with a single-request actor voiceover atlas and real-time WebAudio Voice&nbsp;DSP:
-            </p>
-            <ul class="proof-asks" style="margin-top: 14px;">
-              <li><strong>Single-Request Multi-Actor Voiceover Atlas (<code>artery-dialogue-pack</code>):</strong> Synthesizes every scene node and live combat bark across character actors, masters loudness to <code>-15 LUFS</code>, and packs one dual-codec sprite sheet (<code>dialogue-vo.webm</code> Opus + <code>dialogue-vo.mp3</code> fallback) decoded once into an in-memory WebAudio <code>AudioBuffer</code> for <code>0.0 ms</code> seek&nbsp;latency.</li>
-              <li><strong>Five Real-Time Game-Design Voice DSP Chains (<code>ArteryVoiceFxChain</code>):</strong> Routes dry voiceovers live through <code>field_radio</code> (315&ndash;3480&nbsp;Hz bandpass + soft-clip drive + envelope-gated VHF carrier static + PTT mic squelch), <code>tank_intercom</code> (28&nbsp;ms steel turret hull convolver + dual-tone CVC Roger chirp), <code>abyssal_demon</code> (58&nbsp;Hz sub-harmonic ring-modulator + 0.78&nbsp;s obsidian cavern reverb), <code>occult_echo</code> (stereo quadrature LFO chorus + 165&nbsp;ms rift delay), or <code>clean_studio</code>, while driving the 6-bar CRT VU meters from live FFT&nbsp;spectrum.</li>
-              <li><strong>Sidechain Combat Ducking &amp; Fixed-Height Frustum Focus:</strong> Automatically ducks gunfire and ambience while commanders speak, paces typewriter reveal to spoken line duration, and locks the Dual-Portrait CRT plate to a constant height while centering the speaking 3D unit in the open&nbsp;viewport.</li>
-            </ul>
-            <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>artery-dialogue-pack --manifest pipelines/dialogue-manifest.json \
-  --ui-out site/assets/ui --audio-out site/assets/audio --js-out site/src/dialogue-data.js</code></pre>
-            <div style="margin-top: 18px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?tab=dialogue&amp;dialogue=studio_overpass_codec">Open Voiced Codec &rarr;</a>
-            </div>
-          </article>
-
-          <article class="card" id="systems">
-            <h2 class="section-title">7. Character Profiles, Progression &amp; FNV-1a&nbsp;Auto-Save</h2>
-            <p>
-              Every Artery game inherits a zero-dependency persistence and meta-progression layer (<code>artery-systems.js</code>) so new vertical slices start with full roster dossiers, military ranks, tech trees, and corruption-proof save&nbsp;files:
-            </p>
-            <ul class="proof-asks" style="margin-top: 14px;">
-              <li><strong>Character &amp; Unit Dossiers (<code>ArteryCharacterRegistry</code>):</strong> Binds voiced Commanders and 3D Combat Units to painted portrait frames, 3D turntable rigs, Voice DSP profiles (with 1-click voice audition), normalized combat stat bars, and persistent battlefield service&nbsp;records.</li>
-              <li><strong>Military Ranks, Armory Tech &amp; Medals (<code>ArteryProgressionSystem</code>):</strong> Tracks Commander XP across 6 ranks (<code>CPL</code> to <code>4-Star General</code>), awards War Stars (<code>&starf;</code>) and 8 Commendation Medals, and evaluates deterministic Armory Tech gameplay modifiers (ordnance scaling, slush-hopper starting credits, bastion armor, and HOLD clamp&nbsp;discounts).</li>
-              <li><strong>Checksummed Coalesced Auto-Save (<code>ArterySaveManager</code>):</strong> Wraps schema-versioned <code>v1</code> payloads in a 32-bit FNV-1a integrity envelope, coalesces rapid combat writes on a <code>320 ms</code> debounce, and flushes synchronously on <code>pagehide</code> and <code>visibilitychange</code> with JSON export/import and native confirmation&nbsp;reset.</li>
-            </ul>
-            <div style="margin-top: 18px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?tab=systems">Open Systems Lab &rarr;</a>
-            </div>
-          </article>
-
-          <article class="card" id="v05-systems">
-            <h2 class="section-title">8. Artery v0.5 Engine Systems: SDK, Clips, 3-Stem Music, NavMesh, Input, QR Netcode &amp; GPU&nbsp;Crowds</h2>
-            <p>
-              Artery v0.5 unifies every runtime subsystem into <code>sdk/</code> (verified via <code>artery-sdk check</code>) and adds seven engine-wide upgrades across both <a href="/studio/">Artery Studio</a> and <a href="https://leagueoflight.wynter.ai">League of&nbsp;Light</a>:
-            </p>
-            <div class="table-shell" tabindex="0" role="region" aria-label="Artery v0.5 runtime systems and CLI pipelines">
-              <table class="cmp-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Subsystem</th>
-                    <th scope="col">CLI / SDK Module</th>
-                    <th scope="col">Runtime Capability</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="col-key">Shared SDK &amp; Scaffolder</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-sdk</code> &middot; <code>artery init</code></td>
-                    <td class="col-desc">Single-source 12-module runtime with SHA-256 <code>sdk-lock.json</code> drift gating and 1-command Blood + WebGL2 workspace&nbsp;scaffolding.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">glTF Skin &amp; 9-Clip Mixer</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-clips.js</code> &middot; <code>artery-rig-pack</code></td>
-                    <td class="col-desc">Parses native glTF <code>JOINTS_0</code>/<code>WEIGHTS_0</code> &amp; <code>CUBICSPLINE</code> tracks, 9 combat clips (<code>Strafe</code>, <code>Combo</code>, <code>Dodge</code>, <code>Stagger</code>), 130&nbsp;ms DQ crossfades, and hit-stagger&nbsp;flinches.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">3-Stem Adaptive Music</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-music.js</code> &middot; <code>artery-music-pack</code></td>
-                    <td class="col-desc">Phase-locked 125.0&nbsp;BPM <code>explore</code>, <code>combat</code>, and <code>climax</code> WebAudio stem loops crossfaded by live battle tension with automatic 880&nbsp;Hz voice/menu&nbsp;ducking.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">3D Elevation &amp; Flow-Field</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>nav_level.blood</code> &middot; <code>artery-level-pack</code></td>
-                    <td class="col-desc">Deterministic Q16.16 <code>HeightField3D</code> ramps, walkable grade gates, <code>64&times;32</code> BFS obstacle-avoiding flow-field steering, and 3D tactical cover&nbsp;zones.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">Gamepad &amp; Twin-Stick HUD</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-input.js</code></td>
-                    <td class="col-desc">PS5 DualSense &amp; Xbox polling, dual-motor <code>vibrationActuator</code> haptics, floating mobile twin-stick vehicle deck, rebindable keys, and live HUD prompt&nbsp;glyphs.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">QR P2P Rooms &amp; Replays</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-net.js</code> &middot; <code>relay/worker.js</code></td>
-                    <td class="col-desc">4-letter Room Code + zero-dep ISO-18004 QR SVG, Cloudflare Hibernation DO + <code>BroadcastChannel</code> lockstep sync, and <code>&lt;4 KB</code> checksummed Base64URL&nbsp;replays.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">256-Unit GPU Crowds &amp; ORM</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-cull.js</code> &middot; <code>artery-tex-prep</code></td>
-                    <td class="col-desc">6-plane Gribb&ndash;Hartmann frustum culling, channel-packed <code>_orm.jpg</code> PBR maps, and <code>32&times;256</code> <code>RGBA32F</code> hardware-instanced DQ skinned crowds at 60&nbsp;FPS.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">HTML Panels in the Scene</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-html.js</code></td>
-                    <td class="col-desc">Draws a real page element (a form, text, links) on a quad in the WebGL2 scene with HTML-in-Canvas. It stays clickable, typeable and tabbable where it's drawn, and browsers without the API keep it as a flat&nbsp;overlay.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">Game Juice &amp; Forgiveness</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-juice.js</code></td>
-                    <td class="col-desc">Zero-GC <code>ArteryJuiceDirector</code>: 130&nbsp;ms platform coyote time, 1,350&nbsp;ms stealth detection grace, 150&nbsp;ms input ring-buffer, apex hang-time, corner-nudge, 3.2&deg; bullet magnetism, hit-stop, delayed trauma bar, and zero-scroll arcade rank&nbsp;medals.</td>
-                  </tr>
-                  <tr>
-                    <td class="col-key">RPG, FPS &amp; 2.5D Genre Loops</td>
-                    <td class="col-span" data-label="CLI / SDK Module"><code>artery-loops.js</code></td>
-                    <td class="col-desc">Drop-in <code>ArteryRpgLoop</code> (3-hit buffered cleave, i-frame dodge, relic boons), <code>ArteryFpsLoop</code> (1st-person helmet-cam, 3D viewmodel recoil, active reload), and <code>ArterySideScrollerLoop</code> (2.5D platforms, head-stomp&nbsp;bounces).</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="docs-subgrid" id="html-panels">
-              <div class="docs-subcard">
-                <h3>HTML Panels in the Scene&nbsp;(<code>artery-html.js</code>)</h3>
-                <p>
-                  <code>ArteryHtmlPanel</code> takes an element you already have on the page and draws it on a quad in the scene. It's still real DOM, so players click its buttons, type in its fields, select its text and tab through it right where it's drawn. The texture is allocated once and uploads again only when the element repaints, so an idle panel makes 0&nbsp;uploads.
-                </p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Fallback</h3>
-                <p>
-                  The panel needs HTML-in-Canvas (checked on Chrome&nbsp;159). In a browser without it, <code>panel.supported</code> is <code>false</code>, nothing is moved, and your element stays a normal overlay with the same markup. The same goes for an element bigger than one texture (<code>MAX_TEXTURE_SIZE</code>, counted in backing-store pixels) and for one the browser hasn't painted after 2&nbsp;seconds on screen: it's put back where it was as a normal overlay, and <code>panel.reason</code> reads <code>too-large</code> or&nbsp;<code>no-snapshot</code>.
-                </p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Hidden &amp; Out of View</h3>
-                <p>
-                  When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4&nbsp;corners are in front again. Hide the element with <code>hidden</code>, <code>display: none</code> or <code>visibility: hidden</code> and the next frame draws nothing. Show it and it's back. Two cases need a hand, because the browser raises no event for them: a stylesheet rule that sets <code>visibility: hidden</code> from state outside the element (a class on <code>body</code>, say), and a <code>visibility</code> transition with a delay. Call <code>panel.invalidate()</code> once the element is&nbsp;hidden.
-                </p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Lost WebGL Context</h3>
-                <p>
-                  A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and <code>panel.inScene</code> reads <code>false</code>. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your <code>webglcontextlost</code> handler calls <code>event.preventDefault()</code>. Skip that and the element just stays a working overlay. Pass <code>onChange(panel)</code> to hear when any of this happens, which is also how a render-on-demand host knows to draw again. That kind of host should keep drawing while <code>panel.state</code> is <code>pending</code>, because the 2&nbsp;seconds above are counted in frames you&nbsp;draw.
-                </p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Moving the Element Yourself</h3>
-                <p>
-                  Call <code>panel.dispose()</code> first. If other code takes the element out of the canvas anyway (your own flat mode, a framework re-ordering its nodes), the panel lets go of it. The element stays where it was put with its controls working, nothing is drawn any more, and <code>panel.reason</code> reads <code>detached</code>. Make a new <code>ArteryHtmlPanel</code> when it should go back into the&nbsp;scene.
-                </p>
-              </div>
-            </div>
-
-            <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
-
-const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
-const mvp = new Float32Array(16);
-
-// Without preventDefault() the browser never hands a lost context back.
-canvas.addEventListener('webglcontextlost', (event) =&gt; event.preventDefault());
-// Rebuild your own programs and buffers here. The panel rebuilds its own.
-canvas.addEventListener('webglcontextrestored', () =&gt; buildScene());
-
-function frame() {
-  requestAnimationFrame(frame);
-  if (gl.isContextLost()) return;  // the element is a plain overlay until the context is back
-  // view-projection, then x, y, z, yaw, width and height in world units
-  writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
-  panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
-  drawScene();
-  panel.draw();       // skips itself in the fallback and while the element is hidden
-}</code></pre>
-
-            <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px;">
-              <a class="btn btn-primary btn-sm" href="/studio/?crowd=1">Open 200-Unit Crowd Lab &rarr;</a>
-              <a class="btn btn-ghost btn-sm" href="/studio/?tab=audio">Open 3-Stem Music Lab</a>
-              <a class="btn btn-ghost btn-sm" href="/studio/lab/html-panel/">Open Field Terminal Lab</a>
-            </div>
-          </article>
-
-          <article class="card" id="csp">
-            <h2 class="section-title">9. Hosting, <code>_headers</code> CSP &amp; Adding Vertical&nbsp;Slices</h2>
-            <p>
-              Artery ships as static files on Cloudflare Pages with zero server runtime. Include <code>'wasm-unsafe-eval'</code> inside <code>script-src</code> so browsers compile <code>artery.wasm</code> under strict Content Security&nbsp;Policy:
-            </p>
-            <pre class="code-block" style="margin-top: 16px; border-radius: 12px; border: 1px solid var(--line);"><code>/*
-  X-Frame-Options: DENY
-  X-Content-Type-Options: nosniff
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://stats.wynter.ai https://wynter.ai; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://wynter.ai; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://wynter.ai https://dl.wynter.ai https: data:; connect-src 'self' https://stats.wynter.ai https://wynter.ai</code></pre>
-            <p style="margin-top: 14px;">
-              To prototype a new game on the same stack, scaffold a slice manifest with <code class="code-sig">artery new &lt;slug&gt; "Title"</code>, register its tick loop inside <code>core/src/slices.blood</code>, run <code>just build</code>, and inspect every shader, light rig, audio cue, and FX preset live in <a href="/studio/">Artery&nbsp;Studio</a>.
-            </p>
-          </article>
-
-          <article class="card" id="art-to-game">
-            <h2 class="section-title">10. Art to Game &amp; the 2D&nbsp;Stage</h2>
-            <p>
-              Paint a whole screen, split it into aligned layers, then play it. The same kit feeds a 2D scene or the HUD, popups and characters of a 3D game. <a href="/#art-to-game">Try the pier scene</a> on the&nbsp;homepage.
-            </p>
-            <div class="docs-subgrid">
-              <div class="docs-subcard">
-                <h3>Split a Painting</h3>
-                <p>Run <code>artery-art layers</code>. Name each layer in <code>_PLANS/game-art.json</code>. Nano Banana&nbsp;3 returns a filled-in background and up to five clear layers over it. It uses <code>GEMINI_API_KEY</code>, or <code>REPLICATE_API_TOKEN</code> when Gemini has no&nbsp;credit.</p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Check the Match</h3>
-                <p>Each layer is measured against the painting. Small drift gets corrected. A layer that was redrawn is turned away, and the next run only pays for the ones still&nbsp;missing.</p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Pack It</h3>
-                <p>Run <code>artery-art pack</code>. Layers are trimmed, saved as hashed WebP and listed in <code>SCENES</code> with their position and depth. A part with <code>"layer": "title/ward"</code> is lifted straight out of a layer for&nbsp;free.</p>
-              </div>
-              <div class="docs-subcard">
-                <h3>Play It in&nbsp;2D</h3>
-                <p><code>ArteryStage2D</code> draws layers with parallax, sprite poses and a following camera in one WebGL2 batch. <code>ArteryWalker2D</code> adds platforms with coyote time and buffered&nbsp;jumps.</p>
-              </div>
-            </div>
-            <p>
-              Start a 2D game with <code>--2d</code>. It opens as a running platformer with plain boxes, ready for your&nbsp;layers:
-            </p>
-            <pre class="code-block" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code>artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d</code></pre>
-          </article>
-
-          <article class="card" id="faq">
-            <h2 class="section-title">11. Frequently Asked&nbsp;Questions</h2>
-            <div class="faq-grid">
-              <div class="faq-item">
-                <h3>Why does artery.wasm have zero imports?</h3>
-                <p>Every math routine, PRNG, curl-noise field, 3D LUT curve, and 22.05&nbsp;kHz audio waveform runs in pure Bloodlang without <code>libm</code> or JS host callbacks, so <code class="code-sig">WebAssembly.<wbr>instantiate(bytes, {})</code> boots&nbsp;anywhere.</p>
-              </div>
-              <div class="faq-item">
-                <h3>How do dark smoke and bright fire share 1 draw call?</h3>
-                <p>Blood sorts particles in O(N) into 16 depth and emission bins and draws them with Premultiplied Alpha (<code class="code-sig">ONE, ONE_MINUS_SRC_ALPHA</code>). Hot flames output near-zero alpha for additive glow and gain soot opacity as they&nbsp;cool.</p>
-              </div>
-              <div class="faq-item">
-                <h3>Does particle refresh rate affect deterministic replay?</h3>
-                <p>No. Gameplay simulation runs on a strict 60&nbsp;Hz Q16.16 fixed-point loop with its own PRNG, while <code>ParticleSystem</code> uses an isolated visual PRNG that steps smoothly at 60&ndash;144&nbsp;Hz.</p>
-              </div>
-              <div class="faq-item">
-                <h3>How do I export shader, lighting, and FX presets?</h3>
-                <p>Dial in any post-process shader, lighting rig, 8K particle tunable, or Look-Dev Hangar turntable view inside Artery Studio, then click <strong>Copy Preset JSON</strong> to paste those exact values into your&nbsp;game.</p>
-              </div>
-            </div>
-          </article>
-
-        </div>
-      </div>
-    </section>
+    </div>
   </main>
 
   <div class="ecosystem-band">
@@ -751,6 +117,6 @@ function frame() {
       </nav>
     </div>
   </footer>
-  <script defer src="/assets/artery-2b34eb5911.js"></script>
+  <script defer src="/assets/artery-ed5ff82d6a.js"></script>
 </body>
 </html>

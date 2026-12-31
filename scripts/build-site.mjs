@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDocs } from './build-docs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -68,7 +69,7 @@ fs.writeFileSync(path.join(assetsDir, jsName), jsBuf);
 const htmlRelPaths = [
   'index.html',
   '404.html',
-  'docs/index.html',
+  ...buildDocs(rootDir),
   'terms/index.html',
   'privacy/index.html',
 ];

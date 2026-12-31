@@ -6,7 +6,7 @@
 
 **Artery** is a Bloodlang 2D and 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
 
-Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, an **8,192-particle zero-GC curl-vortex fire/smoke/sparks solver**, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `93.0 KB` WebAssembly module (`artery.wasm`)** and a **native CLI (`artery`)** with bit-identical simulation checksums.
+Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, an **8,192-particle zero-GC curl-vortex fire/smoke/sparks solver**, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `106 KB` WebAssembly module (`artery.wasm`)** and a **native CLI (`artery`)** with bit-identical simulation checksums.
 
 ## Architecture & Six Engine Pipelines
 
@@ -15,13 +15,16 @@ Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D poly
 | `core/` (`artery_core`) | Q16.16 deterministic math & trig LUT (`math.blood`), generational `HandlePool` (`arena.blood`), triangle/AABB `BVH` raycasting & Earcut 2D→3D polygon mesh extrusion (`spatial.blood`), **8,192-particle zero-GC curl-vortex & O(N) 16-bin radix depth solver (`particles.blood`)**, 16×16×16 `.cube` 3D LUTs & 22.05 kHz procedural PCM/WAV SFX synthesizer (`lut_sfx.blood`), **branching dialogue state machine & 5-archetype character codec voice-blip PCM synthesizer (`dialogue.blood`)**, and multi-slice 60 Hz game host (`slices.blood`). |
 | `wasm/` (`artery_wasm`) | Zero-import flat C/WASM ABI (`wasm32-unknown-unknown`, `IMPORTS: []`) driving WebGL2 and WebAudio via preallocated `Float32Array` snapshots with zero per-frame GC (`~0.30 ms` for 4,000+ particles). |
 | `cli/` (`artery`) | Native Blood systems CLI (`artery status`, `artery verify`, `artery lut`, `artery sfx`, `artery new`). |
-| `pipelines/` | **9-Pipeline Game Polish Stack:** (1) `artery-tex-prep` (Go Voronoi edge-bleed UV albedo + multi-scale Sobel normal map + exact silhouette `bbox`), (2) `artery-sculpt-3d` (Go zero-API anatomical medial-axis SDF 3D sculptor for beasts, casters & 3D dorsal-winged bosses) + `model-ps2.mjs` (Replicate Trellis / Hunyuan3D + headless Blender 5.3 `baku` PS2 decimation & QA preview), (3) `baku-warbridge.js` (monumental `72m × 20.4m` 4-lane war bridge & recessed-tunnel fortresses with zero open-air pop-in), (4) `site/src/artery-anim.js` (9-rig GPU procedural skeletal animation + 24-facet textured 3D cylindrical casino drums), (5) `artery-ui-pack --audit` + `site/src/artery-ui.js` (Zero-Web-UI console polygon blades, 4-lane CRT radar, `ArteryCutsceneDirector`, and `resolveActorHullCollisions`), (6) **`artery-dialogue-pack` + `site/src/artery-dialogue.js` (1-request WebP portrait strip packer, static DAG dialogue graph & console copy budget verifier, dual-portrait CRT codec choices, and non-blocking tactical radio barks)**, and (7) `artery-sfx-pack` + `artery-vo-pack` + `site/src/artery-audio.js` (warm-EQ Howler spatial WebAudio foley + ElevenLabs acted character voiceovers). |
+| `pipelines/` | **9-Pipeline Game Polish Stack:** (1) `artery-tex-prep` (Go Voronoi edge-bleed UV albedo + multi-scale Sobel normal map + exact silhouette `bbox`), (2) `artery-sculpt-3d` (Go zero-API anatomical medial-axis SDF 3D sculptor for beasts, casters & 3D dorsal-winged bosses) + `model-ps2.mjs` (Replicate Trellis / Hunyuan3D + headless Blender 5.3 `baku` PS2 decimation & QA preview), (3) `baku-warbridge.js` (monumental `72m × 20.4m` 4-lane war bridge & recessed-tunnel fortresses with zero open-air pop-in), (4) `sdk/artery-anim.js` (9-rig GPU procedural skeletal animation + 24-facet textured 3D cylindrical casino drums), (5) `artery-ui-pack --audit` (emblem and texture atlas packer, plus a check that keeps web-page chrome out of game screens), (6) **`artery-dialogue-pack` + `sdk/artery-dialogue.js` (1-request WebP portrait strip packer, static DAG dialogue graph & console copy budget verifier, dual-portrait CRT codec choices, and non-blocking tactical radio barks)**, and (7) `artery-sfx-pack` + `artery-vo-pack` + `sdk/artery-audio.js` (warm-EQ Howler spatial WebAudio foley + ElevenLabs acted character voiceovers). |
 | `studio/` | Browser WebGL2 look-dev workbench (**Artery Studio**) with live FPS / `1% low` / particle-count / draw-call / triangle HUD, 10 Shader + Blood 3D LUT presets (`A/B Wipe` + `Like`/`Skip`), 5 Lighting Rigs, **8 Fire/Smoke/Particle FX presets & 6K stress benchmark** (GPU-baked 4-channel FBM+Worley+Normal atlas, soft-depth fade, premultiplied blackbody fire → 3D-lit smoke, and velocity-stretched ballistic sparks in 1 instanced draw call), 360° 3D Model + Wireframe Turntable, Blood PCM Soundboard, and Vertical Slice switching. |
 
 ## Playable Vertical Slices Included
 
 1. **`01 · Sector 04 Overpass` (`overpass_rts`)** — Command & Conquer combined-arms lane micro: `1 M41 Bulldog Light Tank` + `3 SCAR-H Armored Marines` (with AN/PEQ red targeting lasers) vs `4 Molten-Axe Hellbrutes` across a burning military overpass (`1/2/3` squad select, drag box-select, right-click kite/focus, `Q` HE airstrike).
 2. **`02 · Iron Canyon Blitz` (`canyon_blitz`)** — Direct 3rd-person PS2 armored tank action inside a basalt canyon extruded at boot by `artery.wasm` (`WASD` throttle/steer, `Shift` turbine nitro drift, `360°` mouse-aimed 90mm cannon, `Q` artillery salvo).
+3. **`03 · Obsidian Rift`** — Action RPG: 3-hit combo, dodge and nova.
+4. **`04 · Bridge Breach`** — First-person shooter: reload, grenades and drag to look.
+5. **`05 · Gorge Runner`** — Side-scroller: run, jump, shoot and slam.
 
 ## Concept Art to Game Screen
 
@@ -42,6 +45,10 @@ The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md)
 ## 2D Games
 
 `sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage. Start your own with `artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d`.
+
+## Docs
+
+The docs at [artery.wynter.ai/docs](https://artery.wynter.ai/docs/) are the markdown files in `docs/`. `docs/nav.json` sets their categories and order. Edit an article, run `just site`, then `just verify`, which fails when a WASM export, SDK file or tool isn't covered or a link is broken.
 
 ## Quick Start
 

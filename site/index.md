@@ -4,10 +4,13 @@ Artery’s Bloodlang core runs as WebAssembly with zero imports. [Try the 93 KB 
 
 [Play in Studio](https://artery.wynter.ai/studio/) · [Engine docs](https://artery.wynter.ai/docs/) · [Engine summary](https://artery.wynter.ai/llms.txt)
 
-## Two playable vertical slices
+## Five playable vertical slices
 
 - [Sector 04 Overpass](https://artery.wynter.ai/studio/?slice=0) puts you in command of a Bulldog tank and three marines. Pick a squad with 1, 2 or 3. Press Q to fire three high-explosive shells.
 - [Iron Canyon Blitz](https://artery.wynter.ai/studio/?slice=1) puts you behind the wheel. Drive with WASD, boost with Shift and aim the 90 mm cannon with the mouse.
+- [Obsidian Rift](https://artery.wynter.ai/studio/?slice=2) is an action RPG. Click for a 3-hit combo, dodge with Shift and press Q for a nova.
+- [Bridge Breach](https://artery.wynter.ai/studio/?slice=3) is a first-person shooter. Drag to look, click to fire and press Q for a grenade.
+- [Gorge Runner](https://artery.wynter.ai/studio/?slice=4) is a side-scroller. Run with A and D, jump with W and press Q to slam.
 
 ## Try the engine
 
@@ -17,7 +20,7 @@ Artery’s Bloodlang core runs as WebAssembly with zero imports. [Try the 93 KB 
 - [Sound effects](https://artery.wynter.ai/studio/?tab=audio) include procedural 22.05 kHz PCM samples. Export a cannon shot with `artery sfx 1 dist/cannon-90mm.wav`.
 - [Branching dialogue](https://artery.wynter.ai/studio/?tab=dialogue&dialogue=studio_overpass_codec) pairs radio portraits with animated text and synthesized voice blips.
 
-Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-identical simulation checksums in matching browser and native builds. The homepage runs the 93 KB reference core. Studio runs the current build.
+Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-identical simulation checksums in matching browser and native builds. The homepage runs the 93 KB reference core. Studio runs the current 106 KB build.
 
 ## Art to game
 

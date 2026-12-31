@@ -1,177 +1,2011 @@
-# Artery Engine & 6-Pipeline Technical Reference
+# Artery Docs
 
-Complete architecture, zero-import `wasm32` ABI, 8,192-particle fire and volumetric smoke solver, Baku Blender 5.3 PS2 GLB model budget, 3D `.cube` LUT pipeline, and CLI reference for Artery (`https://artery.wynter.ai`).
+Every article in one file. Read them one at a time at https://artery.wynter.ai/docs/.
 
-## 1. Workspace Layout & Build Targets
+# Get Started
 
-| Path | Crate / Layer | Responsibility |
-| --- | --- | --- |
-| `core/src/math.blood` | `artery_core` | Q16.16 fixed-point math (`ONE = 65536`), 64-bit integer Newton `sqrt`, 4096-step parabolic `sin`/`cos`, xorshift32 PRNG, 3-octave 2D FBM noise |
-| `core/src/arena.blood` | `artery_core` | Generational `HandlePool` (`Handle { index, gen }`) with O(1) free-list recycling and stale-handle rejection |
-| `core/src/spatial.blood` | `artery_core` | Median-split AABB/triangle `BvhTree` with Moller-Trumbore raycasting, `earcut_2d` polygon triangulation, `extrude_poly_3d` runtime mesh builder |
-| `core/src/particles.blood` | `artery_core` | Preallocated 8,192-particle & 32-emitter zero-GC solver, 3D curl turbulence, spark bounce, O(N) 16-bin camera-depth radix sort |
-| `core/src/lut_sfx.blood` | `artery_core` | Five `16x16x16` `.cube` 3D LUT generators (WebGL2 `RGBA8` + Adobe `.cube` text) and six 22,050 Hz procedural PCM/RIFF WAV game sound synthesizers |
-| `core/src/dialogue.blood` | `artery_core` | Deterministic zero-allocation branching `DialogueMachine` (flag conditions, once-only latches, bark cooldowns, state checksum) + 5-archetype 22,050 Hz character codec voice-blip PCM synthesizer |
-| `core/src/slices.blood` | `artery_core` | Deterministic 60 Hz multi-slice host running Slice 01 (`Sector 04 Overpass RTS`) and Slice 02 (`Iron Canyon Tank Blitz`) with FNV-1a world state checksums |
-| `wasm/src/lib.blood` | `artery_wasm` | `wasm32-unknown-unknown` C-ABI cdylib (`IMPORTS: []`) exporting 37 symbols for zero-copy WebGL2 and WebAudio integration |
-| `cli/src/main.blood` | `artery_cli` | Native CLI binary (`artery status`, `verify`, `lut`, `sfx`, `new`) |
-| `pipelines/` | Asset Pipelines | **`artery-art` (concept art to game screen: paints the screen, recreates each HUD plate, popup, icon, character and background as a transparent layer, packs a 9-sliced WebP kit, and fails the build on any screen with no concept)**, `artery-tex-prep` (Go UV edge-bleed + Sobel normal baker), `artery-sculpt-3d` (Go anatomical medial-axis 3D SDF sculptor), `model-ps2.mjs` + `baku-warbridge.js` (Blender 5.3 PS2 character, monster & 72m 4-lane war-bridge baker), `artery-ui-pack --audit` (Zero-Web-UI console chrome packer & linter), `artery-dialogue-pack` (WebP portrait strip & static DAG dialogue compiler), `artery-sfx-pack` & `artery-vo-pack` |
-| `site/src/` | Reusable Runtime | `artery-anim.js` (9-rig GPU procedural skeletal skinning + 24-facet textured 3D casino drums), `artery-ui.js` (diegetic console chrome, 4-lane radar, `ArteryCutsceneDirector`, `resolveActorHullCollisions`), `artery-dialogue.js` (`ArteryDialogueDirector` dual-portrait codec & live combat barks), `artery-audio.js` (`ArteryAudioDirector`) |
-| `studio/` | WebGL2 Workbench | 7-tab pipeline look-dev UI + multi-pass WebGL2 renderer (live at `/studio/`) |
+Set up Artery, start a game and open Studio.
 
-### Build Commands
+## Set up Artery
+
+Build the tools and check that the engine works on your machine.
+
+You need Blood 0.0.23, Go, Node and `just`. The audio packers also need `ffmpeg`, and the image tools need ImageMagick. Skip those two until you pack assets.
+
+### Build the tools
 
 ```sh
-just verify   # blood check + blood lint (0 findings) + blood test (7/7) + artery verify
-just build    # builds dist/artery (~/.local/bin/artery), studio/assets/artery.wasm, and site/
-just studio   # serves Artery Studio locally on port 4888
+just pipelines   # the Go tools, into dist/
+just build       # the tools, the native CLI, artery.wasm and this site
 ```
 
-## 2. Zero-Import WebAssembly ABI (`artery.wasm`)
+`just build` also copies the `artery` command to `~/.local/bin`.
 
-`artery.wasm` compiles with `--target wasm32-unknown-unknown --emit cdylib --release --opt s` and requires **zero** JavaScript host imports (`WebAssembly.instantiate(bytes, {})`). `u64` world handles cross the boundary as JavaScript `BigInt` values, while slice parameters lower to `(ptr: i32, len: i32)`.
+### Check it works
 
-| Exported Symbol | WASM Signature | Stride / Behavior |
+```sh
+just verify
+```
+
+This type checks and tests the Blood core, replays two fixed battles, checks the SDK copies, and runs the geometry, HTML panel, art and 2D tests. If it passes, you're ready to [start a game](https://artery.wynter.ai/docs/start/new-game/).
+
+## Start a new game
+
+One command gives you a workspace with the SDK, a build file and an art catalog.
+
+```sh
+artery-sdk init --dir ./my-game --slug my-game --title "My Game"
+```
+
+Making a 2D game? Add `--2d` and it starts as a running platformer with plain boxes, ready for your art.
+
+```sh
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+```
+
+Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it.
+
+### What you get
+
+| Path | What it's for |
+| --- | --- |
+| `core/` | Your game rules in Blood |
+| `wasm/` | The browser build of those rules |
+| `cli/` | A native build, for tests |
+| `site/index.html` | The page your game runs on |
+| `site/src/` | The Artery SDK, copied in and checked by hash |
+| `site/src/main.js` | The playable 2D starter, only with `--2d` |
+| `_PLANS/game-art.json` | The [art catalog](https://artery.wynter.ai/docs/art/art-to-game/) |
+| `justfile` | `test`, `verify`, `sync-sdk`, `art` and `art-check` |
+
+### Run it
+
+Serve `site/` with any static server. Don't open the file directly, because browsers block modules and WebAssembly from `file://`.
+
+```sh
+python3 -m http.server 4900 --directory site
+```
+
+### What to change first
+
+- **2D:** edit the `platforms` list in `site/src/main.js`, then read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
+- **3D:** start from the closest [genre loop](https://artery.wynter.ai/docs/gameplay/genre-loops/).
+
+Leave the SDK files alone. Your next sync overwrites them.
+
+## How it fits together
+
+Blood runs the rules, JavaScript draws and plays them, and offline tools make the files.
+
+An Artery game has three parts. You can use one without the others.
+
+| Part | Where | What it does |
 | --- | --- | --- |
-| `artery_create(seed, slice_id)` | `(i32, i32) -> i64` | Allocates an `EngineWorld` + pre-warmed 8K `ParticleSystem` on the Blood heap and returns its `BigInt` handle |
-| `artery_step(h)` | `(i64) -> void` | Advances one deterministic `1/60s` Q16.16 simulation tick (AI targeting, bursts, projectiles, vehicle drift, soft collision) |
-| `artery_checksum(h)` | `(i64) -> i32` | Returns deterministic 32-bit FNV-1a world hash (`1251120570` on RTS, `589454302` on Blitz) |
-| `artery_copy_units(h, ptr, cap)` | `(i64, i32, i32) -> i32` | Writes `16 floats/unit`: `[id, team, kind, alive, x, z, yaw, turretYaw, hp, maxHp, animState, animT, recoil, flash, selected, targetIdx]` |
-| `artery_copy_projs(h, ptr, cap)` | `(i64, i32, i32) -> i32` | Writes `8 floats/projectile`: `[kind, x, y, z, vx, vy, vz, lifeTicks]` |
-| `artery_copy_events(h, ptr, cap)` | `(i64, i32, i32) -> i32` | Writes `8 floats/event`: `[kind, x0, y0, z0, x1, y1, z1, val]` for dynamic lights, tracers, damage popups, and WebAudio triggers |
-| `artery_vfx_step(h, dt)` | `(i64, f32) -> void` | Steps emitters, damaged-tank smoke/fire, projectile trails, and up to `8,192` particles at variable display refresh rate without altering gameplay RNG |
-| `artery_vfx_pack(h, cx, cy, cz, ptr, cap)` | `(i64, f32, f32, f32, i32, i32) -> i32` | Runs O(N) 16-bin camera-depth radix sort and writes `12 floats/particle` (`48 B`) ready for `gl.bufferSubData` |
-| `artery_vfx_spawn_preset(h, id, x, y, z)` | `(i64, i32, f32, f32, f32) -> void` | Spawns any of the 8 built-in FX presets (`0` Ordnance Blast .. `7` 6,000-Particle Benchmark) at world `(x, y, z)` |
-| `artery_fill_lut3d(preset, ptr, len)` | `(i32, i32, i32) -> i32` | Fills `16 x 16 x 16 x 4 = 16,384` RGBA floats for WebGL2 `texImage3D(TEXTURE_3D)` |
-| `artery_synth_sfx(id, ptr, len)` | `(i32, i32, i32) -> i32` | Synthesizes mono `22,050 Hz` `Float32` PCM audio directly into linear memory for WebAudio `AudioBuffer` |
-| `artery_synth_codec_blip(voice, ptr, len)` | `(i32, i32, i32) -> i32` | Synthesizes 5 distinct `22,050 Hz` character voice-blip & radio-squelch formants (`Command Brass`, `Tank Intercom`, `Hell Overlord`, `Arcane Coven`, `PTT Squelch`) |
-| `artery_extrude_poly(...)` | `(i32, i32, f32, f32, f32, i32, i32) -> i32` | Triangulates any 2D polygon via Earcut and extrudes a 3D mesh (`[px,py,pz, nx,ny,nz, u,v]` per vertex) |
+| Core | `core/`, `wasm/`, `cli/` | Rules, physics, particles and sound synthesis in Blood |
+| SDK | `sdk/` | Browser modules for drawing, sound, input, saves and dialogue |
+| Tools | `pipelines/` | Turn paintings, models and recordings into game files |
 
-## 3. 8,192-Particle Fire, Volumetric Smoke & Soft-Depth Pipeline
+### The core
 
-1. **Zero-GC Blood Pool + O(N) 16-Bin Radix Sort (`0.30 ms`):** `ParticleSystem` preallocates `8,192` slots once at boot, expires dead particles via O(1) swap-remove, and buckets volumetric smoke into 15 back-to-front camera-distance bins (`0..14`) while placing incandescent sparks, embers, and plasma cores in bin `15`.
-2. **Boot-Baked 256x256 4-Channel Noise & Normal Atlas:** On startup, WebGL2 bakes one tileable `RGBA8` texture where `R` stores 4-octave periodic FBM billow density, `G` stores 2-octave inverted Worley cellular flame tongues, and `B,A` store finite-difference puff surface normals.
-3. **Per-Vertex Point-Light & Mie Evaluation:** Barrel fire lights, dynamic explosion flashes, distance fog, and sun Mie backscatter evaluate per-vertex in `UBER_PART_VS` (4 vertices per quad instead of millions of overlapping pixels), cutting fragment shader cost by over 70%.
-4. **Feedback-Free Soft Particles & Unified Premultiplied Alpha:** After opaque rigs render, `gl.blitFramebuffer` copies `DEPTH_BUFFER_BIT` into `sceneDepthCopyTex` so particles fade smoothly near asphalt, barriers, and armor. One `gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)` instanced draw call renders both glowing Planck blackbody fire and 3D-lit dark cauliflower smoke.
+The same Blood code builds two ways: `artery.wasm` for browsers and `artery` for the terminal. Both give the same result for the same input, so a battle you test natively plays the same in a browser.
 
-## 4. AI Sculpt -> Baku Blender 5.3 PS2 3D Model & Weapon Pipeline
+| File | What's in it |
+| --- | --- |
+| `core/src/math.blood` | Fixed-point math, trig, random numbers and noise |
+| `core/src/arena.blood` | Entity handles that notice when they're stale |
+| `core/src/spatial.blood` | Ray casts and turning 2D shapes into 3D meshes |
+| `core/src/nav_level.blood` | Ramps, pathfinding, cover and trigger zones |
+| `core/src/particles.blood` | Fire, smoke and sparks |
+| `core/src/lut_sfx.blood` | Color grades and synthesized effects |
+| `core/src/dialogue.blood` | Branching dialogue state |
+| `core/src/slices.blood` | The two Blood battles you can play in Studio |
 
-| Asset | Source Pipeline | Triangles | GLB Size | GPU Vertex Skinning Rig |
-| --- | --- | --- | --- | --- |
-| `tank.glb` (M41 Bulldog) | Hunyuan3D-2.1 -> Baku Weld + Box UV | 3,800 | 365.8 KB | `uRigType=3`: 360-deg independent turret yaw + 90mm barrel slide + suspension rock + 3-pass elliptical hull collision |
-| `marine.glb` (Armored Rifleman) | Hunyuan3D-2.1 -> `artery-rig-bake` | 3,643 | 224.2 KB | `uRigType=1`: Topological Dual-Quaternion leg/spine weights, 2-joint hip + trailing-knee sprint, crouched burst-fire stance, and 2-Bone Analytical Arm IK |
-| `assault_rifle.glb` (SCAR-H/M203) | Baku Blender 5.3 Hard-Surface | 1,952 | 260.6 KB | `uRigType=4`: Locked to Marine right-hand grip socket with two-handed off-hand foregrip IK, bolt recoil, and AN/PEQ red laser |
-| `hellbrute.glb` (Armored Minotaur) | Hunyuan3D-2.1 -> `artery-rig-bake` | 4,198 | 244.4 KB | `uRigType=2`: Topological Dual-Quaternion torso twist, heavy cloven stomp, overhead 2-stage great-axe cleave, pulsing magma veins |
-| `gore_stalker.glb` (Hellhound Beast) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,200 | 118.0 KB | `uRigType=6`: Predatory bounding gallop, spine coil/extension, ferocious aerial pounce-bite lunge |
-| `demon_warlock.glb` (Abyssal Caster) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 3,500 | 125.0 KB | `uRigType=7`: Levitating occult hover, sinusoidal billowing dark robes, dual-arm Hellfire Bolt cast |
-| `arch_demon.glb` (Winged Overlord) | `artery-tex-prep` + `artery-sculpt-3d` -> Baku 5.3 | 4,400 | 160.0 KB | `uRigType=8`: True 3D beating dorsal bat-wings (`3.62m` span), cloven boss stride, dual-arm shockwave slam |
-| `hell_cleaver.glb` (2.05m Great-Axe) | Baku Blender 5.3 Profile Extrusion | 972 | 243.0 KB | `uRigType=5`: Locked to Hellbrute right clawed fist through full windup and down-cleave arc |
-| `military_bridge.glb` + Fortresses | `baku-warbridge.js` (Blender 5.3) | 9,480 | 1.96 MB | `uRigType=0`: Monumental `72m x 20.4m` 4-lane war bridge + `8m`-deep recessed spawn tunnels (zero open-air pop-in) |
+### The SDK
 
-## 5. 10 Post-Process Shaders & 3D `.cube` LUTs
+The SDK is plain JavaScript modules with no bundler. The [module list](https://artery.wynter.ai/docs/reference/sdk-modules/) says what each one does. The 2D stage, input, saves and [game feel](https://artery.wynter.ai/docs/gameplay/juice/) all work without the WebAssembly core.
 
-- `01` **PS2 Golden Era** (`0.78x` Linear, LUT 0 Golden): Sub-pixel GS accumulation ghosting + warm bloom + 4x4 Bayer dither
-- `02` **Clean WebGL2 Baseline** (`1.00x` Linear, Reference): Directional luma FXAA + neutral filmic tone map
-- `03` **Killzone Bleach-Bypass** (`0.90x` Linear, LUT 1 Silver): Chromatic aberration + silver retention LUT + animated 35mm grain
-- `04` **Tactical Cel-Ink** (`1.00x` Linear): 3-band surface toon quantization + linearized-depth & luma Sobel ink
-- `05` **Retro 240p Vertex-Dither** (`0.40x` Nearest): Clip-space vertex grid snapping + 15-bit RGB555 ordered Bayer dither
-- `06` **Sony PVM Trinitron CRT** (`0.68x` Linear, LUT 0 Golden): Barrel curvature + RGB aperture-grille phosphor triads + scanlines
-- `07` **Grimdark Hellfire** (`0.95x` Linear, LUT 2 Hellfire): Cold moonlight steel shadows vs high-bloom molten ember reds
-- `08` **Valkyria Ink Cross-Hatch** (`1.00x` Linear): Warm canvas paper tint + dual-angle shadow hatching + sepia ink
-- `09` **Blood & Ember Noir** (`0.96x` Linear, LUT 3 Noir): Crushed monochrome B&W isolating only gunfire, lasers, and magma
-- `10` **Military NVG / Hot-FLIR** (`0.82x` Linear, LUT 4 NVG/FLIR): Phosphor green tube vignette + white-hot thermal demon targets
+### The usual frame
 
-## 6. Diegetic Console Dialogue & Tactical Codec Pipeline
+1. Read input.
+2. Step the rules at a fixed 60 times a second.
+3. Copy units, shots and events out of the core.
+4. Draw them, and play sounds for the events.
 
-Artery ships a full zero-web-UI dialogue stack across Bloodlang, Go, and WebGL2/WebAudio:
+## Use Artery Studio
 
-1. **Bloodlang Core (`core/src/dialogue.blood`):** Zero-allocation `DialogueMachine` evaluating conditional `req_flag` / `set_flag` branches, once-only scene latches, non-blocking bark cooldowns, and FNV-1a checksums, plus `synth_codec_blip_f32` generating 5 character voice formants at `22,050 Hz` (`132 Hz` Command Brass, `234 Hz` CVC Tank Intercom, `86 Hz` Sub-Bass Overlord, `368 Hz` Arcane Fifth, and PTT Radio Squelch).
-2. **Go Portrait Atlas & DAG Verifier (`artery-dialogue-pack`):** Packs painted 1:1 character portraits into a single crisp WebP strip (`portraits-atlas.webp`), statically verifies every dialogue graph (speaker IDs, zero orphan nodes, acyclic termination within 32 hops, 168-char console box budgets, zero semicolons, zero AI buzzwords), and emits `dialogue-data.js`.
-3. **Zero-Web-UI Console Runtime (`artery-dialogue.js`):** Chamfered war-brass & cast-iron Dual-Portrait CRT Codec (`playScene`) with live voice VU bars, vowel-inflected formant blips, 3D battlefield camera focus (`camFocus`), `[1]`/`[2]` tactical choice blades triggering deterministic Bloodlang gameplay rewards, and non-blocking mid-battle Picture-in-Picture radio barks (`triggerBark`).
+Try shaders, lights, effects, models and sounds on a running game.
 
-## 7. Hosting & CSP Requirements
+[Studio](https://artery.wynter.ai/studio/) runs in the browser. Pick a game along the top, then open the workbench on the right. Press `\` to show or hide it.
 
-Static hosts serving `artery.wasm` must allow WebAssembly compilation via `'wasm-unsafe-eval'` in `Content-Security-Policy`:
+### The tabs
 
-```text
-Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://stats.wynter.ai https://wynter.ai;
-```
+| Tab | What you can try |
+| --- | --- |
+| Shaders | 10 looks, with a split view against the plain render |
+| Lighting | 5 light setups, plus sun, fog and fire controls |
+| FX | 8 fire, smoke and spark presets |
+| Models | A turntable with animation clips and a wireframe view |
+| Audio | Sound effects and the three music stems |
+| Dialogue | Voiced scenes, barks and voice effects |
+| Slices | The five playable games |
+| Systems | Profiles, ranks and saves |
 
-## 8. HTML Panels in the Scene (`artery-html.js`)
+### The five games
 
-`ArteryHtmlPanel` takes an element you already have on the page and draws it on a quad in the WebGL2 scene with HTML-in-Canvas. It's still real DOM, so players click its buttons, type in its fields, select its text and tab through it right where it's drawn.
+| Game | Controls |
+| --- | --- |
+| Sector 04 Overpass, strategy | `1` `2` `3` pick a squad, drag to select, right click to move, `Q` airstrike |
+| Iron Canyon Blitz, tank action | `WASD` drive, mouse aim, click to fire, `Shift` boost, `Q` salvo |
+| Obsidian Rift, action RPG | `WASD` move, click for a 3-hit combo, `Shift` dodge, `Q` nova |
+| Bridge Breach, first-person shooter | `WASD` move, drag to look, click to fire, `R` reload, `Q` grenade |
+| Gorge Runner, side-scroller | `A` `D` run, `W` or `Space` jump, click or `F` shoot, `Q` slam |
 
-- **Cost:** The texture is allocated once and uploads again only when the element repaints, the canvas resizes, or a lost WebGL context comes back. An idle panel makes 0 uploads.
-- **Fallback:** The panel needs HTML-in-Canvas (checked on Chrome 159). In a browser without it, `panel.supported` is `false`, nothing is moved, and your element stays a normal overlay with the same markup. The same goes for an element bigger than one texture (`MAX_TEXTURE_SIZE`, counted in backing-store pixels) and for one the browser hasn't painted after 2 seconds on screen: it's put back where it was as a normal overlay, and `panel.reason` reads `too-large` or `no-snapshot`.
-- **Hidden and out of view:** When a panel faces away from the camera, its controls leave hit testing and the tab order until it's back in view. A panel that's partly behind the camera is still drawn, but the browser can't hit-test it there, so its controls rest until all 4 corners are in front again. Hide the element with `hidden`, `display: none` or `visibility: hidden` and the next frame draws nothing. Show it and it's back. Two cases need a hand, because the browser raises no event for them: a stylesheet rule that sets `visibility: hidden` from state outside the element (a class on `body`, say), and a `visibility` transition with a delay. Call `panel.invalidate()` once the element is hidden.
-- **Lost WebGL context:** A canvas with no context can't draw anything, so the panel puts the element back in your overlay as plain DOM. Focus and typed text come with it, and `panel.inScene` reads `false`. When the context is restored, the element goes back into the scene and a field that had focus gets it back. The browser only restores a context when your `webglcontextlost` handler calls `event.preventDefault()`. Skip that and the element just stays a working overlay. Pass `onChange(panel)` to hear when any of this happens, which is also how a render-on-demand host knows to draw again. That kind of host should keep drawing while `panel.state` is `pending`, because the 2 seconds above are counted in frames you draw.
-- **Moving the element yourself:** Call `panel.dispose()` first. If other code takes the element out of the canvas anyway (your own flat mode, a framework re-ordering its nodes), the panel lets go of it. The element stays where it was put with its controls working, nothing is drawn any more, and `panel.reason` reads `detached`. Make a new `ArteryHtmlPanel` when it should go back into the scene.
+### Take a look with you
+
+Set the sliders how you like them and press **Copy Preset JSON**. Those are the exact values to use in your game.
+
+To work on Studio itself, run `just studio` and open port 4888.
+
+## Link to a Studio view
+
+Open Studio on an exact game, tab, shader, model or replay.
+
+Add these to `/studio/`. You can combine them.
+
+| Setting | Values | What opens |
+| --- | --- | --- |
+| `slice` | `0` to `4` | One of the five games, in the order they're listed |
+| `tab` | `shaders`, `lighting`, `fx`, `models`, `audio`, `dialogue`, `slices`, `systems` | The workbench on that tab |
+| `shader` | A shader id, like `cel_tactical` | That look |
+| `lighting` | A light id, like `midnight_ops` | That light setup |
+| `fx` | An effect id, like `fx_napalm` | The effect, already fired |
+| `model` | A model id, like `hellbrute` | The turntable |
+| `wire` | `1` | A wireframe, along with `model` |
+| `dialogue` | `studio_overpass_codec` or `studio_canyon_brief` | That scene, playing |
+| `crowd` | `1` | The 200-character crowd test |
+| `room` | A room code | Joins that [room](https://artery.wynter.ai/docs/gameplay/rooms/) |
+| `replay` | A replay token | Plays that [replay](https://artery.wynter.ai/docs/gameplay/replays/) |
+| `skipBoot` | `1` | No title cards |
+
+### Examples
+
+- [The hellbrute as a wireframe](https://artery.wynter.ai/studio/?model=hellbrute&wire=1)
+- [6,000 particles at once](https://artery.wynter.ai/studio/?fx=fx_stress6k)
+- [A 200-character crowd](https://artery.wynter.ai/studio/?crowd=1)
+
+The ids are on the [shaders](https://artery.wynter.ai/docs/render/shaders/), [lighting](https://artery.wynter.ai/docs/render/lighting/), [particle presets](https://artery.wynter.ai/docs/core/particle-presets/) and [included models](https://artery.wynter.ai/docs/characters/included-models/) pages.
+
+# Engine Core
+
+The simulation, the WebAssembly build and particles.
+
+## The fixed 60 Hz step
+
+The rules run in whole-number math, so the same input always gives the same battle.
+
+The core steps 60 times a second no matter how fast the screen draws. Positions use fixed-point numbers called Q16.16, where 65,536 means 1 meter. There's no floating point in the rules, so there's nothing for two machines to round differently.
+
+### Step from your frame loop
 
 ```js
-import { ArteryHtmlPanel, writeArteryPanelMvp } from './src/artery-html.js';
+let owed = 0;
+let last = performance.now();
+function frame(now) {
+  owed = Math.min(owed + (now - last) / 1000, 0.1);
+  last = now;
+  while (owed >= 1 / 60) {
+    engine.step();
+    owed -= 1 / 60;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+```
+
+The `0.1` cap stops a tab that's been asleep from trying to catch up all at once.
+
+### Check two runs match
+
+`artery_checksum(h)` returns one number for the whole world. Two runs with the same seed and the same commands on the same ticks give the same number. [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) and [replays](https://artery.wynter.ai/docs/gameplay/replays/) rely on it, and `artery verify` checks two known battles from the terminal.
+
+Particles have their own random numbers and step at screen speed. They never change the checksum.
+
+## Ramps, paths and cover
+
+Ground height, group pathfinding and trigger zones, all in the core.
+
+`core/src/nav_level.blood` covers a 64 by 32 meter field with one cell per meter, centered on zero.
+
+### Ground height
+
+Add ramps with `nav_add_ramp`. A ramp rises from `x0` to `x1`, stays flat to `x2` and falls to `x3`. `nav_sample_height_q` gives the height at a point, and `nav_slope_walkable` says whether a step is too steep.
+
+From JavaScript, call `artery_sample_height(h, x, z)` to stand things on the ground.
+
+### Pathfinding
+
+`nav_build_flow_field` works out the way to one goal from every cell. Each unit then reads its direction with `nav_sample_flow_q`. One build serves the whole squad, so it suits groups that share a goal.
+
+Block cells with `nav_add_obstacle_milli`, and use `nav_slide_obstacles_q` to slide a unit along a wall.
+
+### Zones
+
+| Zone | What it does |
+| --- | --- |
+| Cover | Lowers damage by a percent while a unit stands in it |
+| Checkpoint | Gives you its tag when something enters |
+| Hazard | The same, for dangerous ground |
+| Dialogue | The same, for starting a scene |
+
+Describe a level in JSON and check it with the [level packer](https://artery.wynter.ai/docs/art/levels/).
+
+## Ray casts and shapes
+
+Hit test 3D triangles, and turn a flat outline into a solid mesh.
+
+### Ray casts
+
+In Blood, build a tree from your triangles once with `bvh_build`, then call `bvh_raycast` as often as you need. Every hit carries the `tag` you gave that triangle, so you know what was hit.
+
+### Turn an outline into a mesh
+
+`artery_extrude_poly` takes a flat outline as `x, z` pairs and builds a solid between two heights. Studio builds its canyon walls this way at startup.
+
+Each vertex it writes is 8 numbers:
+
+```text
+px, py, pz, nx, ny, nz, u, v
+```
+
+Outlines can bend inward. They can't have holes.
+
+## Load artery.wasm
+
+Start the engine with one fetch and no imports.
+
+```js
+const bytes = await (await fetch('./assets/artery.wasm')).arrayBuffer();
+const { instance } = await WebAssembly.instantiate(bytes, {});
+const e = instance.exports;
+e.__wasm_call_ctors?.();
+
+const world = e.artery_create(2026, 0); // seed, then which battle
+e.artery_step(world);
+```
+
+The empty `{}` is right. The module asks the browser for nothing.
+
+The current engine build is 106 KB. The homepage preview runs a smaller 93 KB reference build of the same core.
+
+### Two things that catch people out
+
+- **The world handle is a BigInt.** Pass it back as it is and don't turn it into a number.
+- **Your security policy has to allow WebAssembly.** See [hosting](https://artery.wynter.ai/docs/ship/hosting/).
+
+### Use the ready-made wrapper
+
+`studio/src/blood-bridge.js` wraps all of this in `ArteryBloodEngine`, with the buffers already set up. Copy it into your game if you're using the built-in battles.
+
+```js
+const engine = await ArteryBloodEngine.load('./assets/artery.wasm');
+engine.step();
+```
+
+## Read units, shots and events
+
+Copy the world into arrays you allocate once and reuse every frame.
+
+Allocate once at startup, then fill the same memory every frame. Nothing gets created while the game runs.
+
+```js
+const stride = e.artery_unit_stride();
+const max = 32;
+const ptr = e.blood_alloc(max * stride * 4, 4);
+
+function readUnits() {
+  const count = e.artery_copy_units(world, ptr, max * stride);
+  return { count, view: new Float32Array(e.memory.buffer, ptr, count * stride) };
+}
+```
+
+Make the `Float32Array` view after each call. If the module's memory grows, an old view goes empty.
+
+### What each record holds
+
+| Record | Numbers | In order |
+| --- | --- | --- |
+| Unit | 18 | id, team, kind, alive, x, z, yaw, turretYaw, hp, maxHp, animState, animT, recoil, flash, selected, targetIdx, y, coverPct |
+| Shot | 8 | kind, x, y, z, vx, vy, vz, lifeTicks |
+| Event | 8 | kind, x0, y0, z0, x1, y1, z1, val |
+| Particle | 12 | Ready for a GPU instance buffer |
+
+Always ask for the size with the `_stride` functions. Don't type the number in, because units have already grown from 16 to 18.
+
+### Event kinds
+
+| Kind | What happened |
+| --- | --- |
+| `1` | Rifle shot |
+| `2` | Tank fired |
+| `3` | Shell exploded |
+| `4` | Axe swing |
+| `5` | Airstrike |
+| `6` | Boost |
+
+Read the events, play their sounds and flashes, then call `artery_clear_events(world)`.
+
+## Every WebAssembly function
+
+All 38 engine functions, grouped by job.
+
+`h` is the world handle. A pointer and a length go in as two numbers.
+
+### World
+
+| Function | What it does |
+| --- | --- |
+| `artery_create(seed, slice)` | Makes a world. Slice `0` is the overpass, `1` is the canyon |
+| `artery_reset(h, seed, slice)` | Starts over in the same memory |
+| `artery_destroy(h)` | Frees it |
+| `artery_step(h)` | Runs one 60th of a second |
+| `artery_tick(h)` | Steps so far |
+| `artery_checksum(h)` | One number for the whole state |
+| `artery_wave(h)` | Current wave |
+| `artery_kills(h)` | Kills so far |
+
+### Commands
+
+| Function | What it does |
+| --- | --- |
+| `artery_select_mode(h, mode)` | `0` marines, `1` tank, `2` everyone |
+| `artery_select_single(h, index)` | Selects one unit |
+| `artery_select_box(h, mask)` | Selects units by bit mask |
+| `artery_cmd_move(h, x, z, attack)` | Moves the selection. Pass `1` to fight on the way |
+| `artery_cmd_focus(h, enemy)` | Everyone selected attacks one enemy |
+| `artery_focus_idx(h)` | The enemy they're attacking |
+| `artery_cmd_airstrike(h, x, z)` | Calls an airstrike |
+| `artery_strike_cd_ms(h)` | Milliseconds until the next one |
+| `artery_set_vehicle_input(h, throttle, steer, boost, fire, aimX, aimZ)` | Drives the tank in the canyon |
+
+### Reading the world
+
+| Function | What it does |
+| --- | --- |
+| `artery_copy_units(h, ptr, cap)` | Writes units and returns how many |
+| `artery_copy_projs(h, ptr, cap)` | Writes shots |
+| `artery_copy_events(h, ptr, cap)` | Writes events |
+| `artery_clear_events(h)` | Empties the event list |
+| `artery_unit_stride()` | Numbers per unit |
+| `artery_proj_stride()` | Numbers per shot |
+| `artery_evt_stride()` | Numbers per event |
+| `artery_sample_height(h, x, z)` | Ground height |
+
+### Particles
+
+| Function | What it does |
+| --- | --- |
+| `artery_vfx_step(h, dt)` | Moves particles by `dt` seconds |
+| `artery_vfx_pack(h, camX, camY, camZ, ptr, cap)` | Sorts back to front and writes them |
+| `artery_vfx_spawn_preset(h, id, x, y, z)` | Fires a [preset](https://artery.wynter.ai/docs/core/particle-presets/) |
+| `artery_vfx_set_tunables(h, fire, smoke, wind, ash)` | Scales each kind. `1` is normal |
+| `artery_part_count(h)` | Particles alive |
+| `artery_part_max()` | The limit, 8,192 |
+| `artery_part_stride()` | Numbers per particle |
+
+### Color, sound and shapes
+
+| Function | What it does |
+| --- | --- |
+| `artery_fill_lut3d(preset, ptr, len)` | Writes a color grade, 16,384 numbers |
+| `artery_sfx_len(id)` | Samples in a sound effect |
+| `artery_synth_sfx(id, ptr, len)` | Writes that effect |
+| `artery_codec_blip_len(voice)` | Samples in a voice blip |
+| `artery_synth_codec_blip(voice, ptr, len)` | Writes that blip |
+| `artery_extrude_poly(pts, n, y0, y1, uvScale, out, cap)` | [Turns an outline into a mesh](https://artery.wynter.ai/docs/core/geometry/) |
+
+### Memory
+
+`memory`, `blood_alloc(bytes, align)` and `blood_free(ptr, bytes, align)` come from the Blood runtime. Free with the same size and alignment you asked for.
+
+## Fire, smoke and sparks
+
+8,192 particles that sort, fade and light themselves in one draw call.
+
+Every particle slot exists from startup. Particles die and get reused, so a big explosion doesn't make the browser stop to clean up memory. The target is 0.30 ms a frame for the solver.
+
+### Each frame
+
+```js
+e.artery_vfx_step(world, dt);
+const n = e.artery_vfx_pack(world, eye.x, eye.y, eye.z, ptr, 8192 * 12);
+gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(e.memory.buffer, ptr, n * 12));
+gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+```
+
+Pass real screen time as `dt`. Particles aren't tied to the 60 Hz step.
+
+### Why it's one draw call
+
+Dark smoke has to cover what's behind it and fire has to glow over it. Artery uses one blend for both:
+
+```js
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+```
+
+A hot flame writes color with almost no alpha, so it adds light. As it cools it gains alpha and turns into smoke.
+
+### Sorting and soft edges
+
+- **Sorting:** particles go into 16 groups by distance, back to front. Sparks and embers use the last group, so they always draw on top.
+- **Soft edges:** the scene's depth is copied before particles draw. Each one fades out as it nears the ground or a wall, so you don't see a hard line.
+
+Studio's `renderer.js` has the full shader. [See it running](https://artery.wynter.ai/studio/?fx=fx_inferno).
+
+## Particle presets
+
+Eight ready-made effects and the ids that fire them.
+
+```js
+e.artery_vfx_spawn_preset(world, 0, x, 0.1, z);
+```
+
+| Number | Studio id | Effect |
+| --- | --- | --- |
+| `0` | `fx_ordnance` | A big explosion that turns to soot |
+| `1` | `fx_inferno` | A burning oil drum |
+| `2` | `fx_napalm` | Five pools of fire with drifting smoke |
+| `3` | `fx_smoke` | Thick diesel smoke |
+| `4` | `fx_sparks` | Sparks that bounce |
+| `5` | `fx_vortex` | A spinning column of embers |
+| `6` | `fx_muzzle` | A tank gun's muzzle blast |
+| `7` | `fx_stress6k` | 6,000 particles, for testing speed |
+
+Don't ship number 7. It's there to find out what your slowest device can take.
+
+### Tune them all at once
+
+```js
+e.artery_vfx_set_tunables(world, 1.0, 0.7, 1.0, 1.0); // fire, smoke, wind, ash
+```
+
+Turn smoke down first if a phone struggles. Smoke covers the most screen.
+
+# Rendering
+
+The 2D stage, 3D shaders, crowds and HTML panels.
+
+## The 2D stage
+
+Draw layered scenes, sprites and a following camera in WebGL2.
+
+`ArteryStage2D` draws a scene in one batch per image. It doesn't own your loop or your rules, so call it from whatever you already have.
+
+```js
+import { ART, SCENES } from './data/art-kit.js';
+import { ArteryStage2D } from './artery-2d.js';
+
+const stage = new ArteryStage2D(canvas, { world: SCENES.pier, viewHeight: 610 });
+await stage.addScene(SCENES.pier);
+const hero = await stage.loadSprite(ART, ['hero-idle', 'hero-walk-a', 'hero-walk-b']);
+
+function draw(dt) {
+  stage.resize(Math.min(devicePixelRatio, 2));
+  stage.follow(player.x, player.y - 190, dt);
+  if (!stage.begin()) return;
+  stage.drawLayers();
+  stage.sprite(hero, 'hero-idle', { x: player.x, y: player.y, height: 196 });
+  stage.end();
+}
+```
+
+`SCENES` and `ART` come from [the art tools](https://artery.wynter.ai/docs/art/cut-and-pack/). [Play this one](https://artery.wynter.ai/#art-to-game) on the homepage.
+
+### Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `world` | Required | World size as `{ w, h }` in pixels. A packed scene works as it is |
+| `viewHeight` | World height | World pixels from top to bottom of the screen |
+| `pixelArt` | `true` | Keeps edges crisp when zoomed in. Use `false` for painted art |
+| `clear` | Near black | Background color as `[r, g, b, a]` |
+
+### Depth
+
+Each layer has a `depth`, which is how far it moves with the camera. Use about `0.3` for far away, `1` where the player stands and `1.3` for things in front.
+
+To stand a character between two layers, name the ones you want:
+
+```js
+stage.drawLayers('sky', 'dock');
+stage.sprite(hero, 'hero-idle', { x, y, height: 196 });
+stage.drawLayers('rail');
+```
+
+### Useful methods
+
+| Method | What it does |
+| --- | --- |
+| `image(key, opts)` | Draws one image. Takes `src`, `alpha`, `tint`, `flip` and `depth` |
+| `addImage(key, image)` | Adds your own image or canvas |
+| `load(key, url)` | Loads an image from a URL |
+| `layer(id)` | Gets a layer, so you can move or fade it |
+| `follow(x, y, dt, ease)` | Moves the camera and keeps it inside the world |
+| `toWorld(clientX, clientY)` | Turns a click into a world position |
+| `clipFrame(clip, t)` | Picks the frame of an animation at a time in seconds |
+| `destroy()` | Frees the images and listeners |
+
+`begin()` returns `false` while the browser has taken the graphics context away. The stage reloads its own images when it comes back.
+
+## 2D running and jumping
+
+A platform character with forgiving jumps built in.
+
+```js
+import { ArteryWalker2D } from './artery-2d.js';
+import { ArteryJuiceDirector } from './artery-juice.js';
+
+const walker = new ArteryWalker2D(new ArteryJuiceDirector(), {
+  x: 300, y: 760, half: 26, speed: 430, jump: 1000, gravity: 2500,
+});
+
+walker.step(dt, { moveX, jumpHeld, jumpJustPressed }, platforms, { x: 0, w: 2400 });
+```
+
+Positions are world pixels and `y` points down. `x, y` is where the feet are.
+
+### Platforms
+
+```js
+const platforms = [
+  { x: 0, y: 760, w: 2400 },  // the ground is just a wide platform
+  { x: 700, y: 600, w: 260 },
+];
+```
+
+They're one-way. You jump up through them and land on top.
+
+### What you can read back
+
+| Property | What it tells you |
+| --- | --- |
+| `vx`, `vy` | Speed in pixels a second |
+| `facing` | `1` for right, `-1` for left |
+| `grounded` | Whether the feet are on something |
+| `t` | Seconds spent walking, for picking a frame |
+
+The late jumps, early presses and short hops come from the [game feel director](https://artery.wynter.ai/docs/gameplay/juice/). Change them there.
+
+## Screen looks and color grades
+
+Ten finished looks, five of them graded by a 3D color table from the core.
+
+A look runs after the scene is drawn. Most draw the scene smaller first, which is part of the style and also makes it faster.
+
+| Studio id | Look | Scene size | Color grade |
+| --- | --- | --- | --- |
+| `ps2_golden` | Warm glow with soft ghosting | 78% | `0` Golden |
+| `clean_pbr` | Clean and sharp, for comparing | 100% | None |
+| `killzone_grit` | Washed-out war film with grain | 90% | `1` Silver |
+| `cel_tactical` | Three-tone cartoon with ink lines | 100% | None |
+| `ps1_dither_240p` | Wobbly, dithered and blocky | 40% | None |
+| `trinitron_crt` | Curved TV with scanlines | 68% | `0` Golden |
+| `grimdark_hell` | Cold steel against hot embers | 95% | `2` Hellfire |
+| `valkyria_sketch` | Paper and pencil hatching | 100% | None |
+| `sin_noir` | Black and white, except fire | 96% | `3` Noir |
+| `flir_nvg` | Green night vision | 82% | `4` Night vision |
+
+[Compare them in Studio](https://artery.wynter.ai/studio/?tab=shaders). The split view shows any look beside the clean one.
+
+### Use one in your game
+
+The shaders are in `studio/src/pipelines.js`. Copy the preset you want from `SHADER_PRESETS` along with its shader mode. Each preset is just settings, so change `bloom`, `grit` and `mix` freely.
+
+### Load a color grade
+
+```js
+const ptr = e.blood_alloc(16384 * 4, 4);
+e.artery_fill_lut3d(0, ptr, 16384);
+```
+
+That's a 16 by 16 by 16 RGBA table for `texImage3D`. To grade screenshots in a photo or video app with the same colors, export a file:
+
+```sh
+artery lut 0 golden.cube
+```
+
+## Lighting setups
+
+Five starting points for sun, sky and fog.
+
+| Studio id | Name | Good for |
+| --- | --- | --- |
+| `apocalypse_dusk` | Apocalypse Golden Dusk | Warm, low sun and haze |
+| `midnight_ops` | Midnight Searchlight Ops | Cold moonlight with bright muzzle flashes |
+| `blood_eclipse` | Hell-Breach Blood Eclipse | Red skies and boss fights |
+| `overcast_ash` | Overcast Concrete Fog | Flat light and mood |
+| `studio_daylight` | Clean Look-Dev Daylight | Checking a model honestly |
+
+Check new models under `studio_daylight` first. The dramatic setups hide problems.
+
+[Try them in Studio](https://artery.wynter.ai/studio/?tab=lighting), move the sun, then copy the values out. The presets are in `LIGHTING_RIGS` in `studio/src/pipelines.js`.
+
+### Shadows
+
+The sun casts one 2048 by 2048 shadow map. Keep the lit area close around the action. Stretching that map over a whole level is what makes shadows blocky.
+
+## The 16-bit look
+
+Chunky pixels that don't shimmer when a 3D camera turns.
+
+`artery-snes-shader.js` gives you the pieces of a Super Nintendo style finish for a 3D scene.
+
+1. Get a small size to draw at with `computeArterySnesFboSize`. It's 320 pixels tall on a wide screen.
+2. Draw your scene into a texture that size, with linear filtering.
+3. Add the shader code to your final pass and call its two functions.
+
+```js
+import { computeArterySnesFboSize, GLSL_ARTERY_SNES_POST_SNIPPET } from './artery-snes-shader.js';
+
+const [w, h] = computeArterySnesFboSize(canvas.clientWidth, canvas.clientHeight);
+```
+
+```glsl
+vec2 pix;
+vec2 uv = arterySnesSubpixelUv(vUv, uSceneSize, pix);
+vec3 col = arterySnesBgr555(texture(uScene, uv).rgb, pix);
+```
+
+The first function keeps pixel edges steady while the camera moves. The second cuts the colors down to 32 steps per channel. Skip dithering on top of it, because that's what brings the shimmer back.
+
+## Draw a crowd
+
+Up to 256 animated characters, with everyone off screen skipped.
+
+`ArteryInstancedCrowdRenderer` puts every character's pose in one texture, then draws all characters of a kind together.
+
+```js
+import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js';
+
+const culler = new ArteryFrustumCuller();
+const crowd = new ArteryInstancedCrowdRenderer(gl, 256);
+
+culler.updateFromVP(viewProjection);
+const stats = crowd.renderCrowd({
+  agents, timeSec, vp: viewProjection, camPos, lightRig,
+  rigsByKind, textures, ormTextures, defaultOrmTex, whiteTex, culler,
+});
+```
+
+`stats` gives you `visibleUnits`, `drawCalls` and `triangles`.
+
+### Skip what's off screen
+
+The culler works on its own too. Give it a point and a radius:
+
+```js
+if (culler.testSphere(x, y, z, 2.4)) drawProp();
+```
+
+### When you don't need this
+
+With a dozen characters, draw them one at a time. The crowd renderer starts to pay off when you'd otherwise make hundreds of draw calls. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1) on your slowest device.
+
+## HTML panels in the scene
+
+Put a real form, menu or text on a surface in your 3D world.
+
+`ArteryHtmlPanel` takes an element that's already on your page and draws it on a flat surface in the scene. It's still real HTML, so players click the buttons, type in the fields and tab through it right where it's drawn.
+
+```js
+import { ArteryHtmlPanel, writeArteryPanelMvp } from './artery-html.js';
 
 const panel = new ArteryHtmlPanel(gl, document.getElementById('terminal'));
 const mvp = new Float32Array(16);
 
-// Without preventDefault() the browser never hands a lost context back.
 canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
-// Rebuild your own programs and buffers here. The panel rebuilds its own.
-canvas.addEventListener('webglcontextrestored', () => buildScene());
 
 function frame() {
   requestAnimationFrame(frame);
-  if (gl.isContextLost()) return;  // the element is a plain overlay until the context is back
+  if (gl.isContextLost()) return;
   // view-projection, then x, y, z, yaw, width and height in world units
   writeArteryPanelMvp(mvp, viewProjection, 0, 1.4, 0, yaw, 4.3, 2.8);
-  panel.update(mvp);  // asks for a repaint when one is due and keeps clicks lined up
+  panel.update(mvp);
   drawScene();
-  panel.draw();       // skips itself in the fallback and while the element is hidden
+  panel.draw();
 }
 ```
 
-Live demo: https://artery.wynter.ai/studio/lab/html-panel/ (add `?panel=flat` to see the fallback).
+[Try the Field Terminal](https://artery.wynter.ai/studio/lab/html-panel/), or see it [without browser support](https://artery.wynter.ai/studio/lab/html-panel/?panel=flat).
 
-## 9. 16-Bit Console Boot Cards, ⌘W Tab-Close Shield & Standalone Desktop Packager
+### What it costs
 
-- **16-Bit SNES / SEGA Power-On Title Cards (`artery-boot-cards.js`):** Every Artery game plays a 60 FPS `480×270` CRT bumper sequence (`WYNTER.AI` Mode-7 raster-interlace & SPC700 bell arpeggio → `POWERED BY ARTERY` chromatic speed-ribbons, cyber-heart pulse & 2-chord FM synth choir) while WASM and 3D GLBs stream concurrently behind the curtain. Wynter.ai Pro and Standalone Desktop App users can toggle `skipBootCards` on in Game Settings for 0ms fast-boot bypass, or replay the sequence anytime.
-- **Safe WASD Controls & `⌘W` Tab-Close Shield (`artery-input.js` → `ArteryTabGuard`):** Arms an active-gameplay `beforeunload` shield against accidental `⌘+W` / `Ctrl+W` / `⌘+R` browser tab exits, blocks Mouse Back/Forward buttons (3 & 4) and two-finger horizontal swipe-back (`overscroll-behavior: none`), flushes macOS `Meta` swallowed-`keyup` latches, defaults Crouch to `[C]` instead of `ControlLeft` next to `⌘`, and locks system chords in Fullscreen via `navigator.keyboard.lock(...)` (`[F11]`).
-- **Standalone Native Desktop & Portable Offline Packager (`artery-standalone` Go CLI):** Packages any Artery or static web game (`--site <dir>`) into a Developer ID signed Universal (`arm64` + `x86_64`) native macOS `.app` + `.zip` (in-process `127.0.0.1` loopback server, durable `~/Library/Application Support/Artery/<slug>/localStorage.json` saves, frame-0 unlocked console boot audio, and zero `⌘+W` menu close bindings) plus a cross-platform Windows/Linux Portable `.zip`:
+An idle panel uploads nothing. The texture is made once and refreshed only when the element changes, the canvas resizes or the graphics context comes back.
 
-```bash
-./dist/artery-standalone pack \
-  --site /path/to/game/site \
-  --name "BLACKWARD" \
-  --slug "blackward" \
-  --icon /path/to/icon-512.png \
-  --out dist/standalone \
-  --upload-cdn
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `enabled` | `false` always keeps the flat version |
+| `visible` | Whether it starts visible |
+| `srgb` | `true` if your scene is lit in linear color |
+| `onUpload` | Runs when new pixels land |
+| `onChange` | Runs when the panel changes by itself. Draw again here if you only draw on demand |
+
+### Read before you ship
+
+It needs HTML-in-Canvas, which was checked on Chrome 159. Everywhere else the element stays a normal overlay, so style it to work both ways. [What happens without support](https://artery.wynter.ai/docs/render/html-panel-fallback/) covers the details.
+
+## When a panel can't draw
+
+The element always goes back to being normal HTML, and tells you why.
+
+Check `panel.supported` once at startup. Check `panel.inScene` any time to see where the element is now.
+
+### Why a panel went flat
+
+| `panel.reason` | What happened |
+| --- | --- |
+| `no-api` | The browser doesn't have HTML-in-Canvas |
+| `disabled` | You passed `enabled: false` |
+| `too-large` | The element is bigger than one graphics texture |
+| `no-snapshot` | The browser didn't paint it within 2 seconds of drawing |
+| `detached` | Other code moved the element out of the canvas |
+
+### Hiding a panel
+
+Use `hidden`, `display: none` or `visibility: hidden`. The next frame draws nothing.
+
+The browser doesn't report two cases, so call `panel.invalidate()` after them:
+
+- A rule outside the element hides it, like a class on `body`.
+- A `visibility` transition with a delay.
+
+### Facing away
+
+When a panel turns its back to the camera, its controls stop taking clicks and leave the tab order. They come back when it does. If part of the panel is behind the camera it still draws, but its controls wait until all four corners are in front.
+
+### Losing the graphics context
+
+The element goes back to your page with its text and focus. It returns to the scene when the context does, but only if your `webglcontextlost` handler calls `event.preventDefault()`. Without that line it stays a working overlay.
+
+### Moving it yourself
+
+Call `panel.dispose()` first. Make a new `ArteryHtmlPanel` when you want it back in the scene.
+
+# Characters
+
+Load models, skin them and play animation clips.
+
+## Load a model
+
+Read a GLB file and get skin weights, even if the file has none.
+
+```js
+import { loadRiggedGlb } from './glb-rig.js';
+
+const groups = await loadRiggedGlb('./assets/models/marine.glb', {
+  rotateZtoX: true,
+  skipPrefixes: ['weapon__'],
+  rigId: 'marine',
+});
 ```
 
-## 10. Game Juice Director & Built-In Genre Loops (`artery-juice.js`, `artery-loops.js`)
+You get a list of mesh groups with positions, normals, UVs, joints and weights, ready to upload.
 
-- **Zero-GC Game Juice & Forgiving Feel (`ArteryJuiceDirector`):** Ships platform ledge coyote time (`130 ms`), stealth detection coyote grace (`1,350 ms` + `1.85x` cover decay), an 8-slot action/jump/reload/cuff input ring-buffer (`150 ms`), variable short-hop jump-cut with `0.48x` apex hang-time, `0.28 m` ledge corner-nudge, `3.2 deg` soft aim-assist / bullet magnetism, `35-55 ms` impact hit-stop freeze frames, damped harmonic camera kick, white-hot delayed-drain trauma bars, near-miss graze awards, and zero-scroll Arcade Grade Medallion crests (`S / A / B / C / KIA`).
-- **Built-In Genre Loop Controllers (`artery-loops.js`):**
-  - `ArteryRpgLoop` (`03 Dungeon RPG` at `/studio/?slice=2`): 3-hit buffered melee/carbine cleave combo, i-frame dodge roll, golden Relic Chests, and automatic level-up boons.
-  - `ArteryFpsLoop` (`04 Tactical FPS` at `/studio/?slice=3`): 1st-person helmet-cam with head-bob & strafe roll, 3D `SCAR-H / M203` viewmodel recoil, `3.4 deg` bullet magnetism, dynamic spread crosshair, and headshot crits.
-  - `ArterySideScrollerLoop` (`05 2.5D Side-Scroller` at `/studio/?slice=4`): stepped 3D platforms, coyote jump + input buffer + corner-nudge, horizontal run-and-gun bursts, and head-stomp bounce combos.
+| Option | What it does |
+| --- | --- |
+| `rotateZtoX` | Turns a model that faces +Z to face +X, which is forward in Artery |
+| `skipPrefixes` | Leaves out parts whose name starts with these |
+| `rigId` | Works out skin weights for a model that has none |
 
----
+### Models that already have a skeleton
 
-Created by Wynter Jones (https://wynter.ai) · Support: wynter@monetizedesign.com
+Leave out `rigId`. Joints are matched to Artery's 16 bones by name, so the usual Mixamo and Blender names work. Name a bone something unusual and it lands in the wrong slot, so check it on the turntable first.
 
-## 11. Art to Game & the 2D Stage (`artery-art`, `artery-2d.js`)
+### Props
 
-Paint a whole screen, split it into aligned layers, then play it. The same kit feeds a 2D scene or the HUD, popups and characters of a 3D game.
+Bridges, crates and buildings need no options. They skip skinning completely.
+
+## Included models
+
+What's in the box, with real triangle counts and file sizes.
+
+These are in `studio/assets/models`. Use the ids with the [Studio model link](https://artery.wynter.ai/docs/start/studio-links/).
+
+### Characters and vehicles
+
+| File | Studio id | Triangles | Size |
+| --- | --- | --- | --- |
+| `marine.glb` | `marine` | 8,200 | 207 KB |
+| `hellbrute.glb` | `hellbrute` | 8,399 | 217 KB |
+| `gore_stalker.glb` | `gore_stalker` | 6,799 | 200 KB |
+| `demon_warlock.glb` | `demon_warlock` | 7,590 | 210 KB |
+| `arch_demon.glb` | `arch_demon` | 8,761 | 246 KB |
+| `tank.glb` | `tank` | 7,320 | 597 KB |
+
+`marine_low.glb`, `hellbrute_low.glb` and `tank_low.glb` are the light versions, between 3,399 and 4,199 triangles. Use those far from the camera.
+
+### Weapons and props
+
+| File | Studio id | Triangles | Size |
+| --- | --- | --- | --- |
+| `assault_rifle.glb` | `rifle_only` | 2,824 | 325 KB |
+| `hell_cleaver.glb` | `axe_only` | 1,108 | 314 KB |
+| `slot_machine.glb` | `slot_machine` | 10,276 | 832 KB |
+| `military_bridge.glb` | None | 8,616 | 1,036 KB |
+| `military_barracks.glb` | None | 3,676 | 389 KB |
+| `demon_castle.glb` | None | 3,592 | 443 KB |
+
+None of them carry a skeleton in the file. Artery works out the weights [when they load](https://artery.wynter.ai/docs/characters/load-models/).
+
+## Animation clips
+
+Nine combat moves that blend into each other.
+
+Set two values on a unit and the pose follows: `animState` picks the move and `animT` runs from 0 to 1 through it.
+
+| `animState` | Move |
+| --- | --- |
+| `0` | Idle |
+| `1` | Run |
+| `2` | Attack |
+| `3` | Strafe |
+| `4` | Combo |
+| `5` | Dodge |
+| `6` | Death |
+| `7` | Cheer |
+| `8` | Stagger |
+
+### Get the pose
+
+```js
+import { evalArteryCharacterDQs } from './artery-anim.js';
+
+const rotations = new Float32Array(64);
+const positions = new Float32Array(64);
+evalArteryCharacterDQs(unit, timeSec, rotations, positions);
+gl.uniform4fv(uBoneQr, rotations);
+gl.uniform4fv(uBoneQd, positions);
+```
+
+Changing `animState` blends over 130 ms by itself. Set `flash` above zero when a unit gets hit and its upper body flinches.
+
+### Bring your own clips
+
+`sampleGltfTrack` reads step, linear and cubic tracks from a GLB file. Shrink long clips with the [animation packer](https://artery.wynter.ai/docs/art/animation-packs/).
+
+## Bones and skinning
+
+How 16 bones move a mesh without pinched elbows.
+
+Every character uses the same 16 bones, so one shader draws all of them.
+
+| Bones | Part |
+| --- | --- |
+| 0 to 2 | Pelvis, spine and head. On a tank: hull, turret and barrel |
+| 3 to 6 | Left thigh and shin, right thigh and shin |
+| 7 to 10 | Left upper arm and forearm, right upper arm and forearm |
+| 11 to 14 | Wings, tail or robe |
+| 15 | Weapon |
+
+### In your vertex shader
+
+Add `ARTERY_SKIN_GLSL` from `artery-anim.js` to your shader and set `uRigType`. Use `0` for anything that doesn't move, which skips the skinning work.
+
+Poses are dual quaternions, which hold a turn and a move together. That's what keeps elbows and knees from collapsing when they bend.
+
+### Hands stay on the weapon
+
+The marine's second hand follows the rifle's foregrip through every move. If you swap the weapon, match the grip in `MARINE_RIFLE_REST`, or the hand will float.
+
+# Gameplay
+
+Controls, game feel, saves and multiplayer.
+
+## Game feel
+
+Late jumps, early presses, hit pauses and camera kick in one small class.
+
+`ArteryJuiceDirector` handles the forgiving details players notice only when they're missing. It works in 2D and 3D.
+
+```js
+import { ArteryJuiceDirector } from './artery-juice.js';
+
+const juice = new ArteryJuiceDirector();
+
+function step(rawDt) {
+  if (jumpPressed) juice.bufferAction('jump');
+  const dt = juice.step(rawDt);  // slower during a hit pause
+  juice.setGrounded(onGround);
+  if (juice.canJumpWithCoyote() && juice.hasBuffered('jump')) {
+    juice.consumeBuffered('jump');
+    juice.consumeCoyote();
+    jump();
+  }
+}
+```
+
+Use the `dt` it gives back for your game, or hit pauses won't pause anything.
+
+### Settings
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `coyoteTimeMs` | `130` | You can still jump this long after leaving a ledge |
+| `inputBufferMs` | `150` | A press this early still counts |
+| `apexGravityScale` | `0.48` | Floats at the top of a jump |
+| `jumpCutGravityScale` | `1.92` | Letting go early gives a short hop |
+| `cornerNudgeMax` | `0.28` | Slides you around a corner you'd have bumped, in meters |
+| `aimMagnetismDeg` | `3.2` | Bends a shot toward a near target |
+| `stealthGraceMs` | `1350` | Time before a guard starts to notice you |
+| `comboWindowSec` | `3.2` | Time between hits that keeps a combo alive |
+
+Start with the defaults. If jumping feels wrong, change `coyoteTimeMs` and `inputBufferMs` before anything else.
+
+### Hits
+
+| Call | What it does |
+| --- | --- |
+| `triggerHitStop(42)` | Freezes the action for a moment. 35 to 55 ms feels right |
+| `kickCamera(dx, dy, 0.2)` | Shoves the camera. Add `shakeOffset` to its position |
+| `syncHealthRatio(0.6)` | Drives a health bar with a trailing white part in `delayedHpPct` |
+| `recordComboHit()` | Returns the score multiplier, up to 3 |
+| `checkProjectileGraze(...)` | `true` when a shot just missed |
+
+### Aim and stealth
+
+`findMagnetizedAimDirection` returns the adjusted shot. `stepStealthNotice` fills a guard's awareness from 0 to 1, and it drains 1.85 times faster once you're hidden.
+
+### Results screens
+
+`buildArcadeGradeCrestSvg('S')` returns a badge for `S`, `A`, `B`, `C` or `KIA`. `filterNonZeroTallyRows` drops the rows that came to nothing.
+
+## Start from a genre
+
+Working rules for an action RPG, a shooter and a side-scroller.
+
+Each loop is a complete small game without any drawing. Step it, draw its units and react to its events.
+
+```js
+import { ArteryRpgLoop } from './artery-loops.js';
+
+const game = new ArteryRpgLoop({ seed: 2026 });
+
+game.step(dt, { moveX, moveZ, aimWorld, attackJustPressed, dodgeJustPressed, skillJustPressed });
+for (const u of game.units) drawUnit(u);
+for (const e of game.events) react(e);
+```
+
+| Class | Game | Play it |
+| --- | --- | --- |
+| `ArteryRpgLoop` | 3-hit combo, dodge roll, chests and level-ups | [Obsidian Rift](https://artery.wynter.ai/studio/?slice=2) |
+| `ArteryFpsLoop` | First-person shooting with recoil, reloads and headshots | [Bridge Breach](https://artery.wynter.ai/studio/?slice=3) |
+| `ArterySideScrollerLoop` | Run, jump, shoot and stomp | [Gorge Runner](https://artery.wynter.ai/studio/?slice=4) |
+
+### Input for each
+
+| Loop | What it reads |
+| --- | --- |
+| RPG | `moveX`, `moveZ`, `aimWorld`, `attackJustPressed`, `dodgeJustPressed`, `skillJustPressed` |
+| Shooter | `moveX`, `moveZ`, `lookDX`, `lookDY`, `sprintHeld`, `attackJustPressed`, `fireHeld`, `reloadJustPressed`, `skillJustPressed` |
+| Side-scroller | `moveX`, `jumpJustPressed`, `jumpHeld`, `attackJustPressed`, `fireHeld`, `skillJustPressed` |
+
+### Events
+
+`events` is emptied at the start of each step, so read it right after. The kinds are `shot`, `slash`, `popup`, `fx` and `sfx`.
+
+For a flat 2D game, use the [2D stage](https://artery.wynter.ai/docs/render/2d-stage/) and [2D movement](https://artery.wynter.ai/docs/render/2d-movement/) instead.
+
+## Keyboard and gamepad
+
+One set of actions for keyboard, Xbox, PlayStation and touch.
+
+```js
+import { ArteryInput } from './artery-input.js';
+
+const input = new ArteryInput({ saveManager });
+
+function frame() {
+  input.poll();
+  move(input.moveStick.x, input.moveStick.y);
+  if (input.justPressed('confirm')) fire();
+  if (input.isDown('boost')) boost();
+  input.endFrame();
+}
+```
+
+Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press counts forever.
+
+### Actions
+
+| Action | Key | Gamepad |
+| --- | --- | --- |
+| `confirm` | `Space` | A or Cross, and the right trigger |
+| `ability` | `Q` | X or Square |
+| `boost` | `Shift` | Left bumper |
+| `camera` | `V` | Y or Triangle |
+| `menu` | `Esc` | Menu |
+| `slot1`, `slot2`, `slot3` | `1`, `2`, `3` | D-pad left, up and right |
+| `slot4` | `4` | None |
+| `crouch` | `Ctrl` or `C` | None |
+| `reload` | `R` | None |
+| `interact` | `F` | None |
+| `silencer` | `X` | None |
+| `reset` | `R` | View or Share |
+
+`WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+
+### Show the right button
+
+Mark up your hints and they change when the player picks up a different controller:
+
+```html
+<kbd data-artery-glyph="confirm" data-artery-glyph-fmt="bracket"></kbd>
+```
+
+### Let players change keys
+
+```js
+input.beginRebind('reload', (code, cancelled) => showKey(code));
+```
+
+The next key they press is saved. `WASD`, `Tab` and `Esc` can't be taken. `resetKeyBindings()` puts everything back.
+
+### Rumble
+
+```js
+input.rumble(0.55, 110); // strength, milliseconds
+```
+
+## Touch controls
+
+Two on-screen sticks for phones and tablets.
+
+```js
+input.mountTouchTwinStick(document.getElementById('game'));
+input.setVehicleModeActive(true);
+```
+
+The sticks show up on touch screens while vehicle mode is on. They fill the same `moveStick` and `aimStick` as a gamepad, so the rest of your code doesn't change.
+
+Turn the mode off for menus and cutscenes with `setVehicleModeActive(false)`. To see the sticks on a computer while you test, call `setTouchTwinStickVisible(true)`.
+
+### Check on a real phone
+
+- Thumbs cover the bottom corners, so keep health and ammo out of them.
+- Leave at least three quarters of the screen open for the game.
+
+## Stop accidental exits
+
+Catch a stray Command W or swipe back before it ends a run.
+
+`ArteryInput` makes an `ArteryTabGuard` for you. Tell it when a run starts and stops:
+
+```js
+input.tabGuard.setGameplayActive(true);
+```
+
+While it's active the browser asks before closing or reloading. Swiping back and the mouse's back button are blocked too.
+
+Set it to `false` on menus. Nobody wants to be asked twice when they're trying to leave.
+
+### Keep more keys for the game
+
+```js
+await input.tabGuard.toggleFullscreenLock(document.documentElement);
+```
+
+Call it from a click. In Chrome, full screen also hands you keys like `Esc` and `Tab`. Other browsers just go full screen.
+
+### Let players turn it off
+
+`tabGuard.setEnabled(false)` is remembered.
+
+## Save the game
+
+Auto-save to the browser, with a check that catches damaged saves.
+
+```js
+import { ArterySaveManager } from './artery-systems.js';
+
+const saves = new ArterySaveManager({ gameId: 'my-game', onSavePulse: showSavedIcon });
+
+saves.state.campaign.activeStage = 2;
+saves.markDirty('stage');
+```
+
+Change `state`, then call `markDirty()`. Writes wait 320 ms so a busy fight saves once, not fifty times. Leaving the page saves right away.
+
+| Method | What it does |
+| --- | --- |
+| `markDirty(reason)` | Saves soon |
+| `flush(reason)` | Saves now |
+| `getSettings()`, `updateSettings(patch)` | Reads and changes player settings |
+| `exportJson()`, `importJson(text)` | Moves a save between devices |
+| `resetAll()` | Starts over. Ask first |
+
+### Worth knowing
+
+- Use your own `gameId`. Two games on one domain with the same id share a save.
+- Saves live in the browser. Clearing site data deletes them, so offer the export.
+- The desktop app keeps its saves in a [file on disk](https://artery.wynter.ai/docs/ship/desktop-apps/).
+- Pass the save manager to [input](https://artery.wynter.ai/docs/gameplay/input/) and [music](https://artery.wynter.ai/docs/audio/adaptive-music/), and they'll remember their settings too.
+
+## Ranks, upgrades and profiles
+
+A ready-made progress system you can use or skip.
+
+This part ships with the content from League of Light: six army ranks, four upgrades and eight medals. It's a good fit if your game is close to that. If it isn't, use [saves](https://artery.wynter.ai/docs/gameplay/saves/) and write your own rules.
+
+```js
+import { ArteryProgressionSystem } from './artery-systems.js';
+
+const progress = new ArteryProgressionSystem({ saveManager: saves, onRankUp, onUnlock });
+progress.addXp(40, 'mission');
+progress.recordEnemyKill(2);
+```
+
+| Call | What you get |
+| --- | --- |
+| `getCurrentRank()`, `getNextRank()` | The rank and what comes next |
+| `getAvailableStars()` | Stars left to spend |
+| `buyUpgrade(id)` | `ok`, or a `reason` it didn't work |
+| `getGameplayModifiers()` | The numbers to apply to your rules |
+
+The upgrade ids are `sabot_90mm`, `slush_hopper`, `reactive_hull` and `reno_magnetics`.
+
+### Profiles
+
+`ArteryCharacterRegistry` is a roster with portraits, stats and service records. This one does take your own list:
+
+```js
+const roster = new ArteryCharacterRegistry(myProfiles, saves);
+roster.listCommanders();
+roster.get('vance');
+```
+
+[See both in Studio](https://artery.wynter.ai/studio/?tab=systems).
+
+## Play together with a room code
+
+Four letters or a QR code put two players in the same battle.
+
+Each player runs the whole game and sends only their commands. That works because [the core gives everyone the same result](https://artery.wynter.ai/docs/core/fixed-step/).
+
+```js
+import { ArteryNetRoom, renderQrSvg } from './artery-net.js';
+
+const room = new ArteryNetRoom({
+  namespace: 'my-game',
+  relayUrl: 'wss://your-relay.example/room',
+  onCommand: (cmd, args, tick) => queue(tick, cmd, args),
+  onStatusChange: ({ roomCode, peerCount }) => showRoom(roomCode, peerCount),
+  onChecksumResult: (ok) => { if (!ok) warnOutOfSync(); },
+});
+
+room.join();
+qr.innerHTML = renderQrSvg(room.getShareUrl(), 180);
+room.broadcastCommand(tick, 'move', [x, z]);
+```
+
+### Set up the relay
+
+Without `relayUrl`, rooms only connect tabs in the same browser. That's enough for testing.
+
+To connect two devices, deploy the small Cloudflare Worker in `relay/`. It holds up to four players a room and sleeps when nobody's playing.
 
 ```sh
-artery-art concept pier "cross the dock"   # paint the whole screen
-artery-art layers pier                     # split it with Nano Banana 3
-artery-art pack                            # hashed WebP + CSS + ART and SCENES
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+cd relay && npx wrangler deploy
 ```
 
-- **Split:** name the layers under `kit.scenes` in `_PLANS/game-art.json`. The first is the opaque background with everything else painted out. It uses `GEMINI_API_KEY`, or `REPLICATE_API_TOKEN` when Gemini has no credit. Pass `--via` to choose.
-- **Match check:** each layer is measured against the painting. Small drift is corrected. A redrawn layer is turned away, and the next run only pays for the ones still missing.
-- **Lift parts for free:** give a part `"layer": "title/ward"` and a `box`, and `cut` crops it from that layer.
-- **`ArteryStage2D`:** parallax layers, sprite poses, a following camera, camera bounds, pointer-to-world and recovery from a lost WebGL context. Each texture run is one draw call.
-- **`ArteryWalker2D`:** one-way platforms with the coyote time, jump buffer and short hops from `ArteryJuiceDirector`.
+### Catch a mismatch
+
+Send your checksum once a second or so, on the same ticks for everyone:
+
+```js
+if (tick % 60 === 0) room.reportChecksum(tick, engine.checksum());
+```
+
+`desyncCount` should stay at zero. If it climbs, someone ran a command on a different tick, so check that commands are queued and not run on arrival.
+
+A QR code holds a link of up to 134 characters.
+
+## Record and share a replay
+
+Save the commands instead of the video, and fit a match in a link.
+
+```js
+import { ArteryReplayRecorder } from './artery-net.js';
+
+const replay = new ArteryReplayRecorder({ gameId: 'my-game' });
+
+replay.startRecording(seed, sliceId);
+replay.recordCommand(tick, 'move', [x, z]);
+const token = replay.stopRecording(tick, engine.checksum());
+```
+
+The token is text you can put in a link. Its size depends on how many commands were given, not how long the match ran.
+
+### Play it back
+
+```js
+if (replay.importToken(token)) {
+  replay.startPlayback((seed, sliceId) => engine.reset(sliceId, seed));
+}
+
+// every step
+replay.stepPlayback(tick, runCommand, () => engine.checksum());
+```
+
+When it ends, `replay.checksumOk` says whether it finished the way it did the first time. A `false` after you change the rules is expected. Old replays belong to old rules.
+
+# Audio and Dialogue
+
+Effects, adaptive music, voices and scenes.
+
+## Sound effects
+
+One packed file for every effect, placed left, right, near and far.
+
+```js
+import { ArteryAudioDirector } from './artery-audio.js';
+
+const audio = new ArteryAudioDirector();
+audio.init('./assets/audio');
+
+button.addEventListener('click', () => audio.unlock());
+```
+
+Browsers keep sound off until the player clicks or presses something. Call `unlock()` in that first click.
+
+### Play a sound
+
+```js
+audio.playUi('deploy_comms', { volume: 0.5 });
+audio.playSpatial('rifle', unit.x, camera.x, 13, { category: 'rifle' });
+```
+
+`playSpatial` takes the sound's position, the camera's position and half the width you can see. Sounds off screen get quieter and move to one side.
+
+Names like `rifle` and `tank_cannon` are pools. Each shot plays a different recording, so a burst doesn't sound like a machine.
+
+| Method | What it does |
+| --- | --- |
+| `setMuted(on)` | Mutes everything |
+| `setAmbienceEnabled(on)` | Turns the background loop on or off |
+| `duckAmbience()` | Lowers the background for a moment |
+| `playVoiceScene(id)`, `stopVoiceScene()` | Plays a packed story recording |
+
+Make your own file with the [audio packers](https://artery.wynter.ai/docs/art/audio-packs/).
+
+## Music that follows the fight
+
+Three loops that stay in time while the battle fades between them.
+
+```js
+import { ArteryMusicDirector } from './artery-music.js';
+
+const music = new ArteryMusicDirector({ basePath: './assets/audio', saveManager });
+await music.start(); // after a click
+
+music.setTension(enemiesNear / 8); // 0 calm, 1 all out
+```
+
+The `explore`, `combat` and `climax` loops start together and never stop. Tension only changes how loud each one is, so they can't drift apart.
+
+| Method | What it does |
+| --- | --- |
+| `setTension(0..1)` | Blends the loops. Call it as often as you like |
+| `setMode('climax')` | Holds one mood. `auto` goes back to tension |
+| `setDucked(true)` | Muffles the music under speech or a pause menu |
+| `setVolume(0..1)`, `toggle()` | Saved for next time if you passed a save manager |
+
+[Hear the stems](https://artery.wynter.ai/studio/?tab=audio).
+
+### Use your own music
+
+Export three loops with exactly the same length and tempo. Name them `music-explore`, `music-combat` and `music-climax`, each as `.webm` and `.mp3`. The MP3 is for browsers that can't play the other one.
+
+## Sounds with no files
+
+The core can make its own effects and voice blips.
+
+These are handy for a prototype, or when a download is too much. They're mono at 22,050 Hz.
+
+```js
+const len = e.artery_sfx_len(1);
+const ptr = e.blood_alloc(len * 4, 4);
+e.artery_synth_sfx(1, ptr, len);
+
+const buffer = ctx.createBuffer(1, len, 22050);
+buffer.copyToChannel(new Float32Array(e.memory.buffer, ptr, len), 0);
+e.blood_free(ptr, len * 4, 4);
+```
+
+| Number | Effect |
+| --- | --- |
+| `0` | Rifle |
+| `1` | Tank cannon |
+| `2` | Falling shell and explosion |
+| `3` | Axe hit |
+| `4` | Radio chirp |
+| `5` | Engine boost |
+
+Need a file? `artery sfx 1 cannon.wav` writes one.
+
+### Voice blips
+
+`artery_synth_codec_blip` makes the short tones that play as text types out.
+
+| Number | Voice |
+| --- | --- |
+| `0` | Commander |
+| `1` | Tank intercom |
+| `2` | Demon |
+| `3` | Warlock |
+| `4` | Radio click |
+
+## Dialogue scenes and barks
+
+Two portraits, typed lines, choices and quick radio calls.
+
+A scene stops the game and shows two speakers. A bark is one line over the action.
+
+```js
+import { ArteryDialogueDirector } from './artery-dialogue.js';
+import * as pack from './dialogue-data.js';
+
+const dialogue = new ArteryDialogueDirector({
+  mountEl: document.getElementById('dialogue'),
+  pack: pack.DIALOGUE_PACK,
+  onPauseSim: (paused) => { simPaused = paused; },
+  onEffect: (code) => runEffect(code),
+  onCameraFocus: (pose) => camera.moveTo(pose),
+  onVoiceDuck: (on) => music.setDucked(on),
+});
+
+dialogue.playScene('overpass_brief', { onComplete: startBattle });
+dialogue.triggerBark('low_health');
+```
+
+Call `dialogue.update(dt)` every frame, or no text appears.
+
+### Write a scene
+
+Scenes live in a JSON file that you pack into `dialogue-data.js`.
+
+```json
+{
+  "id": "overpass_brief", "title": "OVERPASS", "onceOnly": true, "entry": "a",
+  "nodes": [
+    { "id": "a", "speaker": "vance", "listener": "malakor",
+      "text": "Pick your support, Sergeant.",
+      "choices": [
+        { "label": "Airstrike", "effectCode": 1, "setFlag": "picked_air", "next": "end" },
+        { "label": "Napalm", "effectCode": 2, "next": "end" }
+      ] }
+  ]
+}
+```
+
+```sh
+artery-dialogue-pack --manifest dialogue.json --ui-out site/assets/ui --js-out site/src/dialogue-data.js
+```
+
+The packer stops if a speaker is missing, a line leads nowhere, a scene can't end or a line is over 168 characters. Add `--audit-only` to check without packing.
+
+### Barks
+
+A bark won't play during a scene or while the last one is cooling down. That's on purpose, so you can call `triggerBark` freely.
+
+### Remember what was seen
+
+Save `dialogue.exportState()` and load it with `hydrateState()`, or one-time scenes play again next visit.
+
+[Watch a full scene](https://artery.wynter.ai/studio/?tab=dialogue&dialogue=studio_overpass_codec).
+
+## Radio and monster voices
+
+Record clean voices once and change how they sound live.
+
+Each speaker has a `dspProfile` in the dialogue file. Keep the recordings dry and let the browser do the rest.
+
+| Profile | Sounds like |
+| --- | --- |
+| `field_radio` | A military radio, with static and a click at each end |
+| `tank_intercom` | A throat microphone inside a steel turret |
+| `abyssal_demon` | A deep growl in a cave |
+| `occult_echo` | A doubled whisper with an echo |
+| `clean_studio` | No effect |
+
+### Add the recordings
+
+```sh
+ELEVENLABS_API_KEY=... artery-dialogue-pack --manifest dialogue.json \
+  --vo-cache voices --vo-out site/assets/audio --js-out site/src/dialogue-data.js
+```
+
+It also takes `OPENAI_API_KEY`. Finished lines are kept in `voices`, so only new or changed ones cost anything. Lines without a recording use [voice blips](https://artery.wynter.ai/docs/audio/synth-sounds/).
+
+### Try another effect
+
+```js
+dialogue.setVoiceFxOverride('tank_intercom'); // 'auto' goes back
+dialogue.setVoiceFxTunables({ intensity: 0.8, reverb: 0.4 });
+```
+
+# Art and Assets
+
+Turn paintings, models and recordings into game files.
+
+## Turn a painting into a game screen
+
+Paint the whole screen first, then build it from pieces of that painting.
+
+Painting the screen first is what makes the HUD, characters and background look like one game. You paint it, split it, pack it and then build the screen on top.
+
+```sh
+artery-art init
+artery-art concept raid "bag the evidence" --shot live.png
+artery-art layers
+artery-art cut
+artery-art pack
+artery-art compare raid live.png
+```
+
+### The steps
+
+1. **Set the direction.** `init` makes `_PLANS/game-art.json`. Write the world, materials and colors in `style`. List your logo in `refs`.
+2. **Paint.** Give each screen a name and the player's goal. Add `--shot` with a screenshot of your game so the painting keeps the real camera and words.
+3. **Choose.** Run it again with `--redo` until the main action is obvious. Then write what you're keeping in that group's `direction`.
+4. **Split it.** [Layers](https://artery.wynter.ai/docs/art/split-layers/) come back lined up, with the gaps painted in.
+5. **Cut and pack.** [Lift out the parts](https://artery.wynter.ai/docs/art/cut-and-pack/) and write small files with CSS and a JavaScript map.
+6. **Build.** Text, numbers, buttons and focus stay real HTML or canvas text. Never ship words that are part of a picture.
+7. **Compare.** See the painting beside the running game and fix whichever is wrong.
+
+### Keys and cost
+
+Painting uses the Codex command line. Splitting needs `GEMINI_API_KEY` or `REPLICATE_API_TOKEN`. Packing again is free, because it works from the saved cuts.
+
+`artery-art brief raid "bag the evidence"` prints the full prompt without spending anything.
+
+### Phones
+
+Add `--portrait` when the phone needs its own layout. It starts from your approved wide painting.
+
+## Split a painting into layers
+
+Nano Banana 3 separates the scene and fills in what was hidden.
+
+Name the layers in `_PLANS/game-art.json`, background first:
+
+```json
+"kit": {
+  "dir": "site/assets/kit", "url": "/assets/kit", "js": "site/src/data/art-kit.js",
+  "scenes": [{ "id": "pier", "from": "pier", "width": 1672, "layers": [
+    { "id": "sky",   "prompt": "the sunset sky, skyline and water", "depth": 0.35 },
+    { "id": "dock",  "prompt": "the boardwalk and brick warehouse", "depth": 1 },
+    { "id": "truck", "prompt": "the red pickup and the gull on it", "depth": 1 }
+  ] }],
+  "parts": []
+}
+```
+
+```sh
+artery-art layers pier
+```
+
+The first layer is a full background. The others come back on a clear canvas, in the place they were painted.
+
+### Every layer gets checked
+
+Each one is compared with the painting. If it moved a little, it's moved back. If it was redrawn, it's refused. Good layers are kept, so running it again only pays for what's missing.
+
+Look at them anyway. A match score can't see a bad edge.
+
+### Get better splits
+
+- Name each thing once, in plain words.
+- For blank signs and plates, say "blank, with the lettering removed".
+- Use 3 to 6 layers. More of them means more to clean up.
+- Leave out `width` if you only want to borrow parts from a scene. It's then never shipped.
+
+### Which service it uses
+
+Gemini splits a scene in one request. Replicate takes one call per layer, about 5 cents each. If Gemini is out of credit it tells you and uses Replicate. Pick one yourself with `--via gemini` or `--via replicate`.
+
+## Cut parts and pack them
+
+Turn layers into HUD plates, characters and icons your game can load.
+
+List what you need under `kit.parts`. A part that names a `layer` is cropped straight out of it for free:
+
+```json
+{ "id": "ward", "kind": "cutout", "from": "title", "layer": "title/ward",
+  "box": [0.6, 0.05, 0.38, 0.95], "width": 900, "bleed": ["bottom"] }
+```
+
+`box` is x, y, width and height as fractions of the painting. Leave out `layer` and write a `prompt` to have the part painted again on its own. That suits frames and icon sets, which need cleaner shapes.
+
+### Kinds of part
+
+| Kind | Use it for | What gets checked |
+| --- | --- | --- |
+| `frame` | Panels and buttons that stretch | Straight edges between the corners |
+| `cutout` | Characters, props and weapons | Real transparency, nothing cropped off |
+| `sheet` | Icon sets, painted together so they match | One item in each cell, none touching |
+| `plate` | Backgrounds and mission cards | Size |
+
+### Pack
+
+```sh
+artery-art cut
+artery-art pack
+```
+
+You get hashed WebP files, plus CSS or a JavaScript module or both. Each file has to stay under `max_kb`, which is 120 unless you change it.
+
+### Use the result
+
+- **HTML:** `class="art-hud-plate"` gives you a stretching panel. `var(--art-medkit)` is a plain image.
+- **Canvas:** import `ART` for parts and `SCENES` for layered scenes. `SCENES` goes straight into the [2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
+
+### Use your own art
+
+Save any transparent image as `_PLANS/art/cut/<part>.webp` and it packs like the rest. That's also the way out when the image service refuses a subject, which it does with guns.
+
+## Check every screen has art
+
+Fail the build when a screen skipped the painting or a file was changed by hand.
+
+```sh
+artery-art check
+```
+
+New games already have it as `just art-check`. Make your build depend on it.
+
+It fails when:
+
+- A screen or `<dialog>` has no painting
+- A group is missing its `direction`
+- Art changed after the last pack
+- Someone edited a packed file by hand
+
+It can't tell you if the art is any good. That part's still yours.
+
+### Name your screens
+
+```html
+<section data-art-view="raid">
+```
+
+Use a space-separated list for one dialog with several tabs. List screens that only exist in code under `views`.
+
+## Make a 3D model
+
+Go from one picture to a model that's small enough for a browser.
+
+The tools use Blender 5.3 for cleanup and Replicate for the first mesh. You'll need `REPLICATE_API_TOKEN`.
+
+### From your own picture
+
+```sh
+node pipelines/model-ps2.mjs --image orc.png --name orc --archetype biped --tris 3600 --preview orc-check.png
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--tris` | `3600` | Triangle budget |
+| `--height` | `2.0` | Height in meters |
+| `--archetype` | `biped` | `beast`, `caster`, `winged_boss`, `biped` or `prop_solid` |
+| `--provider` | `auto` | Which service or tool makes the first mesh |
+| `--raw-glb` | None | Cleans up a model you already have |
+
+Use a full-body picture on white, arms away from the body and nothing in the hands. Weapons are made separately and attached to bone 15. A [cutout](https://artery.wynter.ai/docs/art/cut-and-pack/) works well as the picture.
+
+### Which way to build it
+
+| Making a | Use |
+| --- | --- |
+| Character or monster | An image to model service, then cleanup |
+| Vehicle, weapon or building | A Blender script, like `baku-m41-tank.js` |
+
+Hard surfaces melt when an image service makes them, so don't fight it.
+
+`pipelines/asset-forge.mjs` rebuilds the [included models](https://artery.wynter.ai/docs/characters/included-models/). Add `--only marine` for one of them.
+
+### Check it
+
+```sh
+node pipelines/check-geometry.mjs
+```
+
+This finds surfaces that flicker because they overlap, and holes you can see through.
+
+## Prepare textures
+
+Fill the edges and make normal and material maps from one image.
+
+```sh
+artery-tex-prep --in orc.png --name orc --out site/assets/tex --size 512
+```
+
+You get the color image with its edges filled in, so no white line shows at the seams, and a normal map for surface detail.
+
+| Option | What it does |
+| --- | --- |
+| `--size` | Width and height, 512 unless you change it |
+| `--uv-sheet` | The image is already a full texture sheet |
+| `--batch-orm` | Makes material maps for every texture in a folder |
+
+### Without any service
+
+```sh
+artery-sculpt-3d --in orc.png --out orc.obj --archetype biped --height 2
+```
+
+This builds a rough solid from the picture's outline on your own machine. It's fine for a stand-in, and free.
+
+## Check a level
+
+Describe ramps, walls and zones in JSON and catch mistakes early.
+
+```json
+{
+  "id": "yard", "title": "The Yard", "boundsXZ": [-32, -16, 32, 16],
+  "ramps": [{ "id": "dock", "x0": -9, "x1": -6, "x2": -1, "x3": 2, "zMin": 3, "zMax": 6, "yTop": 0.7 }],
+  "obstacles": [{ "id": "van", "minX": 4, "minZ": 1, "maxX": 7, "maxZ": 4 }],
+  "zones": [{ "id": "crates", "kind": "cover", "tag": 101, "min": [-15, 0, -5], "max": [-10, 2, 5], "valuePct": 30 }]
+}
+```
+
+```sh
+artery-level-pack --in yard.level.json --out yard.alevel.json
+```
+
+It stops on a ramp that's out of order or a wall with no size, and tells you how many cells are blocked. Run it with `--demo` to see the canyon's level.
+
+Zone kinds are `cover`, `checkpoint`, `hazard` and `dialogue`. [Ramps, paths and cover](https://artery.wynter.ai/docs/core/navigation/) explains what the core does with them.
+
+## Pack animation clips
+
+Look inside a GLB file and shrink its animation.
+
+See what a model has before you plan around it:
+
+```sh
+artery-rig-pack --inspect marine.glb
+```
+
+That lists its meshes, skeleton and clips. Then pack clips from JSON into a smaller file:
+
+```sh
+artery-rig-pack --pack clips.json --out clips.aclip.json
+```
+
+You may not need this. The [nine built-in moves](https://artery.wynter.ai/docs/characters/clips/) don't use any files.
+
+## Pack sounds, voices and music
+
+Make one small file per job, in both formats browsers need.
+
+Every packer writes WebM, plus MP3 for browsers that need it. They all use `ffmpeg`.
+
+### Sound effects
+
+```sh
+artery-sfx-pack --manifest sfx.json --cache raw_sfx --out site/assets/audio --js-out site/src/sfx-sprites.js
+```
+
+```json
+{ "id": "door_slam", "category": "ui", "prompt": "heavy steel door slam", "gen_duration": 1, "max_duration": 0.8, "gain_db": 0 }
+```
+
+Cues are made with `ELEVENLABS_API_KEY` or `REPLICATE_API_TOKEN` and kept in the cache folder. Put your own MP3 there, named after the cue, and it gets used instead.
+
+### Story voices
+
+```sh
+artery-vo-pack --manifest vo.json --cache raw_vo --out site/assets/audio/vo --js-out site/src/story-cues.js
+```
+
+You get one recording per scene and the exact time of each line, for matching shots and subtitles. For in-game conversations use the [dialogue packer](https://artery.wynter.ai/docs/audio/dialogue-scenes/).
+
+### Music
+
+```sh
+artery-music-pack --out site/assets/audio
+```
+
+This writes Artery's own three stems, 15.36 seconds each at 125 beats a minute. To use your music, name your files the same way and skip this.
+
+## Pack and audit game UI
+
+Pack emblems into one image and catch HUDs that look like a website.
+
+```sh
+artery-ui-pack --manifest ui-atlas.json --out site/assets/ui
+```
+
+For new screens, use [the art tools](https://artery.wynter.ai/docs/art/art-to-game/) instead. This one is for packing emblems and metal textures you already have.
+
+### The audit
+
+```sh
+artery-ui-pack --audit site/index.html
+```
+
+It fails on the things that make a game look like a web page: a header bar across the game, paragraphs or card boxes on the title screen, and a game screen without the console chrome marker (`data-artery-chrome="console"`).
+
+# Ship It
+
+Loading screens, hosting, updates and desktop apps.
+
+## The loading screen
+
+Show your key art right away and real progress while the game loads.
+
+```js
+import { ArteryBootLoader } from './artery-loader.js';
+
+const boot = ArteryBootLoader.attach({
+  title: 'My Game',
+  subtitle: 'Case 01',
+  artUrl: './assets/key-art.webp',
+  logoUrl: './assets/logo.webp',
+  tips: ['Crouch to stay quiet.'],
+});
+
+boot.setProgress(0.4, 'LOADING MODELS');
+await loadEverything();
+await boot.finish('READY');
+```
+
+`finish()` waits for two drawn frames before it fades, so players never see an empty canvas.
+
+If something breaks, call `boot.fail('This browser needs WebGL 2')` so they aren't left staring at a stuck bar.
+
+| Option | What it does |
+| --- | --- |
+| `accent`, `accentBright`, `highlight` | Your colors |
+| `bootCards` | `false` skips the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
+| `saveManager` | Remembers the player's choice to skip them |
+| `host` | Where to add it on the page |
+
+Progress only goes up, so it's safe to report from several downloads at once.
+
+## The title cards
+
+A four-second 16-bit intro that plays while your game loads.
+
+The [loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) plays these for you. They run once per visit and stay out of the way for anyone who asked for less motion.
+
+To play them again from a menu:
+
+```js
+import { ArteryBootCards } from './artery-boot-cards.js';
+
+await ArteryBootCards.play({ force: true });
+```
+
+### Skipping
+
+A click or key press skips them. Players with Wynter.ai Pro and the desktop app can turn them off for good:
+
+```js
+const { ok } = ArteryBootCards.setSkipBootPreference(true, saves);
+```
+
+`ok` is `false` for everyone else.
+
+### While you're building
+
+Add `?skipBoot=1` to the address to go straight in. `?bootcards=1` always plays them.
+
+## Put your game online
+
+Any static host works. It just needs the right security header.
+
+An Artery game is a folder of files, so upload `site/`. There's no server to run unless you add [rooms](https://artery.wynter.ai/docs/gameplay/rooms/).
+
+### The header you need
+
+Browsers block WebAssembly under a strict security policy until you allow it with `'wasm-unsafe-eval'`. On Cloudflare Pages or Netlify, put this in a file named `_headers`:
+
+```text
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+```
+
+Using rooms? Add your relay's `wss://` address to `connect-src`.
+
+Only keep the long cache if your file names change with their contents. The [art packer](https://artery.wynter.ai/docs/art/cut-and-pack/) names its files that way. If yours don't change, use a short cache, or players will keep getting the old version.
+
+### Before you share the link
+
+- Load it on a phone.
+- Open the console and look for blocked files.
+- Click once and check that sound starts.
+
+## Update the SDK
+
+Copy the newest modules into your game and catch any that were edited.
+
+```sh
+artery-sdk sync --sdk ../artery/sdk --target site/src
+```
+
+New games have this as `just sync-sdk`. Then check your copy in every build:
+
+```sh
+artery-sdk check --sdk ../artery/sdk --target site/src
+```
+
+`check` compares each file's hash with `sdk-lock.json` and fails if one is old or was changed.
+
+### Changing a module
+
+Don't edit the copy in your game, because the next sync replaces it. Wrap it in your own file, or change it in `sdk/` so every game gets it.
+
+You can pass `--target` more than once to update several games together.
+
+## Make a desktop app
+
+Wrap your finished site as a Mac app and a Windows and Linux download.
+
+```sh
+artery-standalone pack --site site --name "My Game" --slug my-game --icon icon-512.png --version 1.0.0
+```
+
+You'll find a Mac app that runs on both Apple and Intel chips, plus a zip for Windows and Linux, in `dist/standalone`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--width`, `--height` | 1440 by 900 | Window size |
+| `--bundle-id` | Made from the slug | The Mac app's identity. Set it once and never change it |
+| `--sign` | `auto` | The signing identity to use |
+| `--out` | `dist/standalone` | Where the files go |
+
+Pick the slug carefully. The Mac app keeps its saves in `~/Library/Application Support/Artery/<slug>/`, so a new slug looks like lost progress.
+
+### What's different in the app
+
+- It works offline.
+- Sound starts without a click.
+- `Command W` can't close it by accident.
+
+# Reference
+
+Every command, every module and common questions.
+
+## Every command
+
+What each tool does and where to read more.
+
+Run any tool with `--help` to see all its options.
+
+### The engine
+
+| Command | What it does |
+| --- | --- |
+| `artery status` | Lists the engine's parts |
+| `artery verify` | Replays two known battles and checks the result |
+| `artery lut <0-4> <out.cube>` | Exports a [color grade](https://artery.wynter.ai/docs/render/shaders/) |
+| `artery sfx <0-5> <out.wav>` | Exports a [synthesized sound](https://artery.wynter.ai/docs/audio/synth-sounds/) |
+| `artery new <slug> [title]` | Adds settings for a new game inside the Artery repo |
+| `artery init <folder> [name]` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). Run it from the Artery repo |
+
+### The SDK
+
+| Command | What it does |
+| --- | --- |
+| `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--2d` for a 2D one |
+| `artery-sdk sync` | [Copies in the newest modules](https://artery.wynter.ai/docs/ship/update-sdk/) |
+| `artery-sdk check` | Fails if a copy is old or edited |
+
+### Art
+
+| Command | What it does |
+| --- | --- |
+| `artery-art init` | Starts the [art catalog](https://artery.wynter.ai/docs/art/art-to-game/) |
+| `artery-art brief` | Prints a prompt and spends nothing |
+| `artery-art concept` | Paints a screen |
+| `artery-art layers` | [Splits it](https://artery.wynter.ai/docs/art/split-layers/) |
+| `artery-art cut` | [Lifts out parts](https://artery.wynter.ai/docs/art/cut-and-pack/) |
+| `artery-art pack` | Writes the files your game loads |
+| `artery-art compare` | Puts the painting beside your game |
+| `artery-art check` | [Fails the build](https://artery.wynter.ai/docs/art/check-art/) if something's missing |
+
+### Packers
+
+| Command | What it does |
+| --- | --- |
+| `artery-tex-prep` | [Textures](https://artery.wynter.ai/docs/art/textures/) and their maps |
+| `artery-sculpt-3d` | A rough [3D shape](https://artery.wynter.ai/docs/art/textures/) from a picture |
+| `artery-rig-pack` | [Animation clips](https://artery.wynter.ai/docs/art/animation-packs/) |
+| `artery-level-pack` | [Levels](https://artery.wynter.ai/docs/art/levels/) |
+| `artery-sfx-pack` | [Sound effects](https://artery.wynter.ai/docs/art/audio-packs/) |
+| `artery-vo-pack` | [Story voices](https://artery.wynter.ai/docs/art/audio-packs/) |
+| `artery-music-pack` | [Music stems](https://artery.wynter.ai/docs/art/audio-packs/) |
+| `artery-dialogue-pack` | [Dialogue and portraits](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |
+| `artery-ui-pack` | [Emblems, and the UI audit](https://artery.wynter.ai/docs/art/ui-pack/) |
+| `artery-slot-bell-synth` | The slot machine's bell |
+| `artery-standalone` | [Desktop apps](https://artery.wynter.ai/docs/ship/desktop-apps/) |
+
+### Working on Artery itself
+
+| Command | What it does |
+| --- | --- |
+| `just build` | Builds everything |
+| `just verify` | Runs every check |
+| `just studio` | Serves Studio on port 4888 |
+| `just site` | Rebuilds this site and these docs |
+
+## SDK modules
+
+Version 0.8.0, with every file and what it gives you.
+
+Import just the file you need. `index.js` exports everything except the 16-bit shader and Howler, but it also loads everything.
+
+| File | Main exports | Read more |
+| --- | --- | --- |
+| `artery-2d.js` | `ArteryStage2D`, `ArteryWalker2D`, `clipFrame`, `clampCamera` | [2D stage](https://artery.wynter.ai/docs/render/2d-stage/) |
+| `artery-anim.js` | `evalArteryCharacterDQs`, `ARTERY_SKIN_GLSL` | [Skinning](https://artery.wynter.ai/docs/characters/skinning/) |
+| `artery-audio.js` | `ArteryAudioDirector` | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
+| `artery-boot-cards.js` | `ArteryBootCards` | [Title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
+| `artery-clips.js` | `ArteryClipMixer`, `sampleGltfTrack` | [Clips](https://artery.wynter.ai/docs/characters/clips/) |
+| `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](https://artery.wynter.ai/docs/render/crowds/) |
+| `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |
+| `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
+| `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |
+| `artery-loader.js` | `ArteryBootLoader` | [Loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) |
+| `artery-loops.js` | `ArteryRpgLoop`, `ArteryFpsLoop`, `ArterySideScrollerLoop` | [Genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) |
+| `artery-music.js` | `ArteryMusicDirector` | [Music](https://artery.wynter.ai/docs/audio/adaptive-music/) |
+| `artery-net.js` | `ArteryNetRoom`, `ArteryReplayRecorder`, `renderQrSvg` | [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) |
+| `artery-snes-shader.js` | `computeArterySnesFboSize`, `GLSL_ARTERY_SNES_POST_SNIPPET` | [16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) |
+| `artery-systems.js` | `ArterySaveManager`, `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Saves](https://artery.wynter.ai/docs/gameplay/saves/) |
+| `glb-rig.js` | `loadRiggedGlb`, `parseGlbBuffer` | [Load a model](https://artery.wynter.ai/docs/characters/load-models/) |
+| `howler.js` | Howler 2.2.4, used by the audio module | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
+| `index.js` | Everything above in one import | |
+
+## Common questions
+
+Short answers, with a link to the long one.
+
+### Do I need Blood to make a game?
+
+No. The 2D stage, input, sound, saves and genre loops are plain JavaScript. Use Blood when you want replays, online play or a lot of units.
+
+### Can I make a 2D game?
+
+Yes. Start with `artery-sdk init --2d` and read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
+
+### Why does artery.wasm have no imports?
+
+All its math, random numbers and sound synthesis are written in Blood, so it never asks the browser for help. That's why the same file gives the same answer everywhere. [Load it](https://artery.wynter.ai/docs/core/load-wasm/).
+
+### How can smoke and fire share a draw call?
+
+They use the same blend, and the amount of alpha decides whether a particle glows or covers. [See how](https://artery.wynter.ai/docs/core/particles/).
+
+### Do particles change a replay?
+
+No. They have their own random numbers and never touch the rules.
+
+### Which browsers work?
+
+Any browser with WebGL 2 and WebAssembly. HTML panels in the scene need a newer feature, and [fall back to normal HTML](https://artery.wynter.ai/docs/render/html-panel-fallback/) without it.
+
+### Why is there no sound at first?
+
+Browsers wait for a click or key press. Call `audio.unlock()` in the first one. [More on sound](https://artery.wynter.ai/docs/audio/sound-effects/).
+
+### Can an assistant read these docs?
+
+Yes. Add `.md` to any article, like `/docs/render/2d-stage.md`, or get [all of them in one file](https://artery.wynter.ai/docs.md).

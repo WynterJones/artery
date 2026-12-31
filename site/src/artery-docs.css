@@ -51,163 +51,292 @@
 
 .docs-layout {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: 32px;
   align-items: start;
+  padding-block: 32px 72px;
 }
 
-.docs-rail {
+.docs-bar {
+  display: none;
+}
+
+/* One nav in the page. A sticky column on wide screens, a popover sheet on narrow ones. */
+.docs-nav {
   position: sticky;
+  inset: auto;
   top: 88px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.docs-toc {
-  padding: 14px;
-  border-radius: var(--radius-lg);
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: calc(100dvh - 112px);
+  margin: 0;
+  padding: 10px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  color: var(--ink);
   background: var(--card);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  border-radius: var(--radius-lg);
 }
 
-.toc-heading {
-  font-family: var(--font-display);
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0 0 10px;
-  padding: 0 6px;
-}
-
-.toc-list {
+.docs-nav ul {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
-.toc-list a {
+.docs-nav a,
+.docs-nav summary {
   display: flex;
   align-items: center;
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: 0.835rem;
-  font-weight: 600;
+  line-height: 1.35;
   text-decoration: none;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.toc-list a:hover {
+.docs-nav a {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.docs-nav a:hover,
+.docs-nav summary:hover {
   color: var(--ink);
   background: rgba(255, 255, 255, 0.06);
 }
 
-.toc-list a.is-active {
-  background-color: var(--cta);
-  background-image: linear-gradient(180deg, var(--cta-bright) 0%, var(--cta-deep) 100%);
+.docs-nav a[aria-current="page"] {
+  background: var(--cta);
   color: var(--cta-ink);
   font-weight: 700;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2px 0 rgba(20, 44, 4, 0.32);
 }
 
-.rail-specs {
-  padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--field);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.rail-specs-title {
+.docs-nav summary {
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
   font-family: var(--font-display);
-  font-size: 0.86rem;
+  font-size: 0.98rem;
   font-weight: 700;
-  color: var(--ink);
 }
 
-.rail-dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 0;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+.docs-nav summary::-webkit-details-marker {
+  display: none;
 }
 
-.rail-dl dt {
+.docs-chevron {
+  flex: none;
   color: var(--subtle);
-  font-weight: 600;
+  transition: rotate 140ms ease;
 }
 
-.rail-dl dd {
-  margin: 0;
+.docs-nav details[open] .docs-chevron {
+  rotate: 90deg;
+}
+
+.docs-cat {
+  padding: 0 0 12px 22px;
+}
+
+.docs-group {
+  margin: 10px 0 2px;
+  padding-inline: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--subtle);
+}
+
+.docs-nav .docs-sections {
+  padding: 4px 0 6px 12px;
+}
+
+.docs-nav .docs-sections a {
+  min-height: 30px;
+  padding-block: 5px;
+  font-size: 0.82rem;
+}
+
+.docs-nav .docs-sections a.is-active {
   color: var(--ink);
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .docs-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
   min-width: 0;
 }
 
-.docs-stack .card {
-  padding: 28px 30px;
+.docs-intro {
+  margin-bottom: 28px;
 }
 
-.docs-stack .card h2 {
-  margin-bottom: 12px;
+.docs-intro .lead {
+  margin-top: 10px;
 }
 
-.docs-stack .card > p {
+.docs-cards {
+  columns: 2;
+  column-gap: 20px;
+}
+
+.card.docs-card {
+  break-inside: avoid;
+  margin-bottom: 20px;
+  padding: 22px 24px;
+}
+
+.docs-card h2 {
+  font-size: 1.3rem;
+}
+
+.docs-card h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.docs-card h2 a:hover {
+  color: var(--link);
+}
+
+.docs-card p {
+  margin: 6px 0 0;
   color: var(--muted);
-  max-width: 72ch;
-  line-height: 1.82;
-  text-wrap: pretty;
+  font-size: 0.94rem;
 }
 
-.docs-subgrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+.docs-card h3 {
   margin-top: 16px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  color: var(--subtle);
 }
 
-.docs-subcard {
-  padding: 15px 17px;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  border: 1px solid var(--line);
+.docs-card ul {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.docs-card li a {
+  display: block;
+  padding: 4px 0;
+  font-size: 0.94rem;
+}
+
+.card.docs-article {
+  padding: 28px 34px 36px;
+}
+
+.docs-crumbs ol {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--subtle);
 }
 
-.docs-subcard h3 {
-  font-size: 0.96rem;
+.docs-crumbs li + li::before {
+  content: "/";
+  margin-inline: 8px;
+}
+
+.docs-crumbs a {
+  color: var(--muted);
+}
+
+.docs-article h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.3rem);
+}
+
+.docs-article .docs-summary {
+  margin: 10px 0 0;
+  font-size: 1.08rem;
   color: var(--ink);
 }
 
-.docs-subcard p {
-  font-size: 0.875rem;
-  line-height: 1.75;
+.docs-article h2 {
+  margin-top: 36px;
+  font-size: 1.35rem;
+}
+
+.docs-article > :is(p, ul, ol) {
+  max-width: 72ch;
+  margin: 14px 0 0;
   color: var(--muted);
+  line-height: 1.75;
+}
+
+.docs-article > :is(ul, ol) {
+  padding-left: 22px;
+}
+
+.docs-article > :is(ul, ol) li + li {
+  margin-top: 6px;
+}
+
+.docs-article strong {
+  color: var(--ink);
+}
+
+.docs-article .code-block {
+  border-radius: var(--radius-md);
+  margin: 16px 0 0;
+}
+
+.docs-article > .docs-list {
+  list-style: none;
+  padding: 0;
+}
+
+.docs-list a {
+  font-weight: 600;
+}
+
+.docs-list span {
+  display: block;
+}
+
+.docs-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.docs-pager a {
+  padding: 14px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.docs-pager a:hover {
+  background: var(--card-elev);
+}
+
+.docs-pager span {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--subtle);
+}
+
+.docs-pager .is-next {
+  grid-column: 2;
+  text-align: right;
 }
 
 .table-shell {
@@ -362,64 +491,53 @@
   }
 }
 
-.faq-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.faq-item {
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: var(--field);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.faq-item h3 {
-  font-size: 1.02rem;
-}
-
-.faq-item p {
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
 /* Responsive Breakpoints */
 @media (max-width: 1080px) {
   .docs-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
+    padding-block: 16px 56px;
   }
 
-  .docs-rail {
-    position: static;
+  .docs-bar {
+    display: block;
   }
 
-  .rail-specs {
+  .docs-nav {
+    position: fixed;
+    inset: 76px 12px auto;
+    max-height: calc(100dvh - 92px);
+    max-width: 440px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  }
+
+  .docs-nav:not(:popover-open) {
     display: none;
   }
 
-  .toc-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
+  .docs-nav::backdrop {
+    background: rgba(5, 7, 9, 0.7);
   }
 
-  .toc-list a {
-    min-height: 38px;
-    padding: 0 11px;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid var(--line);
+  .docs-nav a,
+  .docs-nav summary,
+  .docs-nav .docs-sections a,
+  .docs-card li a {
+    min-height: 44px;
+  }
+
+  .docs-card li a {
+    display: flex;
+    align-items: center;
   }
 }
 
-@media (max-width: 960px) {
-  .faq-grid,
-  .docs-subgrid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 720px) {
+  .docs-cards {
+    columns: 1;
+  }
+
+  .card.docs-article {
+    padding: 20px 18px 26px;
   }
 }

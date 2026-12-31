@@ -52,6 +52,7 @@ test:
 verify: test
     ./dist/artery verify
     ./dist/artery-sdk check --sdk sdk --target studio/src
+    node pipelines/check-docs.mjs
     node pipelines/check-geometry.mjs
     node pipelines/check-html-panel.mjs
     node pipelines/check-html-panel-lifecycle.mjs
