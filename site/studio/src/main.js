@@ -2,27 +2,27 @@
 // Connects `artery.wasm` (Bloodlang 0.0.23, 55.7 KB, zero imports) to `ArteryRenderer` (WebGL2)
 // and `mountArteryStudioUI` across Slice 01 (Overpass RTS) & Slice 02 (Iron Canyon Tank Blitz).
 
-import { ArteryBloodEngine } from './blood-bridge.js?v=eb2636dda2';
-import { ArteryAudioDirector } from './artery-audio.js?v=eb2636dda2';
-import { ArteryRenderer } from './renderer.js?v=eb2636dda2';
-import { mountArteryStudioUI } from './studio-ui.js?v=eb2636dda2';
-import { ArteryDialogueDirector } from './artery-dialogue.js?v=eb2636dda2';
-import { DIALOGUE_PACK } from './dialogue-data.js?v=eb2636dda2';
+import { ArteryBloodEngine } from './blood-bridge.js?v=e0aac82e5a';
+import { ArteryAudioDirector } from './artery-audio.js?v=e0aac82e5a';
+import { ArteryRenderer } from './renderer.js?v=e0aac82e5a';
+import { mountArteryStudioUI } from './studio-ui.js?v=e0aac82e5a';
+import { ArteryDialogueDirector } from './artery-dialogue.js?v=e0aac82e5a';
+import { DIALOGUE_PACK } from './dialogue-data.js?v=e0aac82e5a';
 import {
   ArterySaveManager,
   ArteryCharacterRegistry,
   ArteryProgressionSystem,
-} from './artery-systems.js?v=eb2636dda2';
-import { ArteryMusicDirector } from './artery-music.js?v=eb2636dda2';
-import { ArteryInput } from './artery-input.js?v=eb2636dda2';
-import { ArteryNetRoom } from './artery-net.js?v=eb2636dda2';
-import { ArteryReplayRecorder } from './artery-replay.js?v=eb2636dda2';
-import { defineActions } from './artery-actions.js?v=eb2636dda2';
-import { CoreSession } from './core-session.js?v=eb2636dda2';
-import { LevelOverlay } from './level-overlay.js?v=eb2636dda2';
-import { ArteryBootLoader } from './artery-loader.js?v=eb2636dda2';
-import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=eb2636dda2';
-import { MouseLook } from './mouse-look.js?v=eb2636dda2';
+} from './artery-systems.js?v=e0aac82e5a';
+import { ArteryMusicDirector } from './artery-music.js?v=e0aac82e5a';
+import { ArteryInput } from './artery-input.js?v=e0aac82e5a';
+import { ArteryNetRoom } from './artery-net.js?v=e0aac82e5a';
+import { ArteryReplayRecorder } from './artery-replay.js?v=e0aac82e5a';
+import { defineActions } from './artery-actions.js?v=e0aac82e5a';
+import { CoreSession } from './core-session.js?v=e0aac82e5a';
+import { LevelOverlay } from './level-overlay.js?v=e0aac82e5a';
+import { ArteryBootLoader } from './artery-loader.js?v=e0aac82e5a';
+import { ArteryRpgLoop, ArteryFpsLoop, ArterySideScrollerLoop } from './artery-loops.js?v=e0aac82e5a';
+import { MouseLook } from './mouse-look.js?v=e0aac82e5a';
 
 const FIXED_DT = 1 / 60;
 const TANK_RADIUS = 2.05; // where the core stops the player's tank from a wall
@@ -160,7 +160,7 @@ async function boot() {
   window.addEventListener('resize', () => renderer.invalidateSafeViewport());
 
   setProgress(0.1, 'Instantiating zero-import artery.wasm…');
-  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=eb2636dda2');
+  blood = await ArteryBloodEngine.load('./assets/artery.wasm?v=e0aac82e5a');
   session = new CoreSession({
     blood,
     replay: studioReplay,

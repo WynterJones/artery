@@ -1246,6 +1246,72 @@ Call `panel.dispose()` first. Make a new `ArteryHtmlPanel` when you want it back
 
 Load models, skin them and play animation clips.
 
+## Play a character
+
+Load a character with bones and moves into a Three.js game, and have it walk, shoot and fall.
+
+```js
+import { loadFigure } from './artery-figure.js';
+
+const guards = await loadFigure(THREE, './models/guard.glb');
+
+const guard = guards.make();
+scene.add(guard.root);
+guard.play('Walk_Loop');
+
+// every frame
+const blows = guard.step(dt);
+```
+
+Load the file once and call `make()` for each guard. They share the mesh and textures, and each one moves by itself. [Three come with Artery](https://artery.wynter.ai/docs/characters/included-models/), and you can [make your own](https://artery.wynter.ai/docs/art/make-characters/).
+
+### Moves
+
+```js
+guard.play('Jog_Fwd_Loop', { speed: 1.2 });
+guard.play('Pistol_Shoot', { upper: true });   // the legs keep jogging
+if (guard.done(true)) guard.release();         // arms back to the jog
+```
+
+A new move melts into the last one. Asking for the move that's already playing changes its speed and nothing else, so you can call `play` every frame.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `upper` | Plays it from the waist up | `false` |
+| `fade` | Seconds to melt into it | `0.18` |
+| `speed` | How fast it plays | `1` |
+| `at` | Seconds into the move to start | `0` |
+| `again` | Starts it over, even if it's playing | `false` |
+
+`guards.moves` lists every name in the file. Names that end in `_Loop` go round until you play something else.
+
+### Land a hit when the blade does
+
+`step` returns how many blows landed since the last frame. The times are in the file, so the hit matches the swing at any frame rate.
+
+```js
+knight.play('Sword_Attack');
+if (knight.step(dt) && near(player)) player.hurt(20);
+```
+
+### Put something in a hand
+
+```js
+guard.hold(pistol);              // right hand
+guard.hold(lantern, 'hand_l');
+```
+
+Zero is the middle of the fist. Model a gun with its barrel along +Z and its top along +Y. A sword stands up along +Y. Any other bone works too, like `hold(hat, 'Head')`, and then the object uses that bone's own directions.
+
+### Shadows, flashes and cost
+
+- **Shadows:** `shadows.casts(guard.root, { moving: true })` is all it takes with [the shadow kit](https://artery.wynter.ai/docs/render/shadows/).
+- **A flash when hit:** use `guards.make({ own: true })`, then change `guard.materials`. Without `own`, every guard flashes.
+- **Cost:** moving one took 0.018 ms on an M-series Mac, so 20 guards cost about a third of a millisecond.
+- **Cleaning up:** `guard.dispose()` removes one. `guards.dispose()` frees the file when the level ends.
+
+The figure never moves its own `root`. Your game decides where it stands, which keeps walls and replays honest. If you want the lunge that was recorded with an attack, `along(move, seconds)` gives you how far it goes. Hand it the move that `play()` gave back, not the name.
+
 ## Load a model
 
 Read a GLB file and get skin weights, even if the file has none.
@@ -1295,6 +1361,18 @@ These are in `studio/assets/models`. Use the ids with the [Studio model link](ht
 
 `marine_low.glb`, `hellbrute_low.glb` and `tank_low.glb` are the light versions, between 3,399 and 4,199 triangles. Use those far from the camera.
 
+### Characters with bones and moves
+
+These are for [your own Three.js game](https://artery.wynter.ai/docs/characters/figures/) and live in `studio/assets/models/figures`. Studio can't show them.
+
+| File | Triangles | Size | Moves |
+| --- | --- | --- | --- |
+| `marine.glb` | 12,000 | 998 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
+| `guard.glb` | 11,999 | 1,269 KB | Walk, jog, crouch, aim, shoot, get hit, die |
+| `knight.glb` | 11,999 | 1,060 KB | Walk, jog, three sword attacks, get hit, die |
+
+Their moves and skeleton come from [Quaternius](https://quaternius.com), free to use in anything.
+
 ### Weapons and props
 
 | File | Studio id | Triangles | Size |
@@ -1306,7 +1384,7 @@ These are in `studio/assets/models`. Use the ids with the [Studio model link](ht
 | `military_barracks.glb` | None | 3,676 | 389 KB |
 | `demon_castle.glb` | None | 3,592 | 443 KB |
 
-None of them carry a skeleton in the file. Artery works out the weights [when they load](https://artery.wynter.ai/docs/characters/load-models/).
+Apart from the three with moves, none of them carry a skeleton. Artery works out the weights [when they load](https://artery.wynter.ai/docs/characters/load-models/).
 
 ## Animation clips
 
@@ -2401,6 +2479,107 @@ It can't tell you if the art is any good. That part's still yours.
 
 Use a space-separated list for one dialog with several tabs. List screens that only exist in code under `views`.
 
+## Make a character
+
+Turn one picture into a rigged character that walks, shoots and falls.
+
+```sh
+artery-figure setup
+
+artery-figure make -name castle-guard -picture guard.png \
+  -who "a castle guard in a steel hat and a fitted leather coat" \
+  -moves Idle_Loop,Walk_Loop,Jog_Fwd_Loop,Hit_Chest,Death01 \
+  -out site/models/guard.glb
+```
+
+One character takes ten to twenty minutes, and the first one a few more while Bloodlathe builds its own tools. You get one `.glb` with 65 bones, fingers included, about 12,000 triangles and the moves you asked for. It's around 1 MB. Then [play it in your game](https://artery.wynter.ai/docs/characters/figures/).
+
+### What you need
+
+- A Mac with Apple silicon and macOS 15 or newer. Bloodlathe lists Ubuntu 24.04 and Debian 13 too, which we haven't tried
+- Node 22, Clang 16 and Git
+- The Codex CLI, signed in to a ChatGPT plan
+
+`setup` downloads [Bloodlathe](https://github.com/Sstobo/bloodlathe), the tool that does the modelling, and takes about 500 MB. Each character you make adds up to 250 MB there. We pin one version of it, because it's new and still changing.
+
+### Your picture goes to OpenAI
+
+Bloodlathe has ChatGPT paint the back and the sides, which counts toward your plan's image limit.
+
+### A picture that works
+
+- The whole body from the front, arms a little away from it, on a plain background
+- Nothing in the hands. [Put the weapon in later](https://artery.wynter.ai/docs/characters/figures/#put-something-in-a-hand)
+- Clothes without loose cloth. A robe took nearly twice as long and came away from the body
+
+Say what they wear in `-who` too. It decides what gets painted where the picture can't show it.
+
+### Options
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `-moves` | The moves to keep, with commas between | All of them |
+| `-triangles` | How detailed the body is. At 6,000, hairline cracks show | `12000` |
+| `-size` | Longest side of each texture | `1024` |
+| `-quality` | Of the textures, 1 to 100 | `86` |
+| `-build` | `fat`, `stocky`, `thin`, `muscular` or your own words | Whatever gets painted |
+| `-girth` | Width of the trunk, 0.7 to 1.6 | `1` |
+| `-belly` | How far the belly sticks out, 0.6 to 2 | `1` |
+| `-body` | `person`, `animal`, `fish`, `beast`, `snake`, `crawler` or `chain` | `person` |
+
+We've only tried `person`. Ask for the moves you need and leave the rest out, because each one adds to the file.
+
+### Fat, stocky or thin
+
+ChatGPT tends to redraw a heavy person slimmer than your picture. Our butcher lost about a sixth of their width that way. `make` compares the two and warns you when it happens. Ask for the build and it gets painted that way from every side.
+
+```sh
+artery-figure make -name butcher -picture butcher.png -build fat -out site/models/butcher.glb
+```
+
+We've made a real character with `fat`. The other three use the same kind of wording, but we haven't painted one yet. This also works on a character you've already made. It paints the body and the head again and keeps the old paintings.
+
+A wide body needs more room for its arms, or the hands sink into the belly. The tool notices that and holds the arms further out in every move. In a big swing a hand can still brush the belly. Someone broad also can't bring both hands to one pistol. The gun hand aims, the other stays apart.
+
+For a smaller change, reshape the one you have. Nothing gets painted, and the head, hands and feet stay as they are.
+
+```sh
+artery-figure slim -name butcher -girth 1.25 -belly 1.5 -out site/models/butcher.glb
+```
+
+Both numbers count from the body as it was painted, so `-girth 1 -belly 1` takes you back.
+
+### Change one you've made
+
+`slim` packs it again without painting anything. Use it for other moves, fewer triangles or smaller textures.
+
+Each name belongs to one picture, so a new picture needs a new name.
+
+```sh
+artery-figure slim -name castle-guard -moves Idle_Loop,Sword_Attack -size 768 -out site/models/guard.glb
+artery-figure info site/models/guard.glb
+```
+
+`info` lists the size, bones and moves, and when each blow lands. `pack` makes any other `.glb` smaller.
+
+### When a joint bends in the wrong place
+
+A hood can hide the neck and a wide sleeve the shoulder. The tool spots that and moves those joints to where they belong. If one still looks wrong, place it yourself. `make` ends by naming the folder with the character's working files. Save a `joints.json` there. Positions are in meters, with the feet at zero.
+
+```json
+[{ "name": "neck_01", "at": [0, 1.52, -0.02] }, { "name": "Head", "at": [0, 1.63, 0.01] }]
+```
+
+Then build it again. It takes a minute or two. Your joints are never overwritten, and they move along when you change `-girth`. A file with only `[]` keeps every joint where Bloodlathe found it. A new `-build` puts this file aside with the old paintings, because the body changes too.
+
+```sh
+artery-figure slim -name castle-guard -again -out site/models/guard.glb
+```
+
+### Who owns what
+
+Bloodlathe is MIT. The skeleton, hands, feet and moves are from [Quaternius](https://quaternius.com) and free to use in anything. The paintwork falls under OpenAI's terms.
+
 ## Make a 3D model
 
 Go from one picture to a model that's small enough for a browser.
@@ -2427,7 +2606,8 @@ Use a full-body picture on white, arms away from the body and nothing in the han
 
 | Making a | Use |
 | --- | --- |
-| Character or monster | An image to model service, then cleanup |
+| Person for a Three.js game | [`artery-figure`](https://artery.wynter.ai/docs/art/make-characters/), which gives it bones and moves |
+| Monster, or anyone for Studio | An image to model service, then cleanup |
 | Vehicle, weapon or building | A Blender script, like `baku-m41-tank.js` |
 
 Hard surfaces melt when an image service makes them, so don't fight it.
@@ -2959,6 +3139,7 @@ Run any tool with `--help` to see all its options.
 | Command | What it does |
 | --- | --- |
 | `artery-tex-prep` | [Textures](https://artery.wynter.ai/docs/art/textures/) and their maps |
+| `artery-figure` | A [rigged character](https://artery.wynter.ai/docs/art/make-characters/) from a picture |
 | `artery-sculpt-3d` | A rough [3D shape](https://artery.wynter.ai/docs/art/textures/) from a picture |
 | `artery-rig-pack` | [Animation clips](https://artery.wynter.ai/docs/art/animation-packs/) |
 | `artery-level-pack` | [Levels](https://artery.wynter.ai/docs/art/levels/) |
@@ -2989,9 +3170,9 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.12.0, with every file and what it gives you.
+Version 0.13.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -3011,6 +3192,7 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-fx2d.js` | `ArteryFx2D`, `ArterySquash`, `FX_KINDS` | [2D effects](https://artery.wynter.ai/docs/render/2d-effects/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-figure.js` | `loadFigure`, `readFigure`, `Motion`, `along` | [Play a character](https://artery.wynter.ai/docs/characters/figures/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |

@@ -24,7 +24,8 @@ Use a full-body picture on white, arms away from the body and nothing in the han
 
 | Making a | Use |
 | --- | --- |
-| Character or monster | An image to model service, then cleanup |
+| Person for a Three.js game | [`artery-figure`](/docs/art/make-characters/), which gives it bones and moves |
+| Monster, or anyone for Studio | An image to model service, then cleanup |
 | Vehicle, weapon or building | A Blender script, like `baku-m41-tank.js` |
 
 Hard surfaces melt when an image service makes them, so don't fight it.

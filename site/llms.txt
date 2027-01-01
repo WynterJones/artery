@@ -101,6 +101,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 
 ### Characters
 
+- [Play a character](https://artery.wynter.ai/docs/characters/figures.md): Load a character with bones and moves into a Three.js game, and have it walk, shoot and fall.
 - [Load a model](https://artery.wynter.ai/docs/characters/load-models.md): Read a GLB file and get skin weights, even if the file has none.
 - [Included models](https://artery.wynter.ai/docs/characters/included-models.md): What's in the box, with real triangle counts and file sizes.
 - [Animation clips](https://artery.wynter.ai/docs/characters/clips.md): Nine combat moves that blend into each other.
@@ -135,6 +136,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 - [Split a painting into layers](https://artery.wynter.ai/docs/art/split-layers.md): Nano Banana 3 separates the scene and fills in what was hidden.
 - [Cut parts and pack them](https://artery.wynter.ai/docs/art/cut-and-pack.md): Turn layers into HUD plates, characters and icons your game can load.
 - [Check every screen has art](https://artery.wynter.ai/docs/art/check-art.md): Fail the build when a screen skipped the painting or a file was changed by hand.
+- [Make a character](https://artery.wynter.ai/docs/art/make-characters.md): Turn one picture into a rigged character that walks, shoots and falls.
 - [Make a 3D model](https://artery.wynter.ai/docs/art/make-models.md): Go from one picture to a model that's small enough for a browser.
 - [Prepare textures](https://artery.wynter.ai/docs/art/textures.md): Fill the edges and make normal and material maps from one image.
 - [Build a level](https://artery.wynter.ai/docs/art/levels.md): Describe floors, walls and zones in JSON, then compile one file that everything reads.
@@ -155,7 +157,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.12.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.13.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

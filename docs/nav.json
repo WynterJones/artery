@@ -15,7 +15,7 @@
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
     ] },
     { "id": "characters", "title": "Characters", "summary": "Load models, skin them and play animation clips.", "groups": [
-      { "title": "Models", "articles": ["load-models", "included-models"] },
+      { "title": "Models", "articles": ["figures", "load-models", "included-models"] },
       { "title": "Animation", "articles": ["clips", "skinning"] }
     ] },
     { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [
@@ -30,7 +30,7 @@
     ] },
     { "id": "art", "title": "Art and Assets", "summary": "Turn paintings, models and recordings into game files.", "groups": [
       { "title": "Art to game", "articles": ["art-to-game", "split-layers", "cut-and-pack", "check-art"] },
-      { "title": "3D assets", "articles": ["make-models", "textures"] },
+      { "title": "3D assets", "articles": ["make-characters", "make-models", "textures"] },
       { "title": "Packers", "articles": ["levels", "animation-packs", "audio-packs", "ui-pack"] }
     ] },
     { "id": "ship", "title": "Ship It", "summary": "Loading screens, hosting, updates and desktop apps.", "groups": [

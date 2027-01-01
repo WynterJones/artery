@@ -13,18 +13,19 @@ pipelines:
     mkdir -p dist
     go build -trimpath -o dist/artery-sdk ./pipelines/sdk-pack/main.go
     go build -trimpath -o dist/artery-playtest ./pipelines/playtest/main.go
-    go build -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
-    go build -o dist/artery-music-pack ./pipelines/music-pack/main.go
+    go build -trimpath -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
+    go build -trimpath -o dist/artery-music-pack ./pipelines/music-pack/main.go
     go build -trimpath -o dist/artery-level-pack ./pipelines/level-pack/main.go
-    (cd pipelines/tex-prep && go build -o ../../dist/artery-tex-prep .)
-    go build -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
+    (cd pipelines/tex-prep && go build -trimpath -o ../../dist/artery-tex-prep .)
+    go build -trimpath -o dist/artery-sculpt-3d ./pipelines/sculpt-3d/main.go
+    (cd pipelines/figure-pack && go build -trimpath -o ../../dist/artery-figure .)
     (cd pipelines/art-pack && go build -trimpath -o ../../dist/artery-art .)
-    (cd pipelines/ui-pack && go build -o ../../dist/artery-ui-pack .)
-    (cd pipelines/sfx-pack && go build -o ../../dist/artery-sfx-pack .)
-    (cd pipelines/vo-pack && go build -o ../../dist/artery-vo-pack .)
-    (cd pipelines/dialogue-pack && go build -o ../../dist/artery-dialogue-pack .)
-    go build -o dist/artery-slot-bell-synth ./pipelines/slot-bell-synth/main.go
-    go build -o dist/artery-standalone ./pipelines/standalone-pack/main.go
+    (cd pipelines/ui-pack && go build -trimpath -o ../../dist/artery-ui-pack .)
+    (cd pipelines/sfx-pack && go build -trimpath -o ../../dist/artery-sfx-pack .)
+    (cd pipelines/vo-pack && go build -trimpath -o ../../dist/artery-vo-pack .)
+    (cd pipelines/dialogue-pack && go build -trimpath -o ../../dist/artery-dialogue-pack .)
+    go build -trimpath -o dist/artery-slot-bell-synth ./pipelines/slot-bell-synth/main.go
+    go build -trimpath -o dist/artery-standalone ./pipelines/standalone-pack/main.go
 
 # Build native Artery CLI (~/.local/bin/artery), Go pipelines, zero-import artery.wasm, and artery.wynter.ai static site
 build: pipelines
@@ -127,6 +128,7 @@ _tool-tests:
     go test pipelines/playtest/main.go pipelines/playtest/main_test.go
     go test pipelines/level-pack/main.go pipelines/level-pack/main_test.go
     (cd pipelines/tex-prep && go vet . && go test .)
+    (cd pipelines/figure-pack && go vet . && go test .)
 
 _sdk-lock:
     go run pipelines/sdk-pack/main.go check --sdk sdk --target studio/src
@@ -152,5 +154,5 @@ runtime-build:
     mkdir -p dist
     blood check
     blood build cli --release -o dist/artery
-    go build -o /dev/null ./pipelines/sdk-pack/main.go
-    go build -o /dev/null ./pipelines/playtest/main.go
+    go build -trimpath -o /dev/null ./pipelines/sdk-pack/main.go
+    go build -trimpath -o /dev/null ./pipelines/playtest/main.go

@@ -42,6 +42,7 @@
   <url><loc>https://artery.wynter.ai/docs/render/crowds/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panels/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panel-fallback/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/characters/figures/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/load-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/included-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/clips/</loc><priority>0.6</priority></url>
@@ -67,6 +68,7 @@
   <url><loc>https://artery.wynter.ai/docs/art/split-layers/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/art/cut-and-pack/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/art/check-art/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/art/make-characters/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/art/make-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/art/textures/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/art/levels/</loc><priority>0.6</priority></url>

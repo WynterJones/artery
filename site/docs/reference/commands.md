@@ -41,6 +41,7 @@ Run any tool with `--help` to see all its options.
 | Command | What it does |
 | --- | --- |
 | `artery-tex-prep` | [Textures](https://artery.wynter.ai/docs/art/textures/) and their maps |
+| `artery-figure` | A [rigged character](https://artery.wynter.ai/docs/art/make-characters/) from a picture |
 | `artery-sculpt-3d` | A rough [3D shape](https://artery.wynter.ai/docs/art/textures/) from a picture |
 | `artery-rig-pack` | [Animation clips](https://artery.wynter.ai/docs/art/animation-packs/) |
 | `artery-level-pack` | [Levels](https://artery.wynter.ai/docs/art/levels/) |

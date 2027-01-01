@@ -17,6 +17,18 @@ These are in `studio/assets/models`. Use the ids with the [Studio model link](ht
 
 `marine_low.glb`, `hellbrute_low.glb` and `tank_low.glb` are the light versions, between 3,399 and 4,199 triangles. Use those far from the camera.
 
+## Characters with bones and moves
+
+These are for [your own Three.js game](https://artery.wynter.ai/docs/characters/figures/) and live in `studio/assets/models/figures`. Studio can't show them.
+
+| File | Triangles | Size | Moves |
+| --- | --- | --- | --- |
+| `marine.glb` | 12,000 | 998 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
+| `guard.glb` | 11,999 | 1,269 KB | Walk, jog, crouch, aim, shoot, get hit, die |
+| `knight.glb` | 11,999 | 1,060 KB | Walk, jog, three sword attacks, get hit, die |
+
+Their moves and skeleton come from [Quaternius](https://quaternius.com), free to use in anything.
+
 ## Weapons and props
 
 | File | Studio id | Triangles | Size |
@@ -28,4 +40,4 @@ These are in `studio/assets/models`. Use the ids with the [Studio model link](ht
 | `military_barracks.glb` | None | 3,676 | 389 KB |
 | `demon_castle.glb` | None | 3,592 | 443 KB |
 
-None of them carry a skeleton in the file. Artery works out the weights [when they load](https://artery.wynter.ai/docs/characters/load-models/).
+Apart from the three with moves, none of them carry a skeleton. Artery works out the weights [when they load](https://artery.wynter.ai/docs/characters/load-models/).

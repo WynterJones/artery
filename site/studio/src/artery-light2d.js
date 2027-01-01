@@ -7,7 +7,7 @@
 //
 // A game that paints its own canvas calls light.show(canvas, view) instead.
 // Positions are world pixels with y pointing down, the same as the stage.
-import { BLUR, BRIGHT, COMPOSE, GLOW_FRAG, GLOW_VERT, SCREEN, SHADE_FRAG, SHADE_VERT } from './artery-light2d-shaders.js?v=eb2636dda2';
+import { BLUR, BRIGHT, COMPOSE, GLOW_FRAG, GLOW_VERT, SCREEN, SHADE_FRAG, SHADE_VERT } from './artery-light2d-shaders.js?v=e0aac82e5a';
 
 const RAYS = 1024; // how many directions each lamp looks in
 const LAMP_FLOATS = 12;

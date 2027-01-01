@@ -4,7 +4,7 @@
 // Each solid says what it stops: `move`, `sight` and `shot`. Its height decides the rest, so a low
 // table stops feet while eyes and a high throw go over it.
 
-import { WAYS, findDoors, pop, push } from './artery-routes.js?v=eb2636dda2';
+import { WAYS, findDoors, pop, push } from './artery-routes.js?v=e0aac82e5a';
 
 export const LEVEL_SCHEMA = 'artery.level.v3';
 const BODY_HEIGHT = 1.8;
