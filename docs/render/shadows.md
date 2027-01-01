@@ -17,6 +17,15 @@ torch.aim(eye, lookingAt);
 shadows.render(scene);
 ```
 
+`receive` darkens the whole spot by 0.7 unless you say otherwise. With more than one light in the room, name the one that's blocked. Then a shadow from the torch doesn't dim what a lantern lights.
+
+```js
+shadows.receive(wallMaterial, torch, { spot: 0 });     // the scene's first SpotLight
+shadows.receive(floorMaterial, lantern, { point: 2 }); // its third PointLight
+```
+
+Lights count in the order you added them, and the shadow lamp has to sit where its light does.
+
 Edges are crisp where something touches the ground and get softer further away. It works on any Three.js material, and a cut-out texture keeps its shape.
 
 | Option | What it does | Default |

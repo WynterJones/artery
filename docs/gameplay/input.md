@@ -35,7 +35,7 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 | `silencer` | `X` | None |
 | `reset` | `Backspace` | View or Share |
 
-`WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+`WASD`, the arrows and the left stick all fill `moveStick`. So do the pad's arrows, unless one of your actions uses them. The right stick fills `aimStick`. On both sticks, down is positive.
 
 In a first-person game, pass `arrows: 'look'` to `defineActions`. The arrows then fill `aimStick`, so someone without a mouse can still look around.
 

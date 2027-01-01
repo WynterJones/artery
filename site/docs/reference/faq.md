@@ -8,7 +8,7 @@ No. The 2D stage, input, sound, saves and genre loops are plain JavaScript. Use 
 
 ## Can I make a 2D game?
 
-Yes. Start with `artery-sdk init --2d` and read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
+Yes. Start with `artery-sdk init --2d`, which gives you a small game with light and shadows, and read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
 
 ## Why does artery.wasm have no imports?
 

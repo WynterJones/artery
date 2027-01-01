@@ -9,8 +9,8 @@
       { "title": "WebAssembly", "articles": ["load-wasm", "read-buffers", "wasm-exports"] },
       { "title": "Fire and smoke", "articles": ["particles", "particle-presets"] }
     ] },
-    { "id": "render", "title": "Rendering", "summary": "The 2D stage, 3D shaders, crowds and HTML panels.", "groups": [
-      { "title": "2D games", "articles": ["2d-stage", "2d-movement"] },
+    { "id": "render", "title": "Rendering", "summary": "2D games, 3D shaders, shadows, crowds and HTML panels.", "groups": [
+      { "title": "2D games", "articles": ["2d-stage", "2d-levels", "2d-movement", "2d-light", "2d-effects"] },
       { "title": "3D scenes", "articles": ["shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
     ] },
@@ -19,7 +19,7 @@
       { "title": "Animation", "articles": ["clips", "skinning"] }
     ] },
     { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [
-      { "title": "Game feel", "articles": ["juice", "genre-loops", "first-person", "enemies"] },
+      { "title": "Game feel", "articles": ["juice", "genre-loops", "first-person", "enemies", "2d-enemies"] },
       { "title": "Controls", "articles": ["input", "touch-controls", "tab-guard"] },
       { "title": "Progress", "articles": ["saves", "ranks-and-profiles"] },
       { "title": "Multiplayer", "articles": ["rooms", "replays"] }

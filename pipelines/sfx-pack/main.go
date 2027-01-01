@@ -495,7 +495,7 @@ func main() {
 	fmt.Fprintf(&js, "export const SFX_VERSION = '%s';\n\n", ver)
 	js.WriteString("export const SFX_SPRITES = {\n")
 	for _, sp := range sprites {
-		fmt.Fprintf(&js, "  %s: [%d, %d],\n", sp.ID, sp.Ent.OffsetMs, sp.Ent.DurationMs)
+		fmt.Fprintf(&js, "  %s: [%d, %d],\n", jsKey(sp.ID), sp.Ent.OffsetMs, sp.Ent.DurationMs)
 	}
 	js.WriteString("};\n\n")
 	fmt.Fprintf(&js, "export const HAS_AMBIENCE_LOOP = %v;\n", hasLoop)
@@ -513,4 +513,14 @@ func main() {
 	stMp3, _ := os.Stat(mp3Out)
 	fmt.Printf("OK artery-sfx-pack · %d studio cues (%.1fs) -> %s (%d KB) + %s (%d KB)\n",
 		len(sprites), float64(cursorMs)/1000.0, webmOut, stWebm.Size()/1024, mp3Out, stMp3.Size()/1024)
+}
+
+var plainKey = regexp.MustCompile(`^[A-Za-z_$][\w$]*$`)
+
+// jsKey quotes a cue name that JavaScript wouldn't take as it is, like mag-out.
+func jsKey(id string) string {
+	if plainKey.MatchString(id) {
+		return id
+	}
+	return strconv.Quote(id)
 }

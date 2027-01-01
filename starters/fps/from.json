@@ -1,0 +1,23 @@
+{
+  "site/game/menu.js": "starters/menu/menu.js",
+  "site/game/menu.css": "starters/menu/menu.css",
+  "site/game/lettering.js": "starters/menu/lettering.js",
+  "site/assets/audio/music-explore.webm": "studio/assets/audio/music-explore.webm",
+  "site/assets/audio/music-explore.mp3": "studio/assets/audio/music-explore.mp3",
+  "site/assets/audio/music-combat.webm": "studio/assets/audio/music-combat.webm",
+  "site/assets/audio/music-combat.mp3": "studio/assets/audio/music-combat.mp3",
+  "site/assets/audio/music-climax.webm": "studio/assets/audio/music-climax.webm",
+  "site/assets/audio/music-climax.mp3": "studio/assets/audio/music-climax.mp3",
+  "site/assets/tex/stone.jpg": "studio/assets/tex/wall_stone.jpg",
+  "site/assets/tex/stone_n.jpg": "studio/assets/tex/wall_stone_n.jpg",
+  "site/assets/tex/stone_orm.jpg": "studio/assets/tex/wall_stone_orm.jpg",
+  "site/assets/tex/floor.jpg": "studio/assets/tex/bridge_floor.jpg",
+  "site/assets/tex/floor_n.jpg": "studio/assets/tex/bridge_floor_n.jpg",
+  "site/assets/tex/floor_orm.jpg": "studio/assets/tex/bridge_floor_orm.jpg",
+  "site/assets/tex/iron.jpg": "studio/assets/tex/armor_ember.jpg",
+  "site/assets/tex/iron_n.jpg": "studio/assets/tex/armor_ember_n.jpg",
+  "site/assets/tex/iron_orm.jpg": "studio/assets/tex/armor_ember_orm.jpg",
+  "site/assets/tex/gold.jpg": "studio/assets/tex/gold_trim.jpg",
+  "site/assets/tex/gold_n.jpg": "studio/assets/tex/gold_trim_n.jpg",
+  "site/assets/tex/gold_orm.jpg": "studio/assets/tex/gold_trim_orm.jpg"
+}

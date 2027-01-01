@@ -1,0 +1,10 @@
+Package {
+    name: "__IDENT___wasm"
+    caps: []
+    ffi: Ffi {
+        symbols: ["game_create", "game_step"]
+    }
+    deps: [
+        Dep { name: "__IDENT___core", source: .Path { path: "../core" } }
+    ]
+}

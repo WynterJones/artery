@@ -37,12 +37,36 @@ const BONE_ALIAS_RULES = [
   [/weapon|rifle|gun|axe|sword|cleaver/i, 15],
 ];
 
+/** The Artery slot this bone name stands for, or null if the name says nothing. */
+export function namedArteryBone(jointName) {
+  for (const [re, slot] of BONE_ALIAS_RULES) if (jointName && re.test(jointName)) return slot;
+  return null;
+}
+
 export function resolveArteryBoneId(jointName, fallbackIdx = 0) {
-  if (!jointName) return Math.min(15, Math.max(0, fallbackIdx));
-  for (const [re, slot] of BONE_ALIAS_RULES) {
-    if (re.test(jointName)) return slot;
-  }
-  return Math.min(15, Math.max(0, fallbackIdx));
+  return namedArteryBone(jointName) ?? Math.min(15, Math.max(0, fallbackIdx));
+}
+
+/**
+ * Which Artery slot each node of a model follows. A bone with a name of its own, like a finger, a toe
+ * or a collarbone, goes with the nearest bone above it that Artery knows. `joints` is the set of nodes
+ * that are bones, so a folder called "RootNode" or "Gunner" above the skeleton can't claim all of them.
+ * With fewer than three names Artery knows, bones don't follow each other and the loader goes by order.
+ */
+export function boneSlots(nodes, joints) {
+  const known = new Set();
+  for (const j of joints) known.add(namedArteryBone(nodes[j]?.name));
+  known.delete(null);
+  const above = new Array(nodes.length).fill(-1);
+  nodes.forEach((n, i) => { for (const c of n.children || []) above[c] = i; });
+  return nodes.map((n, i) => {
+    for (let at = i, left = nodes.length; at >= 0 && left > 0; at = above[at], left--) {
+      if (at !== i && (known.size < 3 || !joints.has(at))) break;
+      const slot = namedArteryBone(nodes[at].name);
+      if (slot !== null) return slot;
+    }
+    return null;
+  });
 }
 
 // Authoritative Keyframe Pose Curves (`times` normalized 0..1, `bones`: `{ boneId: [pitchZ, yawY, rollX, dy] }`)

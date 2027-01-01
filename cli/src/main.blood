@@ -7,7 +7,7 @@ namespace artery_cli;
 //   artery lut <0..4> <out.cube>   -> Generate industry-standard 16x16x16 3D .cube LUT file
 //   artery sfx <0..5> <out.wav>    -> Synthesize procedural 16-bit PCM .wav game SFX
 //   artery new <slug> [Title]      -> Scaffold a new Artery vertical slice manifest under slices/<slug>/
-//   artery init <dir> [Name]       -> Scaffold a standalone Bloodlang + WebGL2 + @artery/sdk v0.5.0 game workspace
+//   artery init <dir> [Name] [--fps | --2d] -> Start a game folder, empty or from a game that already works
 
 pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
     provide { std.sys.Host } {
@@ -114,17 +114,31 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
 
         if cmd == "init" {
             if args.len() < 2u64 {
-                std.sys.Stdio.eprintln("Usage: artery init <target-dir> [Game Name]")
+                std.sys.Stdio.eprintln("Usage: artery init <target-dir> [Game Name] [--fps | --2d]")
                 return 2u8
             }
             let target = args[1u64]
-            let gname = if args.len() >= 3u64 { args[2u64] } else { "My Artery Game" }
             let proc = std.sys.command("dist/artery-sdk")
             proc.args.push("init")
             proc.args.push("--dir")
             proc.args.push(target.clone())
-            proc.args.push("--title")
-            proc.args.push(gname.clone())
+            let named = false
+            let n: u64 = 2u64
+            while n < args.len() {
+                let word = args[n]
+                if word == "--fps" || word == "--2d" {
+                    proc.args.push(word.clone())
+                } else {
+                    proc.args.push("--title")
+                    proc.args.push(word.clone())
+                    named = true
+                }
+                n = n + 1u64
+            }
+            if !named {
+                proc.args.push("--title")
+                proc.args.push("My Artery Game")
+            }
             let res = std.sys.Process.run(proc) catch {
                 std.sys.IoError { .. } => {
                     std.sys.Stdio.eprintln("Run `just pipelines` first so dist/artery-sdk is built")

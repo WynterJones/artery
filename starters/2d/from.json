@@ -1,0 +1,11 @@
+{
+  "site/game/menu.js": "starters/menu/menu.js",
+  "site/game/menu.css": "starters/menu/menu.css",
+  "site/game/lettering.js": "starters/menu/lettering.js",
+  "site/assets/audio/music-explore.webm": "studio/assets/audio/music-explore.webm",
+  "site/assets/audio/music-explore.mp3": "studio/assets/audio/music-explore.mp3",
+  "site/assets/audio/music-combat.webm": "studio/assets/audio/music-combat.webm",
+  "site/assets/audio/music-combat.mp3": "studio/assets/audio/music-combat.mp3",
+  "site/assets/audio/music-climax.webm": "studio/assets/audio/music-climax.webm",
+  "site/assets/audio/music-climax.mp3": "studio/assets/audio/music-climax.mp3"
+}

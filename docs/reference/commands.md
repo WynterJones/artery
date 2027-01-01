@@ -13,13 +13,13 @@ Run any tool with `--help` to see all its options.
 | `artery lut <0-4> <out.cube>` | Exports a [color grade](/docs/render/shaders/) |
 | `artery sfx <0-5> <out.wav>` | Exports a [synthesized sound](/docs/audio/synth-sounds/) |
 | `artery new <slug> [title]` | Adds settings for a new game inside the Artery repo |
-| `artery init <folder> [name]` | [Starts a new game](/docs/start/new-game/). Run it from the Artery repo |
+| `artery init <folder> [name] [--fps or --2d]` | [Starts a new game](/docs/start/new-game/). Run it from the Artery repo |
 
 ## The SDK
 
 | Command | What it does |
 | --- | --- |
-| `artery-sdk init` | [Starts a new game](/docs/start/new-game/). `--2d` for a 2D one |
+| `artery-sdk init` | [Starts a new game](/docs/start/new-game/). `--fps` or `--2d` for one you can play right away |
 | `artery-sdk sync` | [Copies in the newest modules and title card art](/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited |
 

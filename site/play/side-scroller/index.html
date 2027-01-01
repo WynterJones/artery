@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Night Lamp</title>
+  <meta name="description" content="Night Lamp, a side-scroller made with Artery.">
+  <meta name="theme-color" content="#0b0a14">
+  <link rel="icon" id="icon" href="data:,">
+  <link rel="stylesheet" href="./game/menu.css">
+  <link rel="stylesheet" href="./game/style.css">
+  <script type="module" src="./game/main.js"></script>
+  <link rel="canonical" href="https://artery.wynter.ai/play/side-scroller/">
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+</head>
+<body data-mode="title">
+  <main id="game">
+    <canvas id="gl" aria-label="The game"></canvas>
+    <canvas id="hud" width="110" height="12" role="img" hidden></canvas>
+    <p id="sign" hidden></p>
+    <button type="button" id="pause" aria-label="Pause" hidden></button>
+    <div id="touch" hidden></div>
+
+    <section class="screen" data-screen="title" hidden>
+      <h1 id="name"><span class="words">Night Lamp</span></h1>
+      <button type="button" data-go="play" data-words>Play</button>
+      <button type="button" id="continue" data-go="continue" data-words hidden>Continue</button>
+      <button type="button" data-go="settings" data-words>Settings</button>
+      <p id="best" hidden></p>
+      <p data-save hidden></p>
+    </section>
+
+    <section class="screen" data-screen="pause" hidden>
+      <h2 data-words>Paused</h2>
+      <button type="button" data-go="resume" data-words>Resume</button>
+      <button type="button" data-go="settings" data-words>Settings</button>
+      <button type="button" data-go="quit" data-words>Quit to title</button>
+      <p data-save hidden></p>
+    </section>
+
+    <section class="screen" data-screen="settings" hidden>
+      <h2 data-words>Settings</h2>
+      <button type="button" data-setting="sound">Sound</button>
+      <button type="button" data-setting="music">Music</button>
+      <button type="button" data-setting="motion">Shake and weather</button>
+      <button type="button" data-go="keys" data-words>Change keys</button>
+      <button type="button" data-back data-words>Back</button>
+    </section>
+
+    <section class="screen" data-screen="keys" hidden>
+      <h2 data-words>Change keys</h2>
+      <div data-keys></div>
+      <button type="button" data-back data-words>Back</button>
+    </section>
+
+    <section class="screen" data-screen="lost" hidden>
+      <h2 data-words>Out of hearts</h2>
+      <button type="button" data-go="retry" data-words>Back to the last fire</button>
+      <button type="button" data-go="quit" data-words>Quit to title</button>
+    </section>
+
+    <section class="screen" data-screen="won" hidden>
+      <h2 data-words>You made it out</h2>
+      <p id="score"></p>
+      <button type="button" data-go="play" data-words>Play again</button>
+      <button type="button" data-go="quit" data-words>Title</button>
+      <p data-save hidden></p>
+    </section>
+  </main>
+  <noscript>This game needs JavaScript.</noscript>
+</body>
+</html>

@@ -131,6 +131,14 @@ _tool-tests:
 _sdk-lock:
     go run pipelines/sdk-pack/main.go check --sdk sdk --target studio/src
 
+# Remake the starters' stand-in sounds after a change to their sounds.json
+starter-sounds:
+    for kind in 2d fps; do \
+      raw=$(mktemp -d) && \
+      go run pipelines/stand-in-sounds/main.go --list starters/$kind/sounds.json --out "$raw" && \
+      go run pipelines/sfx-pack/main.go --manifest starters/$kind/sounds.json --cache "$raw" --out starters/$kind/site/assets/audio --js-out starters/$kind/site/src/sfx-sprites.js || exit 1; \
+    done
+
 # Play a local browser scenario on mini. Add -review to test a visually chosen branch.
 playtest *args:
     go run pipelines/playtest/main.go {{args}}

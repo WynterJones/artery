@@ -1,0 +1,38 @@
+namespace __IDENT___core;
+
+// Rules that have to come out the same on every machine go here. Numbers are Q16.16 fixed point.
+pub const ONE: i32 = 65536
+
+@derive(Copy)
+pub struct SimWorld {
+    pub tick: u32
+    pub seed: u32
+    pub player_x: i32
+    pub player_z: i32
+}
+
+pub fn world_new(seed: u32) -> SimWorld {
+    SimWorld { tick: 0u32, seed: seed, player_x: 0, player_z: 0 }
+}
+
+pub fn world_step(mut w: SimWorld, dx_q: i32, dz_q: i32) {
+    w.tick = w.tick + 1u32
+    w.player_x = w.player_x + (dx_q / 12)
+    w.player_z = w.player_z + (dz_q / 12)
+}
+
+@overflow(wrap)
+pub fn world_checksum(w: SimWorld) -> u32 {
+    let h: u32 = 2166136261u32 ^ w.tick ^ w.seed
+    h = (h ^ w.player_x.to_u32()) * 16777619u32
+    h = (h ^ w.player_z.to_u32()) * 16777619u32
+    h
+}
+
+test "deterministic_step_checksum" {
+    let a = world_new(2026u32)
+    let b = world_new(2026u32)
+    world_step(mut a, ONE, 0)
+    world_step(mut b, ONE, 0)
+    assert(world_checksum(a) == world_checksum(b))
+}

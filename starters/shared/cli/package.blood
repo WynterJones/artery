@@ -1,0 +1,7 @@
+Package {
+    name: "__IDENT___cli"
+    entry: "__IDENT___cli.main"
+    deps: [
+        Dep { name: "__IDENT___core", source: .Path { path: "../core" } }
+    ]
+}

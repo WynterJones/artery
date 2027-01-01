@@ -3,9 +3,12 @@
 // 1. Bundle the styles and content-hash site assets into site/assets/artery-<hash>.{css,js}
 // 2. Rewrites asset URLs across all HTML pages in site/
 // 3. Syncs studio/ -> site/studio/ so /studio/ serves the live 60 FPS WebGL2 + Bloodlang workbench
+// 4. Makes both starters and puts them at /play/, so they can be tried before anyone installs a thing
 
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDocs } from './build-docs.mjs';
@@ -57,6 +60,28 @@ fs.rmSync(pierDir, { recursive: true, force: true });
 fs.cpSync(path.join(pierSrc, 'kit'), pierDir, { recursive: true });
 fs.mkdirSync(path.join(pierDir, pierHash));
 for (const m of pierModules) fs.writeFileSync(path.join(pierDir, pierHash, m.name), m.body);
+
+// The two starters, made the same way anyone else makes one, so what people play is what they get.
+const PLAY = [
+  { at: 'first-person', kind: '--fps', slug: 'ember-keep', title: 'Ember Keep' },
+  { at: 'side-scroller', kind: '--2d', slug: 'night-lamp', title: 'Night Lamp' },
+];
+const playDir = path.join(siteDir, 'play');
+fs.rmSync(playDir, { recursive: true, force: true });
+for (const p of PLAY) {
+  const made = fs.mkdtempSync(path.join(os.tmpdir(), 'artery-play-'));
+  execFileSync(path.join(rootDir, 'dist', 'artery-sdk'), [
+    'init', '--sdk', path.join(rootDir, 'sdk'), '--dir', made, '--slug', p.slug, '--title', p.title, p.kind,
+  ], { cwd: rootDir, stdio: ['ignore', 'ignore', 'inherit'] });
+  fs.cpSync(path.join(made, 'site'), path.join(playDir, p.at), { recursive: true });
+  fs.rmSync(made, { recursive: true, force: true });
+  const page = path.join(playDir, p.at, 'index.html');
+  const html = fs.readFileSync(page, 'utf8').replace('</head>', `  <link rel="canonical" href="https://artery.wynter.ai/play/${p.at}/">
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+</head>`);
+  fs.writeFileSync(page, html);
+}
+
 for (const existing of fs.readdirSync(assetsDir)) {
   if (/^artery-[0-9a-f]+\.(css|js)$/.test(existing) && existing !== cssName && existing !== jsName) {
     fs.rmSync(path.join(assetsDir, existing), { force: true });

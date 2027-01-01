@@ -5,8 +5,8 @@
     "test": "just verify"
   },
   "lastGates": {
-    "date": "2026-12-31",
-    "commitSha": "c1cb805",
+    "date": "2027-01-01",
+    "commitSha": "9347d6e",
     "allPassed": true,
     "anyTimedOut": false,
     "timedOutGates": [],

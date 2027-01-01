@@ -49,13 +49,37 @@ stage.drawLayers('rail');
 
 | Method | What it does |
 | --- | --- |
-| `image(key, opts)` | Draws one image. Takes `src`, `alpha`, `tint`, `flip` and `depth` |
+| `image(key, opts)` | Draws one image. Takes `src`, `alpha`, `tint`, `flip`, `depth`, and the options below |
 | `addImage(key, image)` | Adds your own image or canvas |
 | `load(key, url)` | Loads an image from a URL |
 | `layer(id)` | Gets a layer, so you can move or fade it |
-| `follow(x, y, dt, ease)` | Moves the camera and keeps it inside the world |
+| `follow(x, y, dt, ease)` | Moves the camera and keeps it inside the world. Set `stage.room` to `{ x, y, w, h }` to hold it in one part |
+| `castShadow(key, opts, cast)` | Lays an image's shadow on the ground, for [games seen from above](https://artery.wynter.ai/docs/render/2d-light/#shadows-on-the-ground) |
+| `outline(key, opts, color)` | Draws a line around an image, to mark what you can use |
 | `toWorld(clientX, clientY)` | Turns a click into a world position |
 | `clipFrame(clip, t)` | Picks the frame of an animation at a time in seconds |
 | `destroy()` | Frees the images and listeners |
 
 `begin()` returns `false` while the browser has taken the graphics context away. The stage reloads its own images when it comes back.
+
+## Turn, lean and flash
+
+These work on `image` and `sprite`.
+
+| Option | What it does |
+| --- | --- |
+| `rot` | Turns it, in radians, around the point `ox, oy`. `0.5, 1` is the feet |
+| `skew` | Leans the top to the right, like grass in the wind |
+| `flash` | `[r, g, b, amount]`, one color over the art for a hit |
+| `add` | Adds it to what's behind, for fire and sparks |
+| `glow` | Keeps it bright in the dark |
+
+## The rest of the kit
+
+| Page | What it adds |
+| --- | --- |
+| [Levels](https://artery.wynter.ai/docs/render/2d-levels/) | Walls, ledges and ladders typed as text |
+| [Running and jumping](https://artery.wynter.ai/docs/render/2d-movement/) | A hero, a walker and a camera that looks ahead |
+| [Light and shadow](https://artery.wynter.ai/docs/render/2d-light/) | Lamps, shadows, water and screen effects |
+| [Effects](https://artery.wynter.ai/docs/render/2d-effects/) | Dust, sparks, fire and weather |
+| [Enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies/) | Guards who notice, chase and warn you |

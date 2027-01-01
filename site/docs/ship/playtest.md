@@ -6,7 +6,7 @@ Play a game from a script, compare it with the last good build and get failures 
 artery-playtest -scenario playtest.json -url http://localhost:4888/
 ```
 
-It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so it isn't part of a new game's setup.
+It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so a new game doesn't get its own copy. Games started with `--fps` or `--2d` come with their branches written, and `just playtest` runs them from here.
 
 ```json
 {

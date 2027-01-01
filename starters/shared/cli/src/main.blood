@@ -1,0 +1,11 @@
+namespace __IDENT___cli;
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let w = __IDENT___core.world_new(2026u32)
+        __IDENT___core.world_step(mut w, __IDENT___core.ONE, 0)
+        let hash = __IDENT___core.world_checksum(w)
+        std.sys.Stdio.write_out("OK __SLUG__ verify · hash=$hash\n")?
+        0u8
+    }
+}

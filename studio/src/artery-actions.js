@@ -48,7 +48,9 @@ export function defineActions({ id, arrows = 'move', actions }) {
       touch: a.touch || null, touchLabel: a.touchLabel || label.toUpperCase(), fixed: Boolean(a.fixed),
     });
   }
-  const map = Object.freeze({ id, arrows, names: Object.freeze(Object.keys(out)), actions: Object.freeze(out) });
+  // The pad's arrows walk, like the stick, until an action wants one of them
+  const dpad = !Object.values(out).some((a) => a.pads.some((b) => b >= 12 && b <= 15));
+  const map = Object.freeze({ id, arrows, dpad, names: Object.freeze(Object.keys(out)), actions: Object.freeze(out) });
   const [first] = findConflicts(map);
   if (first) throw new Error(`${id}: ${first.actions.join(' and ')} both use ${first.input}`);
   return map;

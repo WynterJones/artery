@@ -22,7 +22,7 @@ You get a list of mesh groups with positions, normals, UVs, joints and weights, 
 
 ## Models that already have a skeleton
 
-Leave out `rigId`. Joints are matched to Artery's 16 bones by name, so the usual Mixamo and Blender names work. Name a bone something unusual and it lands in the wrong slot, so check it on the turntable first.
+Leave out `rigId`. Joints are matched to Artery's 16 bones by name, so the usual Mixamo and Blender names work. Fingers, toes, collarbones and other bones Artery has no slot for go with the nearest bone above them that it knows. A skeleton with fewer than three names it knows is matched by order, so check that one on the turntable first.
 
 ## Props
 

@@ -1,0 +1,48 @@
+# __TITLE__, made with Artery
+
+set shell := ["bash", "-cu"]
+
+# Where Artery is on this computer. Set ARTERY_ROOT if it moves.
+artery := env("ARTERY_ROOT", justfile_directory() / "__ARTERY__")
+
+import? "level.just"
+
+# Show every command
+[default]
+help:
+    @just --list --unsorted
+
+# Play it at http://localhost:4900
+serve port="4900":
+    python3 -m http.server {{port}} --bind 0.0.0.0 --directory site
+
+# Play whole games without a browser. Takes a few seconds.
+test:
+    node --test test/*.test.mjs
+
+# Everything to run before a release
+verify: test
+    blood check
+    blood lint
+    blood test
+    {{artery}}/dist/artery-sdk check --sdk {{artery}}/sdk --target site/src
+
+# Play every branch in a real browser. Run `just serve` first.
+playtest url="http://localhost:4900" *args:
+    {{artery}}/dist/artery-playtest -scenario test/playtest.json -url "{{url}}/?skipBoot=1&seed=1" {{args}}
+
+# Get the newest Artery
+sync-sdk:
+    {{artery}}/dist/artery-sdk sync --sdk {{artery}}/sdk --target site/src
+
+# Make the sounds in sounds.json. Set ELEVENLABS_API_KEY first. Recordings are kept in sounds/
+sounds:
+    {{artery}}/dist/artery-sfx-pack --manifest sounds.json --cache sounds --out site/assets/audio --js-out site/src/sfx-sprites.js
+
+# Concept art to game screen: concept, layers, cut, pack, compare
+art *args:
+    {{artery}}/dist/artery-art {{args}}
+
+# Every screen needs a concept, and the shipped art has to match its cuts
+art-check:
+    {{artery}}/dist/artery-art check

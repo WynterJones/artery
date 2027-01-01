@@ -2,10 +2,10 @@
 // Unifies Keyboard/Mouse, Xbox/XInput, PS5 DualSense, and Mobile Touch into one zero-GC polling frame, with one
 // action map per kind of play (`useActions`), rumble, and `[data-artery-glyph]` prompts that follow the device.
 
-import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js?v=12d19132d5';
-import { mountActionDeck, mountTwinStick } from './artery-touch.js?v=12d19132d5';
+import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js?v=eb2636dda2';
+import { mountActionDeck, mountTwinStick } from './artery-touch.js?v=eb2636dda2';
 
-export { DEFAULT_ARTERY_KEYMAP } from './artery-actions.js?v=12d19132d5';
+export { DEFAULT_ARTERY_KEYMAP } from './artery-actions.js?v=eb2636dda2';
 
 const TAB_GUARD_STORAGE_KEY = 'artery_tab_guard_v1';
 
@@ -238,9 +238,7 @@ export class ArteryInput {
     this.saveManager = opts.saveManager || null;
     const saved = this.saveManager ? this.saveManager.getSettings() : null;
 
-    this.rumbleEnabled = saved && typeof saved.rumbleEnabled === 'boolean'
-      ? saved.rumbleEnabled
-      : (opts.rumbleEnabled !== undefined ? Boolean(opts.rumbleEnabled) : true);
+    this.rumbleEnabled = typeof saved?.rumbleEnabled === 'boolean' ? saved.rumbleEnabled : Boolean(opts.rumbleEnabled ?? true);
 
     this.device = 'keyboard'; // 'keyboard' | 'xbox' | 'dualsense' | 'touch'
     this.gamepadName = '';
@@ -262,6 +260,7 @@ export class ArteryInput {
     this._keymapOption = opts.keymap || {};
 
     this.moveStick = { x: 0, y: 0, mag: 0 };
+    this.dpad = { x: 0, y: 0 }; // the pad's arrows on their own, whatever they're bound to
     this.aimStick = { x: 0, y: 0, mag: 0 };
     this._gpLeft = { x: 0, y: 0, mag: 0 };
     this._gpRight = { x: 0, y: 0, mag: 0 };
@@ -274,9 +273,9 @@ export class ArteryInput {
     this._actionDeckIn = null;
     this._touchForceShow = false;
     this._touchAutoVehicle = false;
-    this.isCoarsePointer = typeof window !== 'undefined' && window.matchMedia
-      ? window.matchMedia('(pointer: coarse)').matches
-      : false;
+    this.isCoarsePointer = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    this._told = 'keyboard'; // what onDeviceChange last heard, so a phone's first touch still counts as news
+    if (this.isCoarsePointer) this.device = 'touch';
     this.useActions(opts.actions);
 
     this.tabGuard = null;
@@ -369,8 +368,8 @@ export class ArteryInput {
   }
 
   _setDevice(next) {
-    if (next === this.device) return;
-    this.device = next;
+    if (next === this.device && next === this._told) return;
+    this.device = this._told = next;
     this.refreshGlyphs();
     if (this.onDeviceChange) this.onDeviceChange(this.device, this.gamepadName);
   }
@@ -552,13 +551,14 @@ export class ArteryInput {
     }
     if (this.onAction) this._announce(performance.now());
 
-    // Combine Keyboard WASD/Arrows + Left Stick + Touch Left Stick into `this.moveStick`
+    const btn = this._gpCurrBtns, dx = this.dpad.x = btn[15] - btn[14], dy = this.dpad.y = btn[13] - btn[12];
+    // Keys, the pad's arrows and stick, and the touch stick all end up in `this.moveStick`
     const looks = this.actions.arrows === 'look', held = (code) => (this._keysDown.has(code) ? 1 : 0);
     const ax = held('ArrowRight') - held('ArrowLeft'), ay = held('ArrowDown') - held('ArrowUp');
     const kx = looks ? held('KeyD') - held('KeyA') : (held('KeyD') || held('ArrowRight')) - (held('KeyA') || held('ArrowLeft'));
     const ky = looks ? held('KeyS') - held('KeyW') : (held('KeyS') || held('ArrowDown')) - (held('KeyW') || held('ArrowUp'));
 
-    let mx = kx, my = ky;
+    let mx = kx || (this.actions.dpad ? dx : 0), my = ky || (this.actions.dpad ? dy : 0);
     if (this._gpLeft.mag > 0.04) { mx = this._gpLeft.x; my = this._gpLeft.y; }
     if (this._touchLeft.active)  { mx = this._touchLeft.x; my = this._touchLeft.y; }
     const mLen = Math.hypot(mx, my);

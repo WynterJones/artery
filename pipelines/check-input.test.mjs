@@ -220,6 +220,19 @@ test('arrow keys walk, or look around when the map says so', () => {
   } finally { p.close(); }
 });
 
+test('a phone says touch from the start, and the first touch is still news', () => {
+  const p = page();
+  try {
+    window.matchMedia = () => ({ matches: true });
+    const heard = [], input = new ArteryInput({ onDeviceChange: (d) => heard.push(d) });
+    assert.equal(input.device, 'touch');
+    p.fire('pointerdown', { pointerType: 'touch' }); p.fire('pointerdown', { pointerType: 'touch' });
+    assert.deepEqual(heard, ['touch']);
+    p.key('KeyW'); p.fire('pointerdown', { pointerType: 'touch' });
+    assert.deepEqual(heard, ['touch', 'keyboard', 'touch']);
+  } finally { p.close(); }
+});
+
 test('a button of your own answers a second finger, and never answers twice', () => {
   const on = {}, btn = { addEventListener: (name, fn) => { on[name] = fn; } };
   let count = 0;
@@ -232,4 +245,22 @@ test('a button of your own answers a second finger, and never answers twice', ()
   assert.equal(after(enter), 1);
   assert.equal(after(touch, enter), 2);
   assert.equal(after(touch, mouse, click), 2);
+});
+
+test("the pad's arrows walk like the stick, unless an action already uses them", () => {
+  const p = page();
+  try {
+    const walk = new ArteryInput({ actions: defineActions({ id: 'walk', actions: { jump: { key: 'Space', pad: 0 } } }) });
+    p.pad(15, 13);
+    walk.poll();
+    assert.ok(walk.moveStick.x > 0.7 && walk.moveStick.y > 0.7 && walk.moveStick.mag <= 1);
+    p.pad();
+    walk.poll();
+    assert.equal(walk.moveStick.mag, 0);
+    const fight = new ArteryInput({ actions: FIRST_PERSON_ACTIONS }); // the light is on the up arrow
+    p.pad(12);
+    fight.poll();
+    assert.equal(fight.moveStick.mag, 0);
+    assert.equal(fight.dpad.y, -1);
+  } finally { p.close(); }
 });

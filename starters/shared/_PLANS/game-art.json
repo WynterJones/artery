@@ -1,0 +1,9 @@
+{
+  "style": "Describe this game's world, materials, palette and lettering before painting anything.",
+  "html": "site/index.html",
+  "views": ["title", "hud"],
+  "refs": [],
+  "groups": [],
+  "prompts": {},
+  "kit": { "dir": "site/assets/kit", "url": "/assets/kit", "css": "site/src/art-kit.css", "js": "site/src/data/art-kit.js", "parts": [] }
+}

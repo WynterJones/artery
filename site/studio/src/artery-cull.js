@@ -6,7 +6,7 @@
 //      skinned characters in ONE `gl.drawArraysInstanced` call per species by streaming poses into a
 //      `32 x 256` `RGBA32F` Bone-Palette Texture (`texelFetch`), sustaining 60 FPS on 200+ unit battles!
 
-import { evalArteryCharacterDQsRaw } from './artery-anim.js?v=12d19132d5';
+import { evalArteryCharacterDQsRaw } from './artery-anim.js?v=eb2636dda2';
 
 export class ArteryFrustumCuller {
   constructor() {

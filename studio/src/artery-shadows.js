@@ -4,7 +4,7 @@
 //   shadows.casts(house);                          // walls and furniture
 //   shadows.casts(enemy.root, { moving: true });   // anything that animates
 //   const torch = shadows.lamp({ name: 'torch', fov: 60 });
-//   shadows.receive(material, torch);              // or put torch.glsl in your own shader
+//   shadows.receive(material, torch, { spot: 0 }); // or a strength from 0 to 1, or use torch.glsl yourself
 //   ...each frame: torch.aim(from, to); shadows.render(scene);
 //
 // Edges are crisp where something touches the ground and soften with distance, like the real thing.
@@ -143,10 +143,16 @@ float NAMEShade(highp vec3 world){return NAMEShade(world,cross(dFdx(world),dFdy(
   }
 
   // Darken one of Three's own materials where a lamp can't reach. Works with anything that already
-  // hooked onBeforeCompile.
-  function receive(material, l, strength = 0.7) {
+  // hooked onBeforeCompile. `amount` is one of:
+  //   0.7            darken everything there by up to that much. Quick, and fine for a single lamp.
+  //   { spot: 0 }    take away only the light of the scene's first SpotLight (or { point: 0 }, its
+  //                  first PointLight), so a shadow from one lamp never dims what another one lights.
+  //                  Put the light where the lamp is. Lights count in the order you added them.
+  function receive(material, l, amount = 0.7) {
+    const own = typeof amount === 'object', kind = own && 'spot' in amount ? 'Spot' : 'Point', index = own ? amount.spot ?? amount.point : 0;
+    if (own ? !Number.isInteger(index) || index < 0 : !(amount >= 0 && amount <= 1)) throw new RangeError('receive() takes a strength from 0 to 1, { spot: n } or { point: n }');
     const prior = material.onBeforeCompile, key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => `${key}-shade-${l.name}-${strength}`;
+    material.customProgramCacheKey = () => `${key}-shade-${l.name}-${own ? kind + index : amount}`;
     material.onBeforeCompile = (shader, r) => {
       prior.call(material, shader, r);
       Object.assign(shader.uniforms, l.uniforms);
@@ -162,12 +168,26 @@ shadeSpot=instanceMatrix*shadeSpot;
 shadeAt=(modelMatrix*shadeSpot).xyz;`)}`;
         shader.fragmentShader = `varying vec3 shadeAt;\n${shader.fragmentShader}`;
       }
-      shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', `${l.glsl}\nvoid main() {`)
-        .replace('#include <opaque_fragment>', `outgoingLight*=mix(${(1 - strength).toFixed(3)},1.,${l.name}Shade(shadeAt));\n#include <opaque_fragment>`);
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${l.glsl}\nvoid main() {`);
+      if (own) shader.fragmentShader = ownLight(shader.fragmentShader, l.name, kind, index);
+      else shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight*=mix(${(1 - amount).toFixed(3)},1.,${l.name}Shade(shadeAt));\n#include <opaque_fragment>`);
     };
     material.needsUpdate = true;
     return material;
+  }
+
+  // Three works out each light in a loop it unrolls itself. Dim the one light right after it's read.
+  function ownLight(glsl, name, kind, index) {
+    const call = new RegExp(`get${kind}LightInfo\\([^;]*;`);
+    let out = glsl;
+    if (out.includes('#include <lights_fragment_begin>')) {
+      out = out.replace('#include <lights_fragment_begin>', () => `vec3 shadeFace=cross(dFdx(shadeAt),dFdy(shadeAt));\n${T.ShaderChunk.lights_fragment_begin}`);
+    }
+    if (!out.includes('vec3 shadeFace=') || !call.test(out)) throw new Error(`This material doesn't work out ${kind.toLowerCase()} lights one by one, so give receive() a strength from 0 to 1`);
+    return out.replace(call, (read) => `${read}
+#if UNROLLED_LOOP_INDEX == ${index}
+if(directLight.visible)directLight.color*=${name}Shade(shadeAt,shadeFace);
+#endif`);
   }
 
   function draw(scene, l, into, layers) {

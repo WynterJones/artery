@@ -5,7 +5,7 @@
 // deform via hierarchical Dual-Quaternion Skinning with ZERO polygon tearing or candy-wrapper collapse.
 
 import { RIG_SPECS } from './artery-anim.js';
-import { resolveArteryBoneId } from './artery-clips.js';
+import { boneSlots } from './artery-clips.js';
 
 const RAW_READERS = {
   5120: (dv, o) => dv.getInt8(o),
@@ -105,14 +105,9 @@ export function parseGlbBuffer(buf, opts = {}) {
   const groups = new Map();
   let anyNativeSkin = false;
 
-  // Build skin joint -> Artery 16-bone slot remap table when glTF `skins` are present
-  const skinBoneMaps = (gltf.skins || []).map((skin) => {
-    const joints = skin.joints || [];
-    return joints.map((nodeIdx, slotIdx) => {
-      const jn = gltf.nodes && gltf.nodes[nodeIdx] ? (gltf.nodes[nodeIdx].name || '') : '';
-      return resolveArteryBoneId(jn, slotIdx);
-    });
-  });
+  // Which Artery slot each joint drives: by its name, or the nearest named bone above it
+  const slots = boneSlots(gltf.nodes || [], new Set((gltf.skins || []).flatMap((skin) => skin.joints || [])));
+  const skinBoneMaps = (gltf.skins || []).map((skin) => (skin.joints || []).map((node, i) => slots[node] ?? Math.min(15, i)));
 
   const visit = (idx, parent) => {
     const node = gltf.nodes[idx];
@@ -217,7 +212,7 @@ export function parseGlbBuffer(buf, opts = {}) {
       const samp = anim.samplers && anim.samplers[ch.sampler];
       if (!samp || !ch.target || ch.target.node === undefined) continue;
       const tNode = gltf.nodes && gltf.nodes[ch.target.node];
-      const boneSlot = resolveArteryBoneId(tNode ? tNode.name : '', ch.target.node);
+      const boneSlot = slots[ch.target.node] ?? Math.min(15, ch.target.node);
       const inAcc = readAcc(gltf, dv, binStart, samp.input, false);
       const outAcc = readAcc(gltf, dv, binStart, samp.output, true);
       if (inAcc.count > 0) {

@@ -2,6 +2,8 @@
 title: First-person kit
 summary: Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
 ---
+Want them already connected? `artery-sdk init --fps` [starts a game](/docs/start/new-game/) with every part of this page in it.
+
 These work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
 
 | File | What you get |

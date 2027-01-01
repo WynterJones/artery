@@ -1,0 +1,16 @@
+namespace __IDENT___wasm;
+
+@export("game_create")
+pub fn game_create(seed: u32) -> u64 {
+    std.hot.box_new<__IDENT___core.SimWorld>(__IDENT___core.world_new(seed))
+}
+
+@export("game_step")
+pub fn game_step(h: u64, dx_q: i32, dz_q: i32) -> u32 {
+    if h == 0u64 { return 0u32 }
+    let w = std.hot.box_take<__IDENT___core.SimWorld>(h)
+    __IDENT___core.world_step(mut w, dx_q, dz_q)
+    let c = __IDENT___core.world_checksum(w)
+    std.hot.box_put<__IDENT___core.SimWorld>(h, move w)
+    c
+}

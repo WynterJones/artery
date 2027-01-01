@@ -44,7 +44,15 @@ The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md)
 
 ## 2D Games
 
-`sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage. Start your own with `artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d`.
+`sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage.
+
+## Start from a game that works
+
+```sh
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --fps   # or --2d
+```
+
+`--fps` gives you a first-person game with guards, a pistol, a flashlight and lanterns that cast shadows. `--2d` gives you a side-scroller with lamps, shadows, water, weather and guards. Both have menus, saves, sound, touch buttons and tests that play them to the end.
 
 ## Docs
 

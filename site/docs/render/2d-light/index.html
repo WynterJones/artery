@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Light and shadow in 2D | Artery Docs</title>
+  <meta name="description" content="Lamps, shadows behind walls, glow, water and screen effects for a 2D game." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/docs/render/2d-light/" />
+  <link rel="alternate" type="text/markdown" href="/docs/render/2d-light.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Light and shadow in 2D | Artery Docs" />
+  <meta property="og:description" content="Lamps, shadows behind walls, glow, water and screen effects for a 2D game." />
+  <meta property="og:url" content="https://artery.wynter.ai/docs/render/2d-light/" />
+  <meta property="og:image" content="https://artery.wynter.ai/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Light and shadow in 2D | Artery Docs" />
+  <meta name="twitter:description" content="Lamps, shadows behind walls, glow, water and screen effects for a 2D game." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/og.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-a217eca924.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Light and shadow in 2D","description":"Lamps, shadows behind walls, glow, water and screen effects for a 2D game.","url":"https://artery.wynter.ai/docs/render/2d-light/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://artery.wynter.ai/docs/"},{"@type":"ListItem","position":2,"name":"Rendering","item":"https://artery.wynter.ai/docs/render/"},{"@type":"ListItem","position":3,"name":"Light and shadow in 2D","item":"https://artery.wynter.ai/docs/render/2d-light/"}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/#pipelines">Pipelines</a></li>
+          <li><a href="/#slices">Slices</a></li>
+          <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+        <li><a href="/">Overview</a></li>
+        <li><a href="/#games">Games Showcase</a></li>
+        <li><a href="/#pipelines">Pipelines</a></li>
+        <li><a href="/#slices">Vertical Slices</a></li>
+        <li><a href="/docs/" aria-current="true">Engine Docs</a></li>
+        <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="docs-wrap docs-layout">
+      <div class="docs-bar"><button type="button" class="btn btn-ghost" popovertarget="docs-nav">Browse docs</button></div>
+<nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+<a class="docs-link-row docs-home" href="/docs/">All docs</a>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Get Started</span></summary><div class="docs-cat"><p class="docs-group" id="nav-start-first-steps">First steps</p><ul aria-labelledby="nav-start-first-steps"><li><a class="docs-link-row" href="/docs/start/setup/">Set up Artery</a></li><li><a class="docs-link-row" href="/docs/start/new-game/">Start a new game</a></li><li><a class="docs-link-row" href="/docs/start/how-it-fits/">How it fits together</a></li></ul><p class="docs-group" id="nav-start-artery-studio">Artery Studio</p><ul aria-labelledby="nav-start-artery-studio"><li><a class="docs-link-row" href="/docs/start/studio/">Use Artery Studio</a></li><li><a class="docs-link-row" href="/docs/start/studio-links/">Link to a Studio view</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Engine Core</span></summary><div class="docs-cat"><p class="docs-group" id="nav-core-simulation">Simulation</p><ul aria-labelledby="nav-core-simulation"><li><a class="docs-link-row" href="/docs/core/fixed-step/">The fixed 60 Hz step</a></li><li><a class="docs-link-row" href="/docs/core/level-space/">Walls, sight and shots</a></li><li><a class="docs-link-row" href="/docs/core/navigation/">Ramps, paths and cover</a></li><li><a class="docs-link-row" href="/docs/core/geometry/">Ray casts and shapes</a></li></ul><p class="docs-group" id="nav-core-webassembly">WebAssembly</p><ul aria-labelledby="nav-core-webassembly"><li><a class="docs-link-row" href="/docs/core/load-wasm/">Load artery.wasm</a></li><li><a class="docs-link-row" href="/docs/core/read-buffers/">Read units, shots and events</a></li><li><a class="docs-link-row" href="/docs/core/wasm-exports/">Every WebAssembly function</a></li></ul><p class="docs-group" id="nav-core-fire-and-smoke">Fire and smoke</p><ul aria-labelledby="nav-core-fire-and-smoke"><li><a class="docs-link-row" href="/docs/core/particles/">Fire, smoke and sparks</a></li><li><a class="docs-link-row" href="/docs/core/particle-presets/">Particle presets</a></li></ul></div></details>
+<details open><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Rendering</span></summary><div class="docs-cat"><p class="docs-group" id="nav-render-2d-games">2D games</p><ul aria-labelledby="nav-render-2d-games"><li><a class="docs-link-row" href="/docs/render/2d-stage/">The 2D stage</a></li><li><a class="docs-link-row" href="/docs/render/2d-levels/">2D levels</a></li><li><a class="docs-link-row" href="/docs/render/2d-movement/">2D running and jumping</a></li><li><a class="docs-link-row" href="/docs/render/2d-light/" aria-current="page">Light and shadow in 2D</a><ul class="docs-sections" aria-label="On this page"><li><a href="#lamps">Lamps</a></li><li><a href="#the-look">The look</a></li><li><a href="#art-that-shines">Art that shines</a></li><li><a href="#water">Water</a></li><li><a href="#flashes-and-wipes">Flashes and wipes</a></li><li><a href="#shadows-on-the-ground">Shadows on the ground</a></li><li><a href="#light-in-the-rules">Light in the rules</a></li><li><a href="#on-your-own-canvas">On your own canvas</a></li></ul></li><li><a class="docs-link-row" href="/docs/render/2d-effects/">2D effects</a></li></ul><p class="docs-group" id="nav-render-3d-scenes">3D scenes</p><ul aria-labelledby="nav-render-3d-scenes"><li><a class="docs-link-row" href="/docs/render/shaders/">Screen looks and color grades</a></li><li><a class="docs-link-row" href="/docs/render/lighting/">Lighting setups</a></li><li><a class="docs-link-row" href="/docs/render/shadows/">Shadows and bullet marks</a></li><li><a class="docs-link-row" href="/docs/render/16-bit-look/">The 16-bit look</a></li><li><a class="docs-link-row" href="/docs/render/crowds/">Draw a crowd</a></li></ul><p class="docs-group" id="nav-render-html-in-the-scene">HTML in the scene</p><ul aria-labelledby="nav-render-html-in-the-scene"><li><a class="docs-link-row" href="/docs/render/html-panels/">HTML panels in the scene</a></li><li><a class="docs-link-row" href="/docs/render/html-panel-fallback/">When a panel can't draw</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Characters</span></summary><div class="docs-cat"><p class="docs-group" id="nav-characters-models">Models</p><ul aria-labelledby="nav-characters-models"><li><a class="docs-link-row" href="/docs/characters/load-models/">Load a model</a></li><li><a class="docs-link-row" href="/docs/characters/included-models/">Included models</a></li></ul><p class="docs-group" id="nav-characters-animation">Animation</p><ul aria-labelledby="nav-characters-animation"><li><a class="docs-link-row" href="/docs/characters/clips/">Animation clips</a></li><li><a class="docs-link-row" href="/docs/characters/skinning/">Bones and skinning</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Gameplay</span></summary><div class="docs-cat"><p class="docs-group" id="nav-gameplay-game-feel">Game feel</p><ul aria-labelledby="nav-gameplay-game-feel"><li><a class="docs-link-row" href="/docs/gameplay/juice/">Game feel</a></li><li><a class="docs-link-row" href="/docs/gameplay/genre-loops/">Start from a genre</a></li><li><a class="docs-link-row" href="/docs/gameplay/first-person/">First-person kit</a></li><li><a class="docs-link-row" href="/docs/gameplay/enemies/">Enemies that think</a></li><li><a class="docs-link-row" href="/docs/gameplay/2d-enemies/">2D enemies</a></li></ul><p class="docs-group" id="nav-gameplay-controls">Controls</p><ul aria-labelledby="nav-gameplay-controls"><li><a class="docs-link-row" href="/docs/gameplay/input/">Keyboard and gamepad</a></li><li><a class="docs-link-row" href="/docs/gameplay/touch-controls/">Touch controls</a></li><li><a class="docs-link-row" href="/docs/gameplay/tab-guard/">Stop accidental exits</a></li></ul><p class="docs-group" id="nav-gameplay-progress">Progress</p><ul aria-labelledby="nav-gameplay-progress"><li><a class="docs-link-row" href="/docs/gameplay/saves/">Save the game</a></li><li><a class="docs-link-row" href="/docs/gameplay/ranks-and-profiles/">Ranks, upgrades and profiles</a></li></ul><p class="docs-group" id="nav-gameplay-multiplayer">Multiplayer</p><ul aria-labelledby="nav-gameplay-multiplayer"><li><a class="docs-link-row" href="/docs/gameplay/rooms/">Play together with a room code</a></li><li><a class="docs-link-row" href="/docs/gameplay/replays/">Record and share a replay</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Audio and Dialogue</span></summary><div class="docs-cat"><p class="docs-group" id="nav-audio-sound">Sound</p><ul aria-labelledby="nav-audio-sound"><li><a class="docs-link-row" href="/docs/audio/sound-effects/">Sound effects</a></li><li><a class="docs-link-row" href="/docs/audio/adaptive-music/">Music that follows the fight</a></li><li><a class="docs-link-row" href="/docs/audio/synth-sounds/">Sounds with no files</a></li></ul><p class="docs-group" id="nav-audio-dialogue">Dialogue</p><ul aria-labelledby="nav-audio-dialogue"><li><a class="docs-link-row" href="/docs/audio/dialogue-scenes/">Dialogue scenes and barks</a></li><li><a class="docs-link-row" href="/docs/audio/voice-effects/">Radio and monster voices</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Art and Assets</span></summary><div class="docs-cat"><p class="docs-group" id="nav-art-art-to-game">Art to game</p><ul aria-labelledby="nav-art-art-to-game"><li><a class="docs-link-row" href="/docs/art/art-to-game/">Turn a painting into a game screen</a></li><li><a class="docs-link-row" href="/docs/art/split-layers/">Split a painting into layers</a></li><li><a class="docs-link-row" href="/docs/art/cut-and-pack/">Cut parts and pack them</a></li><li><a class="docs-link-row" href="/docs/art/check-art/">Check every screen has art</a></li></ul><p class="docs-group" id="nav-art-3d-assets">3D assets</p><ul aria-labelledby="nav-art-3d-assets"><li><a class="docs-link-row" href="/docs/art/make-models/">Make a 3D model</a></li><li><a class="docs-link-row" href="/docs/art/textures/">Prepare textures</a></li></ul><p class="docs-group" id="nav-art-packers">Packers</p><ul aria-labelledby="nav-art-packers"><li><a class="docs-link-row" href="/docs/art/levels/">Build a level</a></li><li><a class="docs-link-row" href="/docs/art/animation-packs/">Pack animation clips</a></li><li><a class="docs-link-row" href="/docs/art/audio-packs/">Pack sounds, voices and music</a></li><li><a class="docs-link-row" href="/docs/art/ui-pack/">Pack and audit game UI</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Ship It</span></summary><div class="docs-cat"><p class="docs-group" id="nav-ship-startup">Startup</p><ul aria-labelledby="nav-ship-startup"><li><a class="docs-link-row" href="/docs/ship/loading-screen/">The loading screen</a></li><li><a class="docs-link-row" href="/docs/ship/boot-cards/">The title cards</a></li></ul><p class="docs-group" id="nav-ship-before-you-release">Before you release</p><ul aria-labelledby="nav-ship-before-you-release"><li><a class="docs-link-row" href="/docs/ship/frame-health/">Frame health</a></li><li><a class="docs-link-row" href="/docs/ship/playtest/">Playtest every branch</a></li></ul><p class="docs-group" id="nav-ship-release">Release</p><ul aria-labelledby="nav-ship-release"><li><a class="docs-link-row" href="/docs/ship/hosting/">Put your game online</a></li><li><a class="docs-link-row" href="/docs/ship/update-sdk/">Update the SDK</a></li><li><a class="docs-link-row" href="/docs/ship/desktop-apps/">Make a desktop app</a></li></ul></div></details>
+<details><summary><svg class="docs-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span>Reference</span></summary><div class="docs-cat"><p class="docs-group" id="nav-reference-look-it-up">Look it up</p><ul aria-labelledby="nav-reference-look-it-up"><li><a class="docs-link-row" href="/docs/reference/commands/">Every command</a></li><li><a class="docs-link-row" href="/docs/reference/sdk-modules/">SDK modules</a></li><li><a class="docs-link-row" href="/docs/reference/faq/">Common questions</a></li></ul></div></details>
+</nav>
+      <div class="docs-stack">
+<article class="card docs-article"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/render/">Rendering</a></li><li><a href="/docs/render/#2d-games">2D games</a></li></ol></nav>
+<h1>Light and shadow in 2D</h1><p class="docs-summary">Lamps, shadows behind walls, glow, water and screen effects for a 2D game.</p>
+<pre class="code-block" tabindex="0"><code>import { ArteryLight2D } from './artery-light2d.js';
+
+const light = stage.light = new ArteryLight2D(stage.gl, { ambient: [0.2, 0.22, 0.35] });
+const torch = light.lamp({ x: 300, y: 200, radius: 220, color: [1, 0.6, 0.25], flicker: 0.4 });
+light.setWalls(tiles.outlines());
+
+// every frame, before you draw
+light.step(dt);</code></pre>
+<p>Then draw <a href="/docs/render/2d-stage/">the stage</a> as usual. Everything between <code>begin()</code> and <code>end()</code> is lit. Walls block the light, and shadows get softer further from what casts them.</p>
+<p>Want to see it working? <code>artery-sdk init --2d</code> <a href="/docs/start/new-game/">starts a game</a> with all of this in it.</p>
+<h2 id="lamps">Lamps</h2>
+<p><code>lamp()</code> gives you the lamp back. Change any of these whenever you like.</p>
+<div class="table-shell" tabindex="0" role="region" aria-label="Field, Default, What it does"><table class="cmp-table"><thead><tr><th scope="col">Field</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td class="col-key"><code>x</code>, <code>y</code>, <code>radius</code></td><td data-label="Default"><code>0</code>, <code>0</code>, <code>160</code></td><td data-label="What it does" class="col-span">Where it is and how far it reaches, in world pixels</td></tr><tr><td class="col-key"><code>color</code>, <code>power</code></td><td data-label="Default">Warm, <code>1</code></td><td data-label="What it does" class="col-span">Its color from 0 to 1, and how strong it is</td></tr><tr><td class="col-key"><code>flicker</code></td><td data-label="Default"><code>0</code></td><td data-label="What it does" class="col-span">How much it dances, like a flame</td></tr><tr><td class="col-key"><code>angle</code>, <code>spread</code></td><td data-label="Default">All around</td><td data-label="What it does" class="col-span">Aims it as a beam, in radians</td></tr><tr><td class="col-key"><code>shadows</code></td><td data-label="Default"><code>true</code></td><td data-label="What it does">Whether walls block it</td></tr><tr><td class="col-key"><code>z</code></td><td data-label="Default"><code>36</code></td><td data-label="What it does" class="col-span">How high it hangs. Lower lamps bring out more of the painted shading</td></tr><tr><td class="col-key"><code>on</code></td><td data-label="Default"><code>true</code></td><td data-label="What it does">Switches it</td></tr></tbody></table></div>
+<p>It draws up to 32 lamps at once, and 16 of those can cast shadows. Lamps off the screen cost nothing.</p>
+<p>Doors and crates that move go in <code>light.solids</code> as <code>{ x, y, w, h, on }</code>.</p>
+<h2 id="the-look">The look</h2>
+<p>Pass these when you make it, or set them later.</p>
+<div class="table-shell" tabindex="0" role="region" aria-label="Option, Default, What it does"><table class="cmp-table"><thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td class="col-key"><code>ambient</code></td><td data-label="Default">Dark blue</td><td data-label="What it does" class="col-span">The light with no lamps. <code>skyAt(hour)</code> gives you one for any time of day</td></tr><tr><td class="col-key"><code>pixel</code></td><td data-label="Default"><code>false</code></td><td data-label="What it does" class="col-span">Draws on the art's own pixel grid, so the light is as chunky as the art</td></tr><tr><td class="col-key"><code>bands</code></td><td data-label="Default"><code>0</code></td><td data-label="What it does" class="col-span">Steps of brightness with a dither between them. <code>0</code> is smooth</td></tr><tr><td class="col-key"><code>soft</code></td><td data-label="Default"><code>5</code></td><td data-label="What it does" class="col-span">Size of the flame. Bigger means softer shadows</td></tr><tr><td class="col-key"><code>bloom</code>, <code>bloomFrom</code></td><td data-label="Default"><code>0.5</code>, <code>0.75</code></td><td data-label="What it does" class="col-span">How much bright spots glow, and how bright they have to be</td></tr><tr><td class="col-key"><code>vignette</code>, <code>haze</code></td><td data-label="Default"><code>0.25</code>, <code>0.05</code></td><td data-label="What it does" class="col-span">Dark corners, and how much the air lights up</td></tr><tr><td class="col-key"><code>tint</code>, <code>saturation</code>, <code>contrast</code></td><td data-label="Default">Neutral</td><td data-label="What it does">The color grade</td></tr></tbody></table></div>
+<h2 id="art-that-shines">Art that shines</h2>
+<p>Give an image <code>glow: 1</code> and it stays bright in the dark. Use it for windows, eyes and embers. <code>relief</code> is how much its painted shading answers to a lamp.</p>
+<pre class="code-block" tabindex="0"><code>stage.sprite(art, 'window', { x, y, height: 40, glow: 1 });</code></pre>
+<h2 id="water">Water</h2>
+<pre class="code-block" tabindex="0"><code>light.water = { y: 420, h: 60, tint: [0.3, 0.5, 0.7], ripple: 1.5, reflect: 0.55 };</code></pre>
+<p>Everything below <code>y</code> becomes water that mirrors what's above it. For puddles and pools, add <code>pools: true</code>. Only images drawn with <code>wet: 1</code> are water then.</p>
+<h2 id="flashes-and-wipes">Flashes and wipes</h2>
+<div class="table-shell" tabindex="0" role="region" aria-label="Call, What it does"><table class="cmp-table"><thead><tr><th scope="col">Call</th><th scope="col">What it does</th></tr></thead><tbody><tr><td class="col-key"><code class="code-sig">burst(x, y, { radius, color, seconds })</code></td><td data-label="What it does" class="col-span">A short burst of light, for a shot or a hit</td></tr><tr><td class="col-key"><code class="code-sig">flash(color, power, seconds)</code></td><td data-label="What it does" class="col-span">One color over the whole screen, fading out</td></tr><tr><td class="col-key"><code>shock(x, y)</code></td><td data-label="What it does" class="col-span">A ring that bends the picture as it spreads</td></tr><tr><td class="col-key"><code>wipe(kind, t)</code></td><td data-label="What it does" class="col-span">Covers the screen as <code>t</code> goes from 0 to 1. Takes <code>fade</code>, <code>iris</code> or <code>pixels</code></td></tr></tbody></table></div>
+<p>Players who ask for less motion get steady lamps, softer flashes and no shock rings. You don't have to check for it.</p>
+<h2 id="shadows-on-the-ground">Shadows on the ground</h2>
+<p>In a game seen from above, people need a shadow that falls away from the lamp:</p>
+<pre class="code-block" tabindex="0"><code>import { castFrom } from './artery-light2d.js';
+
+const look = { x: hero.x - 12, y: hero.y - 40, w: 24, h: 40 };   // feet on the bottom edge
+const lamp = light.strongestAt(hero.x, hero.y);
+if (lamp) stage.castShadow('hero', look, castFrom(lamp, hero.x, hero.y));
+stage.image('hero', look);</code></pre>
+<h2 id="light-in-the-rules">Light in the rules</h2>
+<p><code class="code-sig">light.brightnessAt(x, y)</code> says how bright a spot is, from 0 to 1. Hand it to <a href="/docs/gameplay/2d-enemies/">your enemies</a> and they'll see less in the dark. It follows a beam, so standing behind a torch counts as dark. It doesn't know about walls, so light counts through them. Where that matters, ask <code class="code-sig">tiles.sees(lamp.x, lamp.y, x, y)</code> first.</p>
+<h2 id="on-your-own-canvas">On your own canvas</h2>
+<p>Already painting with canvas 2D? Keep doing that and light the result.</p>
+<pre class="code-block" tabindex="0"><code>const light = new ArteryLight2D(screen.getContext('webgl2'), { ambient: [0.5, 0.45, 0.6] });
+light.show(frame, { x: camera.x, y: camera.y, w: 480, h: 270 }, labels);</code></pre>
+<p><code>frame</code> is the canvas you painted and the second part is the piece of the world it shows. <code>labels</code> is an optional second canvas for text, which stays as bright as you drew it. When the browser gives the graphics context back after taking it away, call <code>light.restore()</code>.</p></article>
+<nav class="docs-pager" aria-label="More articles"><a class="is-prev" href="/docs/render/2d-movement/"><span>Previous</span>2D running and jumping</a><a class="is-next" href="/docs/render/2d-effects/"><span>Next</span>2D effects</a></nav>
+      </div>
+    </div>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>

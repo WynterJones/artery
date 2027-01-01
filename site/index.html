@@ -598,7 +598,7 @@ node pipelines/model-ps2.mjs \
               <button type="button" class="copy-btn" data-rabbit-group="button" data-copy-target="#snip-cli">Copy</button>
             </div>
             <pre class="code-block"><code id="snip-cli">artery status                         # List crates, 12 pipelines, and registered slices
-artery init ./my-game "Iron Strike"   # Scaffold a full Bloodlang + WebGL2 + @artery/sdk workspace
+artery init ./my-game "Iron Strike" --fps  # Start from a first-person game that already works, or --2d
 artery verify                         # Verify RTS &amp; Blitz checksums, 8K VFX, NavMesh, LUT &amp; WAV
 artery lut 0 dist/ps2-golden.cube     # Export 16x16x16 3D .cube color-grading LUT
 artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .wav SFX</code></pre>
@@ -609,7 +609,7 @@ artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .
               <span>From an empty folder to a game people can download</span>
               <button type="button" class="copy-btn" data-rabbit-group="button" data-copy-target="#snip-ship">Copy</button>
             </div>
-            <pre class="code-block"><code id="snip-ship"># 1. Start a 2D platformer that already runs. Leave off --2d for a 3D workspace
+            <pre class="code-block"><code id="snip-ship"># 1. Start from a game that already works. --2d is a side-scroller, --fps is first person
 artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
 
 # 2. Pack the screens you cut from your concept art, then fail the build if one was skipped
@@ -681,7 +681,7 @@ artery-standalone pack --site site --name "My Game" --slug my-game --icon icon-5
     </div>
   </footer>
   <script type="module" src="/cels/cels-player.js"></script>
-  <script type="module" src="/assets/pier/01a73cc275/pier-walk.js"></script>
+  <script type="module" src="/assets/pier/23a088ff73/pier-walk.js"></script>
   <script defer src="/assets/artery-5c9c15d575.js"></script>
 </body>
 </html>

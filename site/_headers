@@ -23,6 +23,9 @@
 /img/*
   Cache-Control: public, max-age=300, must-revalidate
 
+/play/*
+  Cache-Control: public, max-age=300, must-revalidate
+
 /studio/assets/models/*
   Cache-Control: public, max-age=300, must-revalidate
 

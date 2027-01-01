@@ -37,13 +37,27 @@ One command gives you a workspace with the SDK, a build file and an art catalog.
 artery-sdk init --dir ./my-game --slug my-game --title "My Game"
 ```
 
-Making a 2D game? Add `--2d` and it starts as a running platformer with plain boxes, ready for your art.
+### Or start from a game that already works
 
 ```sh
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --fps
 artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
 ```
 
-Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it.
+| | `--fps` | `--2d` |
+| --- | --- | --- |
+| The game | Get past the guards, take the key, get out | Light every fire, stay out of sight, reach the gate |
+| Enemies | Guards who hunt, hide, take turns and give up | Guards who notice, chase and warn before they strike |
+| Light | A flashlight and lanterns with shadows | Lanterns, moonlight, shadows, water and weather |
+| Controls | Mouse and keys, controller and touch | Keys, controller and touch |
+
+Play them first: [Ember Keep](https://artery.wynter.ai/play/first-person/) is `--fps` and [Night Lamp](https://artery.wynter.ai/play/side-scroller/) is `--2d`.
+
+Both come with a title, pause and settings screen, keys players can change, checkpoints and saves, stand-in sounds and music that gets tense. They also come with tests that play the whole game to the end.
+
+The `README.md` in your new game says what to change first and which file it's in.
+
+Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it. The folder you name has to be empty.
 
 ### What you get
 
@@ -54,7 +68,8 @@ Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it.
 | `cli/` | A native build, for tests |
 | `site/index.html` | The page your game runs on |
 | `site/src/` | The Artery SDK, copied in and checked by hash |
-| `site/src/main.js` | Plays the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) and starts your game. With `--2d` it's a playable platformer |
+| `site/game/main.js` | Plays the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) and starts your game |
+| `site/game/` | The game itself, with `--2d` or `--fps` |
 | `site/assets/brand/cards/` | The title card art |
 | `_PLANS/game-art.json` | The [art catalog](https://artery.wynter.ai/docs/art/art-to-game/) |
 | `justfile` | `test`, `verify`, `sync-sdk`, `art` and `art-check` |
@@ -69,8 +84,9 @@ python3 -m http.server 4900 --directory site
 
 ### What to change first
 
-- **2D:** edit the `platforms` list in `site/src/main.js`, then read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
-- **3D:** start from the closest [genre loop](https://artery.wynter.ai/docs/gameplay/genre-loops/).
+- **2D:** draw a level in `site/game/level.js`, then read [2D levels](https://artery.wynter.ai/docs/render/2d-levels/) and [light and shadow](https://artery.wynter.ai/docs/render/2d-light/).
+- **First person:** move the walls in `level/the-keep.level.json`, then read [the first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/).
+- **Any other 3D game:** start empty and take the closest [genre loop](https://artery.wynter.ai/docs/gameplay/genre-loops/).
 
 Leave the SDK files and the card art alone. Your next sync overwrites them.
 
@@ -561,7 +577,7 @@ Turn smoke down first if a phone struggles. Smoke covers the most screen.
 
 # Rendering
 
-The 2D stage, 3D shaders, crowds and HTML panels.
+2D games, 3D shaders, shadows, crowds and HTML panels.
 
 ## The 2D stage
 
@@ -614,55 +630,348 @@ stage.drawLayers('rail');
 
 | Method | What it does |
 | --- | --- |
-| `image(key, opts)` | Draws one image. Takes `src`, `alpha`, `tint`, `flip` and `depth` |
+| `image(key, opts)` | Draws one image. Takes `src`, `alpha`, `tint`, `flip`, `depth`, and the options below |
 | `addImage(key, image)` | Adds your own image or canvas |
 | `load(key, url)` | Loads an image from a URL |
 | `layer(id)` | Gets a layer, so you can move or fade it |
-| `follow(x, y, dt, ease)` | Moves the camera and keeps it inside the world |
+| `follow(x, y, dt, ease)` | Moves the camera and keeps it inside the world. Set `stage.room` to `{ x, y, w, h }` to hold it in one part |
+| `castShadow(key, opts, cast)` | Lays an image's shadow on the ground, for [games seen from above](https://artery.wynter.ai/docs/render/2d-light/#shadows-on-the-ground) |
+| `outline(key, opts, color)` | Draws a line around an image, to mark what you can use |
 | `toWorld(clientX, clientY)` | Turns a click into a world position |
 | `clipFrame(clip, t)` | Picks the frame of an animation at a time in seconds |
 | `destroy()` | Frees the images and listeners |
 
 `begin()` returns `false` while the browser has taken the graphics context away. The stage reloads its own images when it comes back.
 
+### Turn, lean and flash
+
+These work on `image` and `sprite`.
+
+| Option | What it does |
+| --- | --- |
+| `rot` | Turns it, in radians, around the point `ox, oy`. `0.5, 1` is the feet |
+| `skew` | Leans the top to the right, like grass in the wind |
+| `flash` | `[r, g, b, amount]`, one color over the art for a hit |
+| `add` | Adds it to what's behind, for fire and sparks |
+| `glow` | Keeps it bright in the dark |
+
+### The rest of the kit
+
+| Page | What it adds |
+| --- | --- |
+| [Levels](https://artery.wynter.ai/docs/render/2d-levels/) | Walls, ledges and ladders typed as text |
+| [Running and jumping](https://artery.wynter.ai/docs/render/2d-movement/) | A hero, a walker and a camera that looks ahead |
+| [Light and shadow](https://artery.wynter.ai/docs/render/2d-light/) | Lamps, shadows, water and screen effects |
+| [Effects](https://artery.wynter.ai/docs/render/2d-effects/) | Dust, sparks, fire and weather |
+| [Enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies/) | Guards who notice, chase and warn you |
+
+## 2D levels
+
+Type a level as rows of text and get collision, shadows, sight and drawing from it.
+
+```js
+import { ArteryTiles2D } from './artery-tiles2d.js';
+
+const tiles = new ArteryTiles2D([
+  '#..........#',
+  '#..--......#',
+  '#.P....H.^.#',
+  '############',
+], { size: 16 });
+
+const start = tiles.spots('P')[0];   // { x: center, y: feet }
+light.setWalls(tiles.outlines());
+```
+
+What you see, what stops you and what makes a shadow all come from the same rows, so they always agree.
+
+### The letters
+
+| Letter | What it is |
+| --- | --- |
+| `#` | Solid |
+| `-` | A ledge you can jump up through and drop down from |
+| `H` | A ladder |
+| `^` | A spike |
+| `.` or a space | Nothing |
+
+Any other letter is a marker. It doesn't block anything, and `tiles.spots('P')` finds it. To add a letter of your own, pass `kinds: { B: Tile.Solid }`.
+
+The sides of the level are solid. Above and below it are open.
+
+### Draw it
+
+```js
+tiles.eachVisible(stage, (cx, cy, kind, letter) => {
+  stage.image('stone', { x: cx * 16, y: cy * 16, w: 16, h: 16, src: EDGES[tiles.mask(cx, cy)] });
+});
+```
+
+`mask` adds up which neighbors match, as up 1, right 2, down 4 and left 8. That makes 16 pictures, one for every edge and corner.
+
+### Things that move
+
+Doors, lifts and crates are boxes you pass along with the level.
+
+```js
+const lift = { x: 200, y: 160, w: 48, h: 8, dx: 0, dy: -0.5, ledge: true };
+hero.step(1 / 60, controls, [lift]);
+```
+
+Whoever stands on one rides along by `dx` and `dy` each step. Set `on: false` to open a door. Put the same boxes in [`light.solids`](https://artery.wynter.ai/docs/render/2d-light/) and they'll throw shadows too.
+
+### Also here
+
+| Call | What it does |
+| --- | --- |
+| `at(x, y)` | The kind of cell at a world position |
+| `set(cx, cy, kind)` | Changes a cell, like a wall that breaks. Call `outlines()` again for the lights |
+| `sees(ax, ay, bx, by, solids)` | Whether one point can see another |
+| `slide(body, dx, dy, tiles, solids)` | Moves any body and stops it at walls. Fast ones can't skip through |
+| `overlaps(a, b)` | Whether two bodies touch |
+
 ## 2D running and jumping
 
-A platform character with forgiving jumps built in.
+A hero who runs, jumps, dashes and climbs, a walker for games seen from above, and a camera for both.
 
 ```js
-import { ArteryWalker2D } from './artery-2d.js';
-import { ArteryJuiceDirector } from './artery-juice.js';
+import { ArteryHero2D, ArteryCameraLead } from './artery-move2d.js';
 
-const walker = new ArteryWalker2D(new ArteryJuiceDirector(), {
-  x: 300, y: 760, half: 26, speed: 430, jump: 1000, gravity: 2500,
-});
+const hero = new ArteryHero2D(tiles, { x: start.x, y: start.y, on: (what) => playSound(what) });
+const cam = new ArteryCameraLead().snap(hero);
 
-walker.step(dt, { moveX, jumpHeld, jumpJustPressed }, platforms, { x: 0, w: 2400 });
+// 60 times a second
+hero.step(1 / 60, { moveX, moveY, jump, jumpHeld, dash });
+
+// every frame
+cam.step(dt, hero);
+stage.follow(cam.x, cam.y, dt);
 ```
 
-Positions are world pixels and `y` points down. `x, y` is where the feet are.
+`tiles` is [your level](https://artery.wynter.ai/docs/render/2d-levels/). `jump` and `dash` are true for one step, when the button goes down. `x, y` is where the feet are and `y` points down.
 
-### Platforms
+Late jumps, early presses, short hops and a softer top of the jump are all built in.
 
-```js
-const platforms = [
-  { x: 0, y: 760, w: 2400 },  // the ground is just a wide platform
-  { x: 700, y: 600, w: 260 },
-];
-```
+### Settings
 
-They're one-way. You jump up through them and land on top.
+| Option | Default | What it does |
+| --- | --- | --- |
+| `speed` | `118` | Running speed in pixels a second |
+| `jump` | `56` | How high a full jump goes, in pixels |
+| `rise` | `0.36` | Seconds to the top of it |
+| `late`, `early` | `0.09`, `0.12` | Seconds of forgiveness after an edge and before landing |
+| `dashSpeed`, `dashTime` | `290`, `0.15` | How fast and how long a dash is |
+| `half`, `tall` | `5`, `20` | Half the width, and the height |
+| `can` | Everything | `{ wall, dash, climb }`. Name only the ones to switch off, like `{ dash: false }`, until the player earns them |
+
+You give the height and the time, and gravity is worked out from them. So you can build a level by counting tiles.
 
 ### What you can read back
 
 | Property | What it tells you |
 | --- | --- |
-| `vx`, `vy` | Speed in pixels a second |
+| `state`, `t` | `ground`, `air`, `wall`, `dash`, `climb` or `hurt`, and seconds spent in it |
 | `facing` | `1` for right, `-1` for left |
-| `grounded` | Whether the feet are on something |
-| `t` | Seconds spent walking, for picking a frame |
+| `fell` | How fast they landed, for dust and squash |
+| `safe` | Seconds left that nothing can hurt them |
+| `spiked` | Whether they're on a spike |
 
-The late jumps, early presses and short hops come from the [game feel director](https://artery.wynter.ai/docs/gameplay/juice/). Change them there.
+`hurt(from)` knocks them back and keeps them safe for a moment. `bounce()` sends them up off a spring or an enemy's head.
+
+`on` hears `jump`, `walljump`, `dash`, `land`, `step`, `rung`, `drop` and `hurt`.
+
+### Games seen from above
+
+```js
+import { ArteryWalker4, byFeet } from './artery-move2d.js';
+
+const walker = new ArteryWalker4(tiles, { x, y, speed: 86 });
+walker.step(1 / 60, { moveX, moveY });
+
+for (const who of byFeet(everyone)) drawPerson(who);
+```
+
+Only the feet bump into walls, so people can stand close under one. `byFeet` sorts a list back to front.
+
+### The simple walker
+
+`ArteryWalker2D` in `artery-2d.js` is smaller. It runs and jumps on a list of one-way platforms, with no walls.
+
+```js
+const walker = new ArteryWalker2D(new ArteryJuiceDirector(), { x: 300, y: 760, half: 26, speed: 430, jump: 1000, gravity: 2500 });
+walker.step(dt, { moveX, jumpHeld, jumpJustPressed }, [{ x: 0, y: 760, w: 2400 }], { x: 0, w: 2400 });
+```
+
+Here `jump` is a speed, not a height.
+
+## Light and shadow in 2D
+
+Lamps, shadows behind walls, glow, water and screen effects for a 2D game.
+
+```js
+import { ArteryLight2D } from './artery-light2d.js';
+
+const light = stage.light = new ArteryLight2D(stage.gl, { ambient: [0.2, 0.22, 0.35] });
+const torch = light.lamp({ x: 300, y: 200, radius: 220, color: [1, 0.6, 0.25], flicker: 0.4 });
+light.setWalls(tiles.outlines());
+
+// every frame, before you draw
+light.step(dt);
+```
+
+Then draw [the stage](https://artery.wynter.ai/docs/render/2d-stage/) as usual. Everything between `begin()` and `end()` is lit. Walls block the light, and shadows get softer further from what casts them.
+
+Want to see it working? `artery-sdk init --2d` [starts a game](https://artery.wynter.ai/docs/start/new-game/) with all of this in it.
+
+### Lamps
+
+`lamp()` gives you the lamp back. Change any of these whenever you like.
+
+| Field | Default | What it does |
+| --- | --- | --- |
+| `x`, `y`, `radius` | `0`, `0`, `160` | Where it is and how far it reaches, in world pixels |
+| `color`, `power` | Warm, `1` | Its color from 0 to 1, and how strong it is |
+| `flicker` | `0` | How much it dances, like a flame |
+| `angle`, `spread` | All around | Aims it as a beam, in radians |
+| `shadows` | `true` | Whether walls block it |
+| `z` | `36` | How high it hangs. Lower lamps bring out more of the painted shading |
+| `on` | `true` | Switches it |
+
+It draws up to 32 lamps at once, and 16 of those can cast shadows. Lamps off the screen cost nothing.
+
+Doors and crates that move go in `light.solids` as `{ x, y, w, h, on }`.
+
+### The look
+
+Pass these when you make it, or set them later.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `ambient` | Dark blue | The light with no lamps. `skyAt(hour)` gives you one for any time of day |
+| `pixel` | `false` | Draws on the art's own pixel grid, so the light is as chunky as the art |
+| `bands` | `0` | Steps of brightness with a dither between them. `0` is smooth |
+| `soft` | `5` | Size of the flame. Bigger means softer shadows |
+| `bloom`, `bloomFrom` | `0.5`, `0.75` | How much bright spots glow, and how bright they have to be |
+| `vignette`, `haze` | `0.25`, `0.05` | Dark corners, and how much the air lights up |
+| `tint`, `saturation`, `contrast` | Neutral | The color grade |
+
+### Art that shines
+
+Give an image `glow: 1` and it stays bright in the dark. Use it for windows, eyes and embers. `relief` is how much its painted shading answers to a lamp.
+
+```js
+stage.sprite(art, 'window', { x, y, height: 40, glow: 1 });
+```
+
+### Water
+
+```js
+light.water = { y: 420, h: 60, tint: [0.3, 0.5, 0.7], ripple: 1.5, reflect: 0.55 };
+```
+
+Everything below `y` becomes water that mirrors what's above it. For puddles and pools, add `pools: true`. Only images drawn with `wet: 1` are water then.
+
+### Flashes and wipes
+
+| Call | What it does |
+| --- | --- |
+| `burst(x, y, { radius, color, seconds })` | A short burst of light, for a shot or a hit |
+| `flash(color, power, seconds)` | One color over the whole screen, fading out |
+| `shock(x, y)` | A ring that bends the picture as it spreads |
+| `wipe(kind, t)` | Covers the screen as `t` goes from 0 to 1. Takes `fade`, `iris` or `pixels` |
+
+Players who ask for less motion get steady lamps, softer flashes and no shock rings. You don't have to check for it.
+
+### Shadows on the ground
+
+In a game seen from above, people need a shadow that falls away from the lamp:
+
+```js
+import { castFrom } from './artery-light2d.js';
+
+const look = { x: hero.x - 12, y: hero.y - 40, w: 24, h: 40 };   // feet on the bottom edge
+const lamp = light.strongestAt(hero.x, hero.y);
+if (lamp) stage.castShadow('hero', look, castFrom(lamp, hero.x, hero.y));
+stage.image('hero', look);
+```
+
+### Light in the rules
+
+`light.brightnessAt(x, y)` says how bright a spot is, from 0 to 1. Hand it to [your enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies/) and they'll see less in the dark. It follows a beam, so standing behind a torch counts as dark. It doesn't know about walls, so light counts through them. Where that matters, ask `tiles.sees(lamp.x, lamp.y, x, y)` first.
+
+### On your own canvas
+
+Already painting with canvas 2D? Keep doing that and light the result.
+
+```js
+const light = new ArteryLight2D(screen.getContext('webgl2'), { ambient: [0.5, 0.45, 0.6] });
+light.show(frame, { x: camera.x, y: camera.y, w: 480, h: 270 }, labels);
+```
+
+`frame` is the canvas you painted and the second part is the piece of the world it shows. `labels` is an optional second canvas for text, which stays as bright as you drew it. When the browser gives the graphics context back after taking it away, call `light.restore()`.
+
+## 2D effects
+
+Dust, sparks, fire, weather, afterimages and squash for a 2D game.
+
+```js
+import { ArteryFx2D, ArterySquash } from './artery-fx2d.js';
+
+const fx = new ArteryFx2D(stage);
+
+fx.emit('dust', hero.x, hero.y, 6);
+
+// every frame
+fx.step(dt);
+fx.draw(stage);   // between begin() and end()
+```
+
+It makes 600 particles once and never more, so a busy fight doesn't slow down. Fire, sparks and embers stay bright when [the light](https://artery.wynter.ai/docs/render/2d-light/) is on.
+
+### What's ready
+
+| Kind | Good for |
+| --- | --- |
+| `dust`, `smoke` | Landing, running, a chimney |
+| `spark`, `chip`, `ring` | Hits, metal, broken stone |
+| `flame`, `ember` | Torches and fires |
+| `splash` | Water |
+| `twinkle` | Picking something up |
+| `mote` | Dust in a beam of light |
+| `rain`, `snow`, `leaf` | Weather |
+
+Change how one throw looks with a last argument, like `{ tint, size, speed, way, area }`. To make a kind of your own, copy one:
+
+```js
+fx.kinds.gold = { ...fx.kinds.spark, tint: [1, 0.8, 0.2] };
+```
+
+Keep a `tint` in a constant instead of typing a new list on every throw.
+
+### Weather
+
+```js
+fx.weather = { kind: 'rain', amount: 60, wind: 20 };
+fx.step(dt, { tiles, view });
+```
+
+`view` is the part of the world on screen, as `{ x, y, w, h }`. Pass your level as `tiles` and rain splashes on the roofs.
+
+### Afterimages and squash
+
+```js
+if (hero.state === 'dash') fx.ghost('hero', lastDrawn);
+
+const squash = new ArterySquash();
+squash.kick(1.3, 0.7);   // on landing
+squash.step(dt);         // then draw at w * squash.x and h * squash.y, from the feet
+```
+
+### On your own canvas
+
+`fx.paint(ctx, left, top)` draws the same particles on a 2D canvas. `left` and `top` are where your camera is. Make it with `new ArteryFx2D()` and no stage.
+
+Players who ask for less motion get a third of the particles, and no weather or afterimages.
 
 ## Screen looks and color grades
 
@@ -744,6 +1053,15 @@ shadows.receive(wallMaterial, torch);
 torch.aim(eye, lookingAt);
 shadows.render(scene);
 ```
+
+`receive` darkens the whole spot by 0.7 unless you say otherwise. With more than one light in the room, name the one that's blocked. Then a shadow from the torch doesn't dim what a lantern lights.
+
+```js
+shadows.receive(wallMaterial, torch, { spot: 0 });     // the scene's first SpotLight
+shadows.receive(floorMaterial, lantern, { point: 2 }); // its third PointLight
+```
+
+Lights count in the order you added them, and the shadow lamp has to sit where its light does.
 
 Edges are crisp where something touches the ground and get softer further away. It works on any Three.js material, and a cut-out texture keeps its shape.
 
@@ -952,7 +1270,7 @@ You get a list of mesh groups with positions, normals, UVs, joints and weights, 
 
 ### Models that already have a skeleton
 
-Leave out `rigId`. Joints are matched to Artery's 16 bones by name, so the usual Mixamo and Blender names work. Name a bone something unusual and it lands in the wrong slot, so check it on the turntable first.
+Leave out `rigId`. Joints are matched to Artery's 16 bones by name, so the usual Mixamo and Blender names work. Fingers, toes, collarbones and other bones Artery has no slot for go with the nearest bone above them that it knows. A skeleton with fewer than three names it knows is matched by order, so check that one on the turntable first.
 
 ### Props
 
@@ -1154,6 +1472,8 @@ For a flat 2D game, use the [2D stage](https://artery.wynter.ai/docs/render/2d-s
 
 Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
 
+Want them already connected? `artery-sdk init --fps` [starts a game](https://artery.wynter.ai/docs/start/new-game/) with every part of this page in it.
+
 These work together or alone. Units are meters, up is `+Y` and yaw zero faces `-Z`.
 
 | File | What you get |
@@ -1287,6 +1607,61 @@ Aiming at someone wears them down too. `order()` is true when they give up. Some
 
 It never reads a clock or `Math.random`. One seed and one set of inputs always play out the same way, so [replays](https://artery.wynter.ai/docs/gameplay/replays/) and tests can count on it. Give each new attempt its own seed, or players will learn the fight by heart.
 
+## 2D enemies
+
+Guards who walk a beat, notice you, warn before they strike and lose track of you.
+
+```js
+import { ArteryCrowd2D, ArteryFoe2D } from './artery-foes2d.js';
+
+const crowd = new ArteryCrowd2D();
+for (const at of tiles.spots('G')) {
+  crowd.add(new ArteryFoe2D(tiles, { ...at, on: (mood, foe) => playSound(mood) }));
+}
+
+// 60 times a second
+crowd.step(1 / 60, hero, { light: light.brightnessAt(hero.x, hero.y), solids });
+for (const foe of crowd.foes) {
+  if (foe.striking(hero)) hero.hurt(foe.facing);
+}
+```
+
+They turn around at edges, walls and spikes. They only see what's in front of them, and not through walls. Leave `light` out and it's always day.
+
+### What they do
+
+| Mood | What's going on |
+| --- | --- |
+| `patrol` | Walking their beat |
+| `notice` | They saw something. `foe.seen` climbs from 0 to 1 |
+| `chase` | Running at you |
+| `windup` | The warning. Show this one clearly |
+| `lunge`, `recover` | The strike, then a chance to hit back |
+| `search` | They ran to where they last saw you. Now they stop and look both ways |
+| `hurt`, `down` | Hit, and out |
+
+`foe.mood` has the current one and `foe.t` has the seconds spent in it. Both are handy for picking a frame.
+
+### Settings
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `windup` | `0.42` | Seconds of warning, so it's how fair a fight feels |
+| `sight` | `150` | How far they see in good light, in pixels |
+| `reach`, `lunge` | `40`, `210` | How close they get before a strike, and how fast it comes |
+| `walk`, `run` | `26`, `66` | Speeds in pixels a second |
+| `recover` | `0.7` | Seconds they're open after a strike |
+| `memory`, `look` | `1.6`, `2.2` | Seconds before they lose you, and seconds they search |
+| `hp` | `2` | Hits they can take |
+
+`foe.hurt(hero.facing)` hits one and returns `true` when that was the last hit.
+
+### Keep a group fair
+
+`ArteryCrowd2D` lets one strike at a time, and one shout wakes whoever's close by. Change that with `{ atOnce: 2, shout: 90 }`. `crowd.tension` goes from 0 to 1, ready for [the music](https://artery.wynter.ai/docs/audio/adaptive-music/).
+
+For a 3D game, use [enemies that think](https://artery.wynter.ai/docs/gameplay/enemies/).
+
 ## Keyboard and gamepad
 
 Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
@@ -1324,7 +1699,7 @@ Call `poll()` first and `endFrame()` last. Miss `endFrame()` and one press count
 | `silencer` | `X` | None |
 | `reset` | `Backspace` | View or Share |
 
-`WASD`, the arrows and the left stick all fill `moveStick`. The right stick fills `aimStick`. On both sticks, down is positive.
+`WASD`, the arrows and the left stick all fill `moveStick`. So do the pad's arrows, unless one of your actions uses them. The right stick fills `aimStick`. On both sticks, down is positive.
 
 In a first-person game, pass `arrows: 'look'` to `defineActions`. The arrows then fill `aimStick`, so someone without a mouse can still look around.
 
@@ -2405,7 +2780,7 @@ Play a game from a script, compare it with the last good build and get failures 
 artery-playtest -scenario playtest.json -url http://localhost:4888/
 ```
 
-It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so it isn't part of a new game's setup.
+It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so a new game doesn't get its own copy. Games started with `--fps` or `--2d` come with their branches written, and `just playtest` runs them from here.
 
 ```json
 {
@@ -2556,13 +2931,13 @@ Run any tool with `--help` to see all its options.
 | `artery lut <0-4> <out.cube>` | Exports a [color grade](https://artery.wynter.ai/docs/render/shaders/) |
 | `artery sfx <0-5> <out.wav>` | Exports a [synthesized sound](https://artery.wynter.ai/docs/audio/synth-sounds/) |
 | `artery new <slug> [title]` | Adds settings for a new game inside the Artery repo |
-| `artery init <folder> [name]` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). Run it from the Artery repo |
+| `artery init <folder> [name] [--fps or --2d]` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). Run it from the Artery repo |
 
 ### The SDK
 
 | Command | What it does |
 | --- | --- |
-| `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--2d` for a 2D one |
+| `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--fps` or `--2d` for one you can play right away |
 | `artery-sdk sync` | [Copies in the newest modules and title card art](https://artery.wynter.ai/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited |
 
@@ -2614,7 +2989,7 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.11.0, with every file and what it gives you.
+Version 0.12.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, the 16-bit shader and Howler, but it also loads everything.
 
@@ -2631,15 +3006,20 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-cull.js` | `ArteryFrustumCuller`, `ArteryInstancedCrowdRenderer` | [Crowds](https://artery.wynter.ai/docs/render/crowds/) |
 | `artery-dialogue.js` | `ArteryDialogueDirector`, `ArteryVoiceFxChain` | [Dialogue](https://artery.wynter.ai/docs/audio/dialogue-scenes/) |
 | `artery-ear.js` | `placeSound`, also in `artery-audio.js` | [Sounds with a direction](https://artery.wynter.ai/docs/audio/sound-effects/#sounds-with-a-direction) |
+| `artery-foes2d.js` | `ArteryFoe2D`, `ArteryCrowd2D`, `FoeMood` | [2D enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies/) |
 | `artery-fps.js` | `locomotion`, `firearm`, `threats` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
+| `artery-fx2d.js` | `ArteryFx2D`, `ArterySquash`, `FX_KINDS` | [2D effects](https://artery.wynter.ai/docs/render/2d-effects/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |
+| `artery-light2d.js` | `ArteryLight2D`, `castFrom`, `skyAt`, `flickerAt` | [2D light](https://artery.wynter.ai/docs/render/2d-light/) |
+| `artery-light2d-shaders.js` | Shaders, used by `artery-light2d.js` | [2D light](https://artery.wynter.ai/docs/render/2d-light/) |
 | `artery-loader.js` | `ArteryBootLoader` | [Loading screen](https://artery.wynter.ai/docs/ship/loading-screen/) |
 | `artery-loops.js` | `ArteryRpgLoop`, `ArteryFpsLoop`, `ArterySideScrollerLoop` | [Genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) |
 | `artery-mind.js` | `ArterySquad`, `ArteryMind`, `Mood`, `Tactic` | [Enemies that think](https://artery.wynter.ai/docs/gameplay/enemies/) |
+| `artery-move2d.js` | `ArteryHero2D`, `ArteryWalker4`, `ArteryCameraLead`, `byFeet` | [2D movement](https://artery.wynter.ai/docs/render/2d-movement/) |
 | `artery-music.js` | `ArteryMusicDirector` | [Music](https://artery.wynter.ai/docs/audio/adaptive-music/) |
 | `artery-net.js` | `ArteryNetRoom`, `renderQrSvg` | [Rooms](https://artery.wynter.ai/docs/gameplay/rooms/) |
 | `artery-perf.js` | `ArteryFrameHealth` | [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) |
@@ -2651,6 +3031,7 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-snes-shader.js` | `computeArterySnesFboSize`, `GLSL_ARTERY_SNES_POST_SNIPPET` | [16-bit look](https://artery.wynter.ai/docs/render/16-bit-look/) |
 | `artery-space.js` | `ArterySpace`, `ArteryPursuer`, `loopToFieldYaw` | [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space/) |
 | `artery-systems.js` | `ArteryProgressionSystem`, `ArteryCharacterRegistry` | [Ranks and profiles](https://artery.wynter.ai/docs/gameplay/ranks-and-profiles/) |
+| `artery-tiles2d.js` | `ArteryTiles2D`, `slide`, `overlaps`, `Tile` | [2D levels](https://artery.wynter.ai/docs/render/2d-levels/) |
 | `artery-touch.js` | `onPress`, `mountTwinStick`, `mountActionDeck` | [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls/) |
 | `artery-viewmodel.js` | `pistolRig` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
 | `glb-rig.js` | `loadRiggedGlb`, `parseGlbBuffer` | [Load a model](https://artery.wynter.ai/docs/characters/load-models/) |
@@ -2667,7 +3048,7 @@ No. The 2D stage, input, sound, saves and genre loops are plain JavaScript. Use 
 
 ### Can I make a 2D game?
 
-Yes. Start with `artery-sdk init --2d` and read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
+Yes. Start with `artery-sdk init --2d`, which gives you a small game with light and shadows, and read [the 2D stage](https://artery.wynter.ai/docs/render/2d-stage/).
 
 ### Why does artery.wasm have no imports?
 

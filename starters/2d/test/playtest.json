@@ -1,0 +1,31 @@
+{
+  "goal": "Can you tell at a glance who the hero is, where the guards are looking and where to go next? Is anything important lost in the dark? Do the shadows fall away from the lamps?",
+  "setup": ["visible [data-go=play]", "click [data-go=play]", "expect __GAME__.mode === 'play'"],
+  "sequence": [
+    "eval __GAME__.auto()", "wait 500", "shot start",
+    "eval __GAME__.ahead((g) => g.room.lit === 1)", "expect __GAME__.run.game.room.lit === 1", "wait 300", "shot fire"
+  ],
+  "choices": {
+    "finish both levels": [
+      "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.at === 1 && g.phase === 'play')", "expect __GAME__.run.game.at === 1", "wait 300", "shot cistern",
+      "eval __GAME__.ahead((g) => g.room.lit === 1)", "wait 300", "shot water",
+      "eval __GAME__.ahead((g) => g.over)", "expect __GAME__.run.game.phase === 'won'", "visible [data-screen=won]", "wait 300", "shot won"
+    ],
+    "leave and carry on later": [
+      "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.at === 1 && g.phase === 'play')", "expect __GAME__.save.state.before.seconds > 5",
+      "press Escape", "click [data-screen=pause] [data-go=quit]", "expect __GAME__.mode === 'title'", "wait 300", "shot title", "click [data-go=continue]", "expect __GAME__.run.game.at === 1", "expect __GAME__.before.seconds > 5",
+      "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.over)", "expect __GAME__.save.state.best > __GAME__.run.game.seconds + 5", "wait 300", "shot finished"
+    ],
+    "get caught and try again": [
+      "eval (() => { const { hero, room } = __GAME__.run.game, [guard] = room.crowd.foes; hero.place(guard.x - 26, guard.y); })()", "wait 500", "shot guard",
+      "eval __GAME__.ahead((g) => g.over)", "expect __GAME__.run.game.phase === 'lost'", "visible [data-screen=lost]", "wait 300", "shot lost",
+      "click [data-go=retry]", "expect __GAME__.run.game.hearts === 3", "wait 300", "shot again"
+    ]
+  },
+  "live": [
+    "wait 200", "shot still",
+    "down KeyD", "wait 900", "press Space", "wait 900", "up KeyD", "expect __GAME__.run.game.hero.x > 100", "shot walked",
+    "press f", "wait 200", "expect !__GAME__.run.game.lamp", "shot dark",
+    "press Escape", "visible [data-screen=pause]", "shot paused", "click [data-go=resume]", "expect __GAME__.mode === 'play'"
+  ]
+}

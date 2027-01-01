@@ -87,7 +87,10 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Rendering
 
 - [The 2D stage](https://artery.wynter.ai/docs/render/2d-stage.md): Draw layered scenes, sprites and a following camera in WebGL2.
-- [2D running and jumping](https://artery.wynter.ai/docs/render/2d-movement.md): A platform character with forgiving jumps built in.
+- [2D levels](https://artery.wynter.ai/docs/render/2d-levels.md): Type a level as rows of text and get collision, shadows, sight and drawing from it.
+- [2D running and jumping](https://artery.wynter.ai/docs/render/2d-movement.md): A hero who runs, jumps, dashes and climbs, a walker for games seen from above, and a camera for both.
+- [Light and shadow in 2D](https://artery.wynter.ai/docs/render/2d-light.md): Lamps, shadows behind walls, glow, water and screen effects for a 2D game.
+- [2D effects](https://artery.wynter.ai/docs/render/2d-effects.md): Dust, sparks, fire, weather, afterimages and squash for a 2D game.
 - [Screen looks and color grades](https://artery.wynter.ai/docs/render/shaders.md): Ten finished looks, five of them graded by a 3D color table from the core.
 - [Lighting setups](https://artery.wynter.ai/docs/render/lighting.md): Five starting points for sun, sky and fog.
 - [Shadows and bullet marks](https://artery.wynter.ai/docs/render/shadows.md): Cast shadows from a torch or a ceiling bulb in Three.js, and leave marks where shots land.
@@ -109,6 +112,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 - [Start from a genre](https://artery.wynter.ai/docs/gameplay/genre-loops.md): Working rules for an action RPG, a shooter and a side-scroller.
 - [First-person kit](https://artery.wynter.ai/docs/gameplay/first-person.md): Walking, leaning, a pistol, enemies that warn you and jointed bodies, for a game in Three.js.
 - [Enemies that think](https://artery.wynter.ai/docs/gameplay/enemies.md): Give them eyes, ears and nerve, and let them take turns, use cover and work together.
+- [2D enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies.md): Guards who walk a beat, notice you, warn before they strike and lose track of you.
 - [Keyboard and gamepad](https://artery.wynter.ai/docs/gameplay/input.md): Name your actions once for keyboard, mouse, Xbox, PlayStation and touch.
 - [Touch controls](https://artery.wynter.ai/docs/gameplay/touch-controls.md): Two sticks for vehicles, or one stick and a button for every action.
 - [Stop accidental exits](https://artery.wynter.ai/docs/gameplay/tab-guard.md): Catch a stray Command W or swipe back before it ends a run.
@@ -151,7 +155,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.11.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.12.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 
