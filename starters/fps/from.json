@@ -19,5 +19,9 @@
   "site/assets/tex/iron_orm.jpg": "studio/assets/tex/armor_ember_orm.jpg",
   "site/assets/tex/gold.jpg": "studio/assets/tex/gold_trim.jpg",
   "site/assets/tex/gold_n.jpg": "studio/assets/tex/gold_trim_n.jpg",
-  "site/assets/tex/gold_orm.jpg": "studio/assets/tex/gold_trim_orm.jpg"
+  "site/assets/tex/gold_orm.jpg": "studio/assets/tex/gold_trim_orm.jpg",
+  "site/assets/models/guard.glb": "studio/assets/models/figures/guard.glb",
+  "site/assets/models/guard-pieces.glb": "studio/assets/models/figures/guard-pieces.glb",
+  "site/assets/models/knight.glb": "studio/assets/models/figures/knight.glb",
+  "site/assets/models/knight-pieces.glb": "studio/assets/models/figures/knight-pieces.glb"
 }

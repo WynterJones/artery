@@ -46,6 +46,10 @@ func summary(raw []byte) (string, error) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d KB, %d triangles, %d bones, %d pictures, %d moves", len(raw)/1024, corners/3, bones, len(m.images), len(m.animations))
+	// Notes it can't read are someone else's, and no reason to say nothing about the rest
+	if c, err := m.cut(); err == nil && len(c.Pieces) > 0 {
+		fmt.Fprintf(&b, ", cut into %d pieces", len(c.Pieces))
+	}
 	for _, a := range m.animations {
 		var long float64
 		for _, s := range a.Samplers {

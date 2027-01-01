@@ -43,6 +43,7 @@
   <url><loc>https://artery.wynter.ai/docs/render/html-panels/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panel-fallback/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/figures/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/characters/bursts/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/load-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/included-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/clips/</loc><priority>0.6</priority></url>

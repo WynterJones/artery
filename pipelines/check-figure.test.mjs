@@ -234,7 +234,8 @@ test('lined clothes cast shadows from the back, a cape from both sides', async (
   }
 });
 
-const files = fs.readdirSync(shipped).filter((f) => f.endsWith('.glb'));
+// What they come apart into is check-burst.test.mjs's business
+const files = fs.readdirSync(shipped).filter((f) => f.endsWith('.glb') && !f.endsWith('-pieces.glb'));
 
 test('every character that comes with Artery stands on the ground and has the moves a game needs', async () => {
   assert.deepEqual(files.sort(), ['guard.glb', 'knight.glb', 'marine.glb']);
@@ -249,7 +250,18 @@ test('every character that comes with Artery stands on the ground and has the mo
       for (const m of one.meshes) for (let i = 0; i < m.geometry.attributes.position.count; i += 7) { m.getVertexPosition(i, point); low = Math.min(low, point.y); high = Math.max(high, point.y); }
       return [low, high];
     };
-    one.play('Idle_Loop');
+    // Three.js leaves out what is outside its ball, so every move has to fit in it
+    const ball = new T.Sphere();
+    for (const move of kind.moves) for (const at of [0, 0.4, 9]) {
+      one.play(move, { at, fade: 0 });
+      one.show();
+      one.root.updateMatrixWorld(true);
+      for (const m of one.meshes) {
+        ball.copy(m.boundingSphere).applyMatrix4(m.matrixWorld);
+        for (let i = 0; i < m.geometry.attributes.position.count; i += 29) assert.ok(ball.containsPoint(m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld)), `${file} reaches out of its ball in ${move}`);
+      }
+    }
+    one.play('Idle_Loop', { fade: 0 });
     const [low, high] = span();
     assert.ok(Math.abs(low) < 0.05, `${file} stands ${low.toFixed(3)} m off the ground`);
     assert.ok(high > 1.6 && high < 2.3, `${file} is ${high.toFixed(2)} m tall`);

@@ -102,6 +102,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Characters
 
 - [Play a character](https://artery.wynter.ai/docs/characters/figures.md): Load a character with bones and moves into a Three.js game, and have it walk, shoot and fall.
+- [Blow a character apart](https://artery.wynter.ai/docs/characters/bursts.md): Optional. A character comes to pieces, the pieces bounce off your walls and lie still, with blood, sparks or neither.
 - [Load a model](https://artery.wynter.ai/docs/characters/load-models.md): Read a GLB file and get skin weights, even if the file has none.
 - [Included models](https://artery.wynter.ai/docs/characters/included-models.md): What's in the box, with real triangle counts and file sizes.
 - [Animation clips](https://artery.wynter.ai/docs/characters/clips.md): Nine combat moves that blend into each other.
@@ -157,7 +158,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.13.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.14.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

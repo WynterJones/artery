@@ -1,8 +1,8 @@
 # SDK modules
 
-Version 0.13.0, with every file and what it gives you.
+Version 0.14.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, bodies coming apart, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-fx2d.js` | `ArteryFx2D`, `ArterySquash`, `FX_KINDS` | [2D effects](https://artery.wynter.ai/docs/render/2d-effects/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-burst.js` | `burstKit` | [Blow a character apart](https://artery.wynter.ai/docs/characters/bursts/) |
 | `artery-figure.js` | `loadFigure`, `readFigure`, `Motion`, `along` | [Play a character](https://artery.wynter.ai/docs/characters/figures/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |

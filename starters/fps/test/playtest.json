@@ -16,6 +16,15 @@
       "press Escape", "click [data-screen=pause] [data-go=quit]", "expect __GAME__.mode === 'title'", "wait 300", "shot title", "click [data-go=continue]", "expect __GAME__.run.game.checkpoint === 2", "expect __GAME__.before.time > 5",
       "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.over, 300)", "expect __GAME__.save.state.best > __GAME__.run.game.time + 5", "wait 300", "shot finished"
     ],
+    "blow a guard apart, or not": [
+      "eval window.face = (x = 0) => { __GAME__.begin(1); Object.assign(__GAME__.run.game.p, { x, px: x, z: -9.5, pz: -9.5 }); Object.assign(__GAME__.run.game.guards[0], { x: 0, px: 0, z: -12, pz: -12 }); }",
+      "eval window.shoot = () => { const { game } = __GAME__.run; game.wound(game.guards[0], 9, true); }",
+      "eval face()", "wait 200", "expect __GAME__.view.bursts.busy === 0", "eval shoot()", "expect __GAME__.view.bursts.busy === 1", "wait 250", "shot burst",
+      "wait 4500", "expect __GAME__.view.bursts.still", "shot pieces",
+      "press Escape", "click [data-screen=pause] [data-go=settings]", "click [data-setting=gore]", "click [data-screen=settings] [data-back]", "click [data-go=resume]",
+      "wait 200", "expect __GAME__.view.bursts.busy === 0", "expect [...__GAME__.view.guards.values()].every((g) => g.figure.root.visible)", "shot whole",
+      "eval face(1)", "wait 200", "eval shoot()", "expect __GAME__.view.bursts.busy === 0", "wait 1200", "shot fallen"
+    ],
     "get caught and try again": [
       "eval __GAME__.begin(1)", "eval (() => { const { p } = __GAME__.run.game; p.x = p.px = 0; p.z = p.pz = -12; })()", "wait 900", "shot guards",
       "eval __GAME__.ahead((g) => g.over)", "expect __GAME__.run.game.phase === 'lost'", "visible [data-screen=lost]", "wait 400", "shot lost",

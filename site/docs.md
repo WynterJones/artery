@@ -274,7 +274,7 @@ Compile the file with the [level packer](https://artery.wynter.ai/docs/art/level
 | `blocked(x, z, radius)` | Is there no room for a body here? |
 | `move(body, dx, dz, radius)` | Moves `body.x` and `body.z`, and returns how far it got |
 | `sight(a, b)` | Can one point see another? Give both a height |
-| `sweep(from, to, { radius, rule })` | The first thing a bullet or thrown object touches, or `null` |
+| `sweep(from, to, { radius, rule, into })` | The first thing a bullet or thrown object touches, or `null`. Pass an old answer as `into` to reuse it when you ask hundreds of times a frame |
 | `camera(subject, wanted, radius)` | Where a chase camera fits |
 | `findPath(from, to, radius)` | The corners to walk through, or `null` |
 | `explore(from, { radius, reach }, visit)` | Shows you every spot a body can walk to, nearest first. Return `true` to pick one and get the way there |
@@ -1303,6 +1303,10 @@ guard.hold(lantern, 'hand_l');
 
 Zero is the middle of the fist. Model a gun with its barrel along +Z and its top along +Y. A sword stands up along +Y. Any other bone works too, like `hold(hat, 'Head')`, and then the object uses that bone's own directions.
 
+### Blow one apart
+
+[Bursts](https://artery.wynter.ai/docs/characters/bursts/) are optional. Load the pieces that belong to a model, and a killing blow can throw them across the room instead of playing `Death01`.
+
 ### Shadows, flashes and cost
 
 - **Shadows:** `shadows.casts(guard.root, { moving: true })` is all it takes with [the shadow kit](https://artery.wynter.ai/docs/render/shadows/).
@@ -1311,6 +1315,85 @@ Zero is the middle of the fist. Model a gun with its barrel along +Z and its top
 - **Cleaning up:** `guard.dispose()` removes one. `guards.dispose()` frees the file when the level ends.
 
 The figure never moves its own `root`. Your game decides where it stands, which keeps walls and replays honest. If you want the lunge that was recorded with an attack, `along(move, seconds)` gives you how far it goes. Hand it the move that `play()` gave back, not the name.
+
+## Blow a character apart
+
+Optional. A character comes to pieces, the pieces bounce off your walls and lie still, with blood, sparks or neither.
+
+```js
+import { burstKit } from './artery-burst.js';
+
+const bursts = burstKit(THREE, scene, { space });
+await bursts.add(guards, './models/guard-pieces.glb');
+
+// when one dies
+if (!bursts.blow(guard, { from: grenade })) guard.play('Death01');
+
+// every frame
+bursts.step(dt);
+```
+
+`guards` is what [`loadFigure`](https://artery.wynter.ai/docs/characters/figures/) gave you, and `space` is [your level](https://artery.wynter.ai/docs/core/level-space/). Nothing else in Artery uses this file, so a game that leaves it out doesn't load any of it. [The first-person starter](https://artery.wynter.ai/play/first-person/) has it on for head shots and close range, with a setting to turn it off.
+
+### The pieces
+
+The marine, guard and knight [come with theirs](https://artery.wynter.ai/docs/characters/included-models/). For [your own character](https://artery.wynter.ai/docs/art/make-characters/), add `-pieces`:
+
+```sh
+artery-figure slim -name castle-guard -pieces -out site/models/guard.glb
+```
+
+That writes `guard-pieces.glb` beside the model, a bit over 1 MB. It borrows the model's own textures, so it only works with the model it was cut from. Cut it again whenever the model changes.
+
+### Options
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `space` | Pieces land on its floors and furniture and bounce off its walls | None |
+| `floor` | Without a `space`, how high the ground is. A number or `(x, z) => height` | `0` |
+| `ceiling` | The same for the ceiling. A `space` doesn't know about ceilings | None |
+| `keep` | How many bodies can lie around. The oldest makes room | `3` |
+| `blood` | Its color, or `false` for none | `0x6b0907` |
+| `drops`, `stains` | How many there can be at once | `300`, `160` |
+| `onLand` | `(piece, speed) => {}`, once for each piece that hits the ground hard. Play a thud | None |
+
+With `blood: false` the cuts are plain and dark. A character that Bloodlathe cut as a machine throws sparks instead of blood.
+
+### Each burst
+
+| Option | What it does |
+| --- | --- |
+| `from` | Where the blast was. Everything flies away from it. Leave it out and the body bursts from the middle |
+| `power` | How hard, from about `0.5` to `2` |
+| `move` | How fast the character was running, `{ x, z }` in meters a second |
+
+`blow` starts from the pose the character is in and hides it. Whatever it held flies too. It gives back `false` when the pieces aren't loaded, so you can always fall back on a move. `add` refuses pieces that were cut from another character.
+
+### Starting over
+
+- `bursts.reset()` puts everyone back together and cleans the floor.
+- `bursts.mend(guard)` does it for one.
+- For a new level, set `bursts.space = next` before `reset()`.
+- `bursts.dispose()` removes it all.
+
+### Shadows, stutter and cost
+
+```js
+const { bodies, materials } = await bursts.add(guards, './models/guard-pieces.glb');
+for (const b of bodies) shadows.casts(b, { moving: true });
+for (const m of materials) shadows.receive(m, lamp);
+bursts.warm(() => renderer.render(scene, camera));
+```
+
+- **Shadows:** `add` hands you what [the shadow kit](https://artery.wynter.ai/docs/render/shadows/) needs. Call `receive` once for each material and lamp. Adding the same character again replaces its pieces, so call `shadows.release` on the old `bodies` first. Things it was holding don't cast lamp shadows while they fly.
+- **Stutter:** `warm` draws everything once, so the first burst doesn't hold up a frame.
+- **Cost:** our first-person starter stayed at 60 fps on an M-series Mac. We haven't measured it on a phone. Once the pieces lie still they don't move or calculate anything.
+
+It's only for show. Don't save it or let it decide anything, because the pieces fall a little differently at another frame rate.
+
+### Let players turn it off
+
+Not everybody wants to see this, and it changes what age a game is for. Put it in your settings and use the falling move instead. Call `reset()` when they turn it off, so what's already on the floor goes too. The starter calls it "Blood and guts".
 
 ## Load a model
 
@@ -1367,9 +1450,11 @@ These are for [your own Three.js game](https://artery.wynter.ai/docs/characters/
 
 | File | Triangles | Size | Moves |
 | --- | --- | --- | --- |
-| `marine.glb` | 12,000 | 998 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
+| `marine.glb` | 12,000 | 1,000 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
 | `guard.glb` | 11,999 | 1,269 KB | Walk, jog, crouch, aim, shoot, get hit, die |
 | `knight.glb` | 11,999 | 1,060 KB | Walk, jog, three sword attacks, get hit, die |
+
+Each has its pieces beside it, like `guard-pieces.glb`, for when you want to [blow it apart](https://artery.wynter.ai/docs/characters/bursts/). They're about 1.2 MB each and load separately.
 
 Their moves and skeleton come from [Quaternius](https://quaternius.com), free to use in anything.
 
@@ -2525,6 +2610,7 @@ Say what they wear in `-who` too. It decides what gets painted where the picture
 | `-build` | `fat`, `stocky`, `thin`, `muscular` or your own words | Whatever gets painted |
 | `-girth` | Width of the trunk, 0.7 to 1.6 | `1` |
 | `-belly` | How far the belly sticks out, 0.6 to 2 | `1` |
+| `-pieces` | Also writes what it [comes apart into](https://artery.wynter.ai/docs/characters/bursts/), as `NAME-pieces.glb` | Off |
 | `-body` | `person`, `animal`, `fish`, `beast`, `snake`, `crawler` or `chain` | `person` |
 
 We've only tried `person`. Ask for the moves you need and leave the rest out, because each one adds to the file.
@@ -3170,9 +3256,9 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.13.0, with every file and what it gives you.
+Version 0.14.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, bodies coming apart, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -3192,6 +3278,7 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-fx2d.js` | `ArteryFx2D`, `ArterySquash`, `FX_KINDS` | [2D effects](https://artery.wynter.ai/docs/render/2d-effects/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
+| `artery-burst.js` | `burstKit` | [Blow a character apart](https://artery.wynter.ai/docs/characters/bursts/) |
 | `artery-figure.js` | `loadFigure`, `readFigure`, `Motion`, `along` | [Play a character](https://artery.wynter.ai/docs/characters/figures/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |

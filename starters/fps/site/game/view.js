@@ -3,7 +3,8 @@
 import * as T from '../vendor/three.js';
 import { impactMarks } from '../src/artery-impacts.js';
 import { shadowKit } from '../src/artery-shadows.js';
-import { Guard } from './guards.js';
+import { burstKit } from '../src/artery-burst.js';
+import { Guard, loadFigures } from './guards.js';
 import { Hands } from './hands.js';
 import { State } from './game.js';
 import { LAMPS, roomAt } from './keep.js';
@@ -14,19 +15,22 @@ const LINES = 400;
 const FOG = 0x080a16;
 const PEEK = 0.42; // metres a full lean moves your eye, as in artery-fps.js
 const TORCH = 19, LAMP = 26, FLASH = 30; // how strong each light is
+const CLOSE = 2.6; // metres. A last shot from nearer than this blows a guard apart
 const STRAIGHT = { x: 0, y: 0 };
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export class View {
   static async load(canvas, options) {
-    return new View(canvas, await World.load(), options);
+    const [world, figures] = await Promise.all([World.load(), loadFigures()]);
+    return new View(canvas, world, figures, options);
   }
 
-  constructor(canvas, world, { calm = false, light = matchMedia('(pointer: coarse)').matches } = {}) {
+  /** `noise(what, x, z)` hears what only the picture knows: a body bursting, and its pieces landing. */
+  constructor(canvas, world, figures, { calm = false, noise = () => {}, light = matchMedia('(pointer: coarse)').matches } = {}) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no WebGL2');
-    this.canvas = canvas, this.gl = gl, this.world = world, this.small = light;
+    this.canvas = canvas, this.gl = gl, this.world = world, this.figures = figures, this.small = light;
     this.renderer = new T.WebGLRenderer({ canvas, context: gl });
     this.renderer.autoClear = false;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -40,7 +44,7 @@ export class View {
     this.hands = new Hands(world.glow);
     this.guards = new Map();
     this.#lights();
-    this.#effects();
+    this.#effects(noise);
     this.calm(calm);
     this.time = this.kick = this.hurt = this.shown = 0;
     this.eye = new T.Vector3(), this.at = new T.Vector3(), this.way = new T.Vector3(), this.side = new T.Vector3();
@@ -74,7 +78,12 @@ export class View {
     this.slots.forEach((s, i) => this.shadows.receive(material, s.shade, { point: i }));
   }
 
-  #effects() {
+  #effects(noise) {
+    this.noise = noise;
+    // Bodies that come apart. Nothing is fetched for it until gore() is called
+    this.bursts = burstKit(T, this.scene, { keep: 3, ceiling: (x, z) => roomAt(x, z)?.ceiling ?? Infinity, drops: this.small ? 140 : 300, stains: this.small ? 90 : 160, onLand: (c) => c.kilos > 4 && noise('land', c.pos.x, c.pos.z) });
+    this.gory = this.cutting = false;
+    this.cut = new Set(); // the kinds of guard whose pieces are here
     this.marks = impactMarks(T, this.scene, { marks: 40, bits: this.small ? 30 : 60 });
     // Sparks and dust: one cloud of points each, made once
     this.sparks = this.#points(this.small ? 60 : 120, 0.05, 0xffb45c);
@@ -102,6 +111,42 @@ export class View {
 
   calm(on) { this.still = on; }
 
+  /** Whether a guard can burst. The pieces are 2.4 MB, so they're only fetched once it's on. */
+  async gore(on, game) {
+    this.gory = on;
+    if (!on) {
+      // Whoever lies in pieces lies there whole instead, and the blood goes
+      for (const g of this.guards.values()) g.whole();
+      return this.bursts.reset();
+    }
+    if (this.cutting) return;
+    this.cutting = true;
+    try {
+      for (const [kind, { file, pieces }] of this.figures) {
+        if (this.cut.has(kind)) continue;
+        const { bodies, materials } = await this.bursts.add(file, pieces);
+        this.cut.add(kind);
+        for (const m of materials) this.#shade(m);
+        for (const b of bodies) this.shadows.casts(b, { moving: true });
+        this.bursts.warm(() => this.warm(game()));
+      }
+    } catch (e) {
+      // They fall over instead, and the next time it's turned on tries again
+      console.warn('No pieces for the guards', e);
+    }
+    this.cutting = false;
+  }
+
+  // A shot to the head, or one from close up, blows a guard apart. Any other way they just fall
+  #down(a, game) {
+    const g = this.guards.get(a.id), { p } = game, far = Math.hypot(a.x - p.x, a.z - p.z);
+    if (!this.gory || !(a.head || far < CLOSE)) return;
+    g.cool();
+    // The blast is a step in front of them, on your side
+    const k = Math.min(0.8, far * 0.6) / Math.max(far, 0.01), y = g.root.position.y + 1;
+    if (this.bursts.blow(g.figure, { from: { x: a.x + (p.x - a.x) * k, y, z: a.z + (p.z - a.z) * k } })) this.noise('burst', a.x, a.z);
+  }
+
   resize() {
     const w = innerWidth, h = innerHeight, rows = LINES || h * Math.min(2, devicePixelRatio);
     this.renderer.setSize(Math.round((rows * w) / h), Math.round(rows), false);
@@ -112,12 +157,15 @@ export class View {
   reset(game) {
     for (const a of game.guards) {
       if (this.guards.has(a.id)) continue;
-      const g = new Guard(a.kind, this.world.glow);
+      const g = new Guard(a.kind, this.figures, this.world.glow);
       this.guards.set(a.id, g);
       for (const m of g.materials) this.#shade(m);
       this.shadows.casts(g.root, { moving: true });
       this.scene.add(g.root);
     }
+    this.bursts.space = game.space;
+    this.bursts.reset();
+    for (const g of this.guards.values()) g.reset();
     this.marks.reset();
     for (const t of this.tracers) { t.life = 0; t.mesh.visible = false; }
     for (const s of this.slots) { s.lamp = s.next = null; s.on = 0; }
@@ -140,6 +188,7 @@ export class View {
       this.#burst(who, who.normal, 9);
     } else if (what === 'hit') this.#burst(this.at.set(x, game.space.floorAt(x, z) + 1.25, z), null, 12);
     else if (what === 'shot') this.#trace(who, game);
+    else if (what === 'down') this.#down(who, game);
     else if (what === 'hurt') this.hurt = 1;
   }
 
@@ -260,6 +309,7 @@ export class View {
 
   #drift(dt, eye, game) {
     this.marks.step(dt);
+    this.bursts.step(dt);
     for (const t of this.tracers) {
       t.life = Math.max(0, t.life - dt);
       t.mesh.visible = t.life > 0;

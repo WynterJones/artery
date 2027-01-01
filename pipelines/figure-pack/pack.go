@@ -22,20 +22,25 @@ type Options struct {
 	Moves   []string // the moves to keep, all of them when empty
 	Size    int      // the longest side of a picture, in dots
 	Quality int      // of the JPEG pictures, 1 to 100
+
+	model *Model // pieces that were read and thinned out already, instead of a file
 }
 
 // pack writes the model again with only what a game needs, in plain glTF any loader can read.
 func pack(raw []byte, o Options) ([]byte, error) {
-	m, err := readModel(raw)
-	if err != nil {
-		return nil, err
+	m, pieces := o.model, o.model != nil
+	if !pieces {
+		var err error
+		if m, err = readModel(raw); err != nil {
+			return nil, err
+		}
 	}
 	w := &Writer{}
 	rest := map[string]any{}
 	for k, v := range m.rest {
 		rest[k] = v
 	}
-	if err := errors.Join(m.lineSleeves(rest), m.packMeshes(w, rest), m.packSkins(w, rest), m.packMoves(w, rest, o.Moves), m.packPictures(w, rest, o)); err != nil {
+	if err := errors.Join(m.lineSleeves(rest), m.packMeshes(w, rest, pieces), m.packSkins(w, rest), m.packMoves(w, rest, o.Moves), m.packPictures(w, rest, o)); err != nil {
 		return nil, err
 	}
 	return w.finish(rest)
@@ -53,7 +58,7 @@ func list(rest map[string]any, key string) ([]map[string]any, error) {
 	return out, nil
 }
 
-func (m *Model) packMeshes(w *Writer, rest map[string]any) error {
+func (m *Model) packMeshes(w *Writer, rest map[string]any, pieces bool) error {
 	meshes, err := list(rest, "meshes")
 	if err != nil {
 		return err
@@ -76,6 +81,8 @@ func (m *Model) packMeshes(w *Writer, rest map[string]any) error {
 			}
 		case strings.HasPrefix(key, "TEXCOORD") && a.ComponentType == kindFloat32:
 			a, data = shortUVs(a, data)
+		case key == "COLOR_0" && pieces:
+			a, data = shortColours(a, data)
 		}
 		moved[i] = w.values(a, data, target)
 		return moved[i], nil

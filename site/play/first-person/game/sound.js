@@ -10,7 +10,7 @@ const MINE = {
   hurt: ['hurt', 0.9], heal: ['heal', 0.8], key: ['key', 0.9], checkpoint: ['press', 0.4], won: ['won', 0.9], lost: ['lost', 0.9],
 };
 // Things that happen somewhere
-const THERE = { shot: ['rifle', 1], swing: ['swing', 0.9], hit: ['thud', 0.9], down: ['down', 0.9], miss: ['chip', 0.6], door: ['door', 1], locked: ['locked', 0.8] };
+const THERE = { shot: ['rifle', 1], swing: ['swing', 0.9], hit: ['thud', 0.9], down: ['down', 0.9], burst: ['burst', 1], land: ['land', 0.5], miss: ['chip', 0.6], door: ['door', 1], locked: ['locked', 0.8] };
 
 export class Sound {
   constructor(save) {

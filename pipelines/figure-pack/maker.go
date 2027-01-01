@@ -90,7 +90,7 @@ func (l Lathe) run(name string, args ...string) error {
 }
 
 // built runs the steps that build a character. Bloodlathe ends with 3 when that went well and
-// only the pieces it can fly apart into are missing. Nothing here uses those. That it went well
+// only the pieces it can fly apart into are missing. `pieces` sees to those. That it went well
 // shows in the file those steps write beside the model, or in the model itself if none is named.
 func (l Lathe) built(name, writes string, args ...string) error {
 	age := func() (t time.Time) {

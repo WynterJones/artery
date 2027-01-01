@@ -59,6 +59,10 @@ func run(args []string) error {
 		f.StringVar(&o.Build, "build", "", "have a person drawn fat, stocky, thin or muscular, or say it in your own words")
 		f.StringVar(&o.Body, "body", "person", strings.Join(bodies, ", "))
 	}
+	var pieces bool
+	if making {
+		f.BoolVar(&pieces, "pieces", false, "also write what it comes apart into, as NAME-pieces.glb beside the model. For artery-burst.js")
+	}
 	if making || args[0] == "pack" {
 		f.StringVar(&moves, "moves", "", "the moves it needs, with commas between. Every move it has when left out")
 		f.IntVar(&p.Size, "size", 1024, "the longest side of a picture, in dots")
@@ -143,6 +147,21 @@ func run(args []string) error {
 		return err
 	}
 	fmt.Printf("OK artery-figure · %s · %d KB, was %d KB\n", out, len(small)/1024, len(raw)/1024)
+	if pieces {
+		cut, err := lathe.pieces(o.Name, from)
+		if err != nil {
+			return err
+		}
+		if cut, err = packPieces(cut, small, p); err != nil {
+			return fmt.Errorf("the pieces: %w", err)
+		}
+		if err := os.WriteFile(piecesFile(out), cut, 0o644); err != nil {
+			return err
+		}
+		fmt.Printf("OK artery-figure · %s · %d KB\n", piecesFile(out), len(cut)/1024)
+	} else if making && !missing(piecesFile(out)) {
+		fmt.Printf("%s is from before, and may not fit this model. Add -pieces to cut it again\n", piecesFile(out))
+	}
 	if making {
 		fmt.Printf("Its working files are in %s\n", lathe.creature(o.Name))
 		if s := lathe.slimmer(o); s != "" && args[0] == "make" {

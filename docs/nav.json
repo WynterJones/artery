@@ -15,7 +15,7 @@
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
     ] },
     { "id": "characters", "title": "Characters", "summary": "Load models, skin them and play animation clips.", "groups": [
-      { "title": "Models", "articles": ["figures", "load-models", "included-models"] },
+      { "title": "Models", "articles": ["figures", "bursts", "load-models", "included-models"] },
       { "title": "Animation", "articles": ["clips", "skinning"] }
     ] },
     { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [

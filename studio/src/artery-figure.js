@@ -79,7 +79,7 @@ export function readFigure(buffer) {
     moves.set(a.name, { name: a.name, seconds, loop: about.loop ?? /loop|idle|walk|run/i.test(a.name), hits: about.hits || (about.hit > 0 ? [about.hit] : []), path: about.path || null, tracks });
   }
   return {
-    meshes, moves, above,
+    meshes, moves, above, extras: gltf.scenes?.[gltf.scene ?? 0]?.extras || null,
     bones: nodes.map((n, i) => ({ name: n.name || `bone${i}`, move: n.translation || [0, 0, 0], turn: n.rotation || [0, 0, 0, 1], scale: n.scale || [1, 1, 1] })),
     joints: skin.joints, inverse: skin.inverseBindMatrices === undefined ? null : numbers(skin.inverseBindMatrices),
     materials: gltf.materials || [], textures: (gltf.textures || []).map((t) => t.source),
@@ -263,7 +263,7 @@ export async function loadFigure(T, url, { pixels = false } = {}) {
   const inverse = figure.joints.map((_, i) => (figure.inverse ? new T.Matrix4().fromArray(figure.inverse, i * 16) : new T.Matrix4()));
 
   return {
-    figure, materials, moves: [...figure.moves.keys()],
+    figure, materials, shapes, moves: [...figure.moves.keys()],
     /** `own` gives this figure materials of its own, so it can flash or fade by itself. */
     make({ own = false } = {}) {
       const mine = own ? materials.map((m) => m.clone()) : materials;
@@ -289,13 +289,15 @@ class Figure extends Motion {
     this.bones = Object.fromEntries(this.nodes.map((n) => [n.name, n]));
     this.show();
     this.root.updateMatrixWorld(true);
-    const skeleton = new T.Skeleton(figure.joints.map((j) => this.nodes[j]), inverse);
+    const skeleton = new T.Skeleton(figure.joints.map((j) => this.nodes[j]), inverse), at = new T.Vector3();
+    // Bones carry a body out of the shape it was drawn in. This ball has room for any move, and for lying down
+    const tall = this.nodes.reduce((far, n) => Math.max(far, at.setFromMatrixPosition(n.matrixWorld).length()), 0.1);
+    const ball = new T.Sphere(new T.Vector3(0, tall / 2, 0), tall * 1.5);
     this.meshes = figure.meshes.map((m, i) => {
       const paint = materials[m.material] || plain;
       if (!m.skinned) { const solid = new T.Mesh(shapes[i], paint); this.nodes[m.node].add(solid); return solid; }
       const skin = new T.SkinnedMesh(shapes[i], paint);
-      // Bones carry it out of the box it was drawn in, so Three.js can't tell when it's off screen
-      skin.frustumCulled = false;
+      skin.boundingSphere = shapes[i].boundingSphere = ball;
       skin.bind(skeleton, new T.Matrix4());
       this.root.add(skin);
       return skin;

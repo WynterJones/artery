@@ -3,12 +3,12 @@
 //   <!-- snow:kpi-telemetry-strip -->
 //   <!-- snow:structured-detail-panel -->
 
-import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=e0aac82e5a';
-import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=e0aac82e5a';
-import { ARTERY_MUSIC_MODES } from './artery-music.js?v=e0aac82e5a';
-import { renderQrSvg, generateRoomCode } from './artery-net.js?v=e0aac82e5a';
-import { ArteryBootCards } from './artery-boot-cards.js?v=e0aac82e5a';
-import { keyLabel } from './artery-actions.js?v=e0aac82e5a';
+import { ARTERY_ARMORY_UPGRADES, ARTERY_MEDALS, fnv1aHex } from './artery-systems.js?v=9a2c22ac11';
+import { VOICE_FX_PROFILES } from './artery-dialogue.js?v=9a2c22ac11';
+import { ARTERY_MUSIC_MODES } from './artery-music.js?v=9a2c22ac11';
+import { renderQrSvg, generateRoomCode } from './artery-net.js?v=9a2c22ac11';
+import { ArteryBootCards } from './artery-boot-cards.js?v=9a2c22ac11';
+import { keyLabel } from './artery-actions.js?v=9a2c22ac11';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

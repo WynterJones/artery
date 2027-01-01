@@ -74,7 +74,7 @@ export class Game {
   guard(g, gone) {
     const a = {
       ...g, gone, state: gone ? State.DOWN : g.group === 'alarm' ? State.ASLEEP : State.ACTIVE, hp: gone ? 0 : KINDS[g.kind].hp,
-      px: g.x, pz: g.z, delay: 0, since: 1, flash: 0, release: 0, travel: 0, gait: 0, aim: 0, targetX: 0, targetY: 0, targetZ: 0,
+      px: g.x, pz: g.z, delay: 0, since: 1, flash: 0, release: 0, travel: 0, aim: 0, targetX: 0, targetY: 0, targetZ: 0,
       low: false, running: false, wavers: false, mind: null,
     };
     if (a.state === State.ACTIVE) this.join(a);
@@ -179,9 +179,7 @@ export class Game {
     if (!m.knows) a.delay = this.fists.firstMove(a);
     this.fists.attack(this, a, eye, STEP, State);
     if (a.state === State.WIND || a.since < 0.4) a.heading = a.aim;
-    const travel = Math.hypot(a.x - a.px, a.z - a.pz);
-    a.travel += travel;
-    a.gait += (Math.min(1, travel / (STEP * 1.8)) - a.gait) * (1 - Math.exp(-STEP * 18));
+    a.travel += Math.hypot(a.x - a.px, a.z - a.pz);
   }
 
   // Walking over a bandage picks it up, if you need it

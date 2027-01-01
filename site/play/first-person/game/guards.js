@@ -1,63 +1,31 @@
-// The three guards, built from simple shapes on the SDK's skeleton and moved by its poses.
-// To use models of your own, keep Guard's shape: `root`, `muzzle`, `materials` and `draw(a, time, dt)`.
-// docs/characters/load-models.md says how to load one.
+// The three guards. Two figures come with Artery, and the scout is the first one in other clothes.
+// To use figures of your own, make them with `artery-figure` and change FILES and LOOKS.
+// docs/characters/figures.md says how. The game itself only needs `root`, `muzzle`, `materials` and `draw`.
 import * as T from '../vendor/three.js';
-import { Action, biped, costume } from '../src/artery-actors.js';
+import { loadFigure } from '../src/artery-figure.js';
 import { State } from './game.js';
+import { KINDS } from './keep.js';
 
-const cyl = (top, bottom, h, sides = 10) => new T.CylinderGeometry(top, bottom, h, sides);
-const ball = (r, w = 1, h = 1, d = 1) => new T.SphereGeometry(r, 12, 9).scale(w, h, d);
-const block = (w, h, d) => new T.BoxGeometry(w, h, d);
-// A body of rounds, from [radius, height] pairs, flattened front to back
-const turned = (rows, deep = 0.7) => new T.LatheGeometry(rows.map(([r, y]) => new T.Vector2(r, y)), 14).scale(1, 1, deep);
-
+const FILES = ['guard', 'knight'];
+// `eyes` is how far forward and how high they are on the standing figure, and `apart` how far from the middle
 const LOOKS = {
-  gunner: { scale: 1, cloth: 0x2f4a70, trim: 0xc9a24a, mail: 0x6f7787, leather: 0x3a2a22, wide: 1, eyes: [0.1, 0.108] },
-  brute: { scale: 1.14, cloth: 0x7a2026, trim: 0x2a1a1c, mail: 0x565b68, leather: 0x2c201c, wide: 1.18, eyes: [0.115, 0.142] },
-  scout: { scale: 0.96, cloth: 0x2f4a3a, trim: 0x8b6f45, mail: 0x3d3a3a, leather: 0x46331f, wide: 0.86, eyes: [0.085, 0.1] },
+  gunner: { file: 'guard', scale: 1.02, eyes: [0.09, 1.677], apart: 0.031 },
+  brute: { file: 'knight', scale: 1.06, eyes: [0.172, 2.052], apart: 0.036 },
+  scout: { file: 'guard', scale: 0.95, eyes: [0.09, 1.677], apart: 0.031, tint: 0x8fa884, without: 'hat' },
 };
+// How fast each move covers the ground at its own speed, in metres a second. It's why feet don't slide
+const PACES = { guard: { walk: 0.87, jog: 5.3, creep: 0.64 }, knight: { walk: 1.08, jog: 6.5 } };
 
-function dress(kind, bones) {
-  const look = LOOKS[kind], { cloth, trim, mail, leather, wide } = look, { part, finish } = costume(T, bones);
-  for (const s of ['L', 'R']) {
-    const m = s === 'R' ? -1 : 1;
-    part(`thigh${s}`, cyl(0.092 * wide, 0.07, 0.44), leather, 0, -0.2);
-    part(`shin${s}`, cyl(0.068, 0.056, 0.38), mail, 0, -0.18, 0, undefined, 0.5);
-    part(`shin${s}`, ball(0.072), mail, 0, 0.01, 0.02, undefined, 0.7);
-    part(`shin${s}`, block(0.11, 0.1, 0.27), leather, 0, -0.433, 0.05);
-    part(`arm${s}`, ball(0.1 * wide, 1, 0.9, 1), kind === 'scout' ? cloth : mail, m * 0.015, 0, 0, undefined, kind === 'scout' ? 0 : 0.8);
-    part(`arm${s}`, cyl(0.066 * wide, 0.052 * wide, 0.33), cloth, 0, -0.16);
-    part(`elbow${s}`, cyl(0.054 * wide, 0.043, 0.29), mail, 0, -0.15, 0, undefined, 0.6);
-    part(`hand${s}`, ball(0.055, 0.9, 1, 1.1), leather, 0, -0.03, 0.01);
-  }
-  part('pelvis', turned([[0.02, -0.12], [0.16 * wide, -0.1], [0.175 * wide, 0.02], [0.16 * wide, 0.14]], 0.78), leather);
-  part('pelvis', cyl(0.178 * wide, 0.178 * wide, 0.06, 14).scale(1, 1, 0.8), trim, 0, 0.1, 0, undefined, 0.4);
-  part('chest', turned([[0.15 * wide, -0.02], [0.17 * wide, 0.1], [0.215 * wide, 0.28], [0.2 * wide, 0.4], [0.07, 0.47], [0.05, 0.5]]), mail, 0, 0, 0, undefined, 0.5);
-  part('head', cyl(0.05, 0.06, 0.1), leather, 0, -0.02);
-  part('head', ball(0.108, 0.9, 1.1, 1), 0x1b1416, 0, 0.1, 0.005);
-  // A tabard, front, back and hanging over the belt
-  if (kind !== 'scout') {
-    for (const z of [1, -1]) {
-      part('chest', block(0.27 * wide, 0.44, 0.02), cloth, 0, 0.19, z * 0.15 * wide, [z * -0.06, 0, 0]);
-      part('pelvis', block(0.25 * wide, 0.42, 0.018), cloth, 0, -0.16, z * 0.14 * wide, [z * -0.1, 0, 0]);
-      part('pelvis', block(0.25 * wide, 0.03, 0.022), trim, 0, -0.35, z * 0.16 * wide, [z * -0.1, 0, 0], 0.5);
-    }
-  }
-  if (kind === 'gunner') {
-    part('head', cyl(0.225, 0.235, 0.022, 16), mail, 0, 0.15, 0, [0.06, 0, 0], 0.9);
-    part('head', turned([[0.13, 0], [0.125, 0.05], [0.085, 0.12], [0.02, 0.145], [0, 0.146]], 1), mail, 0, 0.155, 0, [0.06, 0, 0], 0.9);
-  } else if (kind === 'brute') {
-    part('head', cyl(0.132, 0.14, 0.27, 12), mail, 0, 0.1, 0.01, undefined, 0.9);
-    part('head', cyl(0.1, 0.132, 0.03, 12), mail, 0, 0.25, 0.01, undefined, 0.9);
-    part('head', block(0.03, 0.24, 0.012), LOOKS.gunner.trim, 0, 0.1, 0.147, undefined, 0.9);
-    part('head', block(0.19, 0.035, 0.012), 0x0a0709, 0, 0.115, 0.14);
-    for (const s of [-1, 1]) for (const a of [0, 1]) part('chest', ball(0.135 - a * 0.02, 1.15, 0.6, 1), mail, s * (0.25 + a * 0.04), 0.44 - a * 0.05, 0, [0, 0, s * -0.35], 0.9);
-  } else {
-    part('head', turned([[0.17, -0.06], [0.15, 0.06], [0.135, 0.17], [0.07, 0.27], [0, 0.3]], 1.08), cloth, 0, 0, -0.022, [-0.16, 0, 0]);
-    part('chest', new T.CylinderGeometry(0.2, 0.34, 0.95, 12, 3, true, Math.PI * 0.55, Math.PI * 0.9).scale(1, 1, 0.8), cloth, 0, -0.03, -0.02);
-    part('chest', block(0.3, 0.05, 0.03), leather, 0, 0.22, 0.155, [0, 0, 0.7]);
-  }
-  return finish();
+// A move can only be sped up or slowed down so far before it looks wrong, and a minus sign walks it backwards
+const rate = (v, least, most) => Math.sign(v) * Math.min(most, Math.max(least, Math.abs(v)));
+const cyl = (top, bottom, h, sides = 10) => new T.CylinderGeometry(top, bottom, h, sides);
+const ball = (r) => new T.SphereGeometry(r, 12, 9);
+const block = (w, h, d) => new T.BoxGeometry(w, h, d);
+
+/** The models, by name. `pieces` is where the file with each one cut into pieces is. */
+export async function loadFigures() {
+  const files = await Promise.all(FILES.map((f) => loadFigure(T, `./assets/models/${f}.glb`)));
+  return new Map(FILES.map((name, i) => [name, { file: files[i], pieces: `./assets/models/${name}-pieces.glb` }]));
 }
 
 function arm(kind) {
@@ -73,17 +41,23 @@ function arm(kind) {
     add(block(0.034, 0.15, 0.055).rotateX(0.24), wood, 0, -0.02, -0.02);
     add(cyl(0.017, 0.02, 0.36 * long, 8).rotateX(Math.PI / 2), steel, 0, 0.085, 0.2 * long);
   }
+  // A figure holds a shaft upright and a barrel level
+  if (kind === 'brute') g.rotation.x = -Math.PI / 2;
   return { g, tip: kind === 'brute' ? [0, 0, 0.6] : kind === 'gunner' ? [0, 0.085, 0.4] : [0, 0.085, 0.29], materials: [steel, wood] };
 }
 
 export class Guard {
-  constructor(kind, glow) {
-    const { root, bones, pose } = biped(T), { scale, eyes } = LOOKS[kind];
-    this.root = root, this.pose = pose, this.kind = kind;
-    this.cloth = dress(kind, bones);
+  constructor(kind, figures, glow) {
+    const { file, scale, eyes, apart, tint, without } = LOOKS[kind];
+    const figure = figures.get(file).file.make({ own: true });
+    this.figure = figure, this.kind = kind, this.paces = PACES[file], this.scale = scale;
+    // What moves about the room. The figure inside it can be swapped for its pieces
+    this.root = new T.Group();
+    this.root.add(figure.root);
+    for (const m of figure.meshes) if (without && m.material.name === without) m.visible = false;
+    if (tint) for (const m of figure.materials) m.color.multiply(new T.Color(tint));
     const held = arm(kind);
-    this.item = held.g;
-    bones.handR.add(held.g);
+    figure.hold(held.g);
     /** Where its shots leave from. */
     this.muzzle = new T.Object3D();
     this.muzzle.position.set(...held.tip);
@@ -91,43 +65,83 @@ export class Guard {
     // Eyes you can see in the dark. They turn from amber to white-hot while a guard winds up
     this.eyes = new T.MeshBasicMaterial({ color: 0xffa040 });
     for (const s of [-1, 1]) {
-      const eye = new T.Mesh(block(0.03, 0.013, 0.01), this.eyes);
-      eye.position.set(s * 0.04, ...eyes);
-      bones.head.add(eye);
+      const eye = new T.Mesh(block(0.02, 0.009, 0.006), this.eyes);
+      eye.position.set(s * apart, eyes[1], eyes[0]);
+      figure.root.add(eye);
+      figure.bones.Head.attach(eye);
     }
     // And a glint on the weapon that grows with it
     this.glint = new T.Sprite(new T.SpriteMaterial({ map: glow, color: 0xff5a2a, blending: T.AdditiveBlending, depthWrite: false }));
     this.muzzle.add(this.glint);
-    this.materials = [this.cloth, ...held.materials];
-    root.scale.setScalar(scale);
-    root.rotation.order = 'YXZ';
-    this.duck = this.shake = this.down = 0;
-    this.feet = new T.Vector3();
-    this.frame = { action: Action.READY, phase: 0, recovery: 0, release: 0, stride: 0, walking: 0, breath: 0, hit: 0, crouch: 0, run: 0 };
+    this.skin = figure.materials;
+    this.materials = [...figure.materials, ...held.materials];
+    this.root.scale.setScalar(scale);
+    this.reset();
   }
+
+  /** Back on its feet, or wherever the game says it is now. */
+  reset() {
+    this.wound = this.flash = this.shake = this.pace = 0;
+    this.held = this.seen = false;
+    this.figure.release(0);
+  }
+
+  /** Lets go of everything that glows, for the moment it comes apart. */
+  cool() {
+    for (const m of this.skin) m.emissive.setRGB(0, 0, 0);
+    this.glint.visible = false;
+  }
+
+  /** Called before its pieces are put back together: it's lying there then, and doesn't fall a second time. */
+  whole() { if (!this.figure.root.visible) this.seen = false; }
 
   /** `a` is the guard in game.js, `x z` where it is this picture, `floor` the height under it. */
   draw(a, x, z, floor, wound, time, dt) {
-    const f = this.frame, down = a.state === State.DOWN, held = a.state === State.WIND, easing = (rate) => 1 - Math.exp(-dt * rate);
-    const recovery = Math.min(1, a.since / 0.44), attack = this.kind === 'brute' ? Action.SWING : Action.AIM;
-    f.phase = held ? wound : recovery < 1 ? 1 : 0;
-    f.action = down ? Action.FALL : f.phase ? attack : a.wavers ? Action.WAVER : Action.READY;
-    this.duck += ((a.low && !down ? 1 : 0) - this.duck) * easing(11);
-    this.shake += ((a.wavers ? 1 : 0) - this.shake) * easing(8);
-    this.down = down ? Math.min(1, this.down + dt / 0.5) : 0;
-    f.recovery = held || down || recovery === 1 ? 0 : recovery;
-    f.release = Math.max(0, a.release / 0.19);
-    f.stride = a.travel * 4.6, f.walking = down ? 0 : a.gait;
-    f.crouch = this.duck, f.run = a.running ? 1 : 0, f.hit = a.flash * 3;
-    f.breath = down ? 0 : Math.sin(time * (2.9 + this.shake * 4) + a.x) * (0.57 + this.shake * 0.5);
-    this.pose(f);
-    const fall = this.down * this.down;
-    this.root.position.set(x, floor + fall * 0.17, z);
-    this.root.rotation.set(-1.49 * fall, Math.PI - a.heading, 0);
-    this.cloth.emissive.setRGB(a.flash * 1.6, a.flash * 0.5, a.flash * 0.3);
+    if (!this.figure.root.visible) return; // in pieces
+    const down = a.state === State.DOWN, held = a.state === State.WIND;
+    this.shake += ((a.wavers && !down ? 1 : 0) - this.shake) * (1 - Math.exp(-dt * 8));
+    // How fast it's really going, and less than nothing while it backs away from you
+    if (this.seen && dt > 0) {
+      const dx = (x - this.root.position.x) / dt, dz = (z - this.root.position.z) / dt, fast = Math.min(4, Math.hypot(dx, dz));
+      this.pace += ((dx * Math.sin(a.heading) - dz * Math.cos(a.heading) < -0.3 ? -fast : fast) - this.pace) * (1 - Math.exp(-dt * 12));
+    }
+    this.root.position.set(x, floor, z);
+    this.root.rotation.set(0, Math.PI - a.heading + Math.sin(time * 31 + a.x) * 0.03 * this.shake, 0);
+    this.#legs(a, down);
+    this.#arms(a, down, held);
+    this.figure.step(dt);
+    for (const m of this.skin) m.emissive.setRGB(a.flash * 1.6, a.flash * 0.5, a.flash * 0.3);
     const hot = held ? wound : 0;
     this.eyes.color.setRGB(down ? 0 : 1 + hot * 2.4, down ? 0 : 0.36 + hot * 0.5, down ? 0 : 0.08 + hot * 0.3);
     this.glint.visible = hot > 0.05;
     this.glint.scale.setScalar(hot * hot * (this.kind === 'brute' ? 0.7 : 0.5));
+    this.wound = wound, this.flash = a.flash, this.seen = true;
+  }
+
+  #legs(a, down) {
+    const f = this.figure, { walk, jog, creep } = this.paces, pace = this.pace / this.scale, moving = Math.abs(pace) > 0.25;
+    // One who was down before you came in is already lying there
+    if (down) f.play('Death01', this.seen ? { fade: 0.12, speed: 1.5 } : { fade: 0, at: 99 });
+    else if (a.low && creep) f.play(moving ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', { speed: moving ? rate(pace / creep, 0.5, 1.7) : 1 });
+    else if (moving && a.running) f.play('Jog_Fwd_Loop', { speed: rate(pace / jog, 0.62, 1.2) });
+    else if (moving) f.play('Walk_Loop', { speed: rate(pace / walk, 0.5, 1.7) });
+    else if (a.wavers) f.play('Idle_Loop', { speed: 2.4, fade: 0.3 });
+    else f.play(this.kind === 'brute' ? 'Sword_Idle' : 'Pistol_Idle_Loop', { fade: 0.25 });
+  }
+
+  #arms(a, down, held) {
+    const f = this.figure, brute = this.kind === 'brute';
+    if (down) return f.release(0.1);
+    if (held && !this.held) {
+      // The swing is timed so that it lands when the game says it does
+      if (brute) f.play('Sword_Attack', { upper: true, again: true, speed: 0.43 / KINDS.brute.attack.wind });
+      else f.play('Pistol_Aim_Neutral', { upper: true, fade: 0.25 });
+    } else if (!held && this.held) {
+      if (brute && a.since < 0.1) f.play('Sword_Attack', { upper: true });
+      else if (a.release > 0) f.play('Pistol_Shoot', { upper: true, fade: 0.04 });
+      else f.release(0.25);
+    } else if (!held && a.flash > this.flash) f.play('Hit_Chest', { upper: true, fade: 0.04, again: true });
+    else if (!held && f.done(true)) f.release(0.25);
+    this.held = held;
   }
 }

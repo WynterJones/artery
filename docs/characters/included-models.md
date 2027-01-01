@@ -23,9 +23,11 @@ These are for [your own Three.js game](/docs/characters/figures/) and live in `s
 
 | File | Triangles | Size | Moves |
 | --- | --- | --- | --- |
-| `marine.glb` | 12,000 | 998 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
+| `marine.glb` | 12,000 | 1,000 KB | Walk, jog, sprint, crouch, aim, shoot, reload, get hit, die |
 | `guard.glb` | 11,999 | 1,269 KB | Walk, jog, crouch, aim, shoot, get hit, die |
 | `knight.glb` | 11,999 | 1,060 KB | Walk, jog, three sword attacks, get hit, die |
+
+Each has its pieces beside it, like `guard-pieces.glb`, for when you want to [blow it apart](/docs/characters/bursts/). They're about 1.2 MB each and load separately.
 
 Their moves and skeleton come from [Quaternius](https://quaternius.com), free to use in anything.
 

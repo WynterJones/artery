@@ -19,7 +19,7 @@ Compile the file with the [level packer](https://artery.wynter.ai/docs/art/level
 | `blocked(x, z, radius)` | Is there no room for a body here? |
 | `move(body, dx, dz, radius)` | Moves `body.x` and `body.z`, and returns how far it got |
 | `sight(a, b)` | Can one point see another? Give both a height |
-| `sweep(from, to, { radius, rule })` | The first thing a bullet or thrown object touches, or `null` |
+| `sweep(from, to, { radius, rule, into })` | The first thing a bullet or thrown object touches, or `null`. Pass an old answer as `into` to reuse it when you ask hundreds of times a frame |
 | `camera(subject, wanted, radius)` | Where a chase camera fits |
 | `findPath(from, to, radius)` | The corners to walk through, or `null` |
 | `explore(from, { radius, reach }, visit)` | Shows you every spot a body can walk to, nearest first. Return `true` to pick one and get the way there |

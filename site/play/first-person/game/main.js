@@ -47,7 +47,7 @@ const pad = controls({
 const { input } = pad;
 const menus = new Menus({
   input, save, go, change, label,
-  settings: { sound: true, music: true, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches },
+  settings: { sound: true, music: true, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, gore: true },
 });
 
 // --- Starting, stopping and everything between ---
@@ -58,7 +58,7 @@ function change(name, on) {
   else if (name === 'motion') {
     document.body.classList.toggle('calm', !on);
     view?.calm(!on);
-  }
+  } else if (name === 'gore') view?.gore(on, () => run.game);
 }
 
 // Continue picks up the time and the shots from before, so a best time is always a whole run
@@ -225,7 +225,7 @@ function hint(game, dt) {
 async function start() {
   dress($('name'), document.title);
   $('icon').href = icon();
-  view = await View.load(canvas, { calm: !menus.settings.motion });
+  view = await View.load(canvas, { calm: !menus.settings.motion, noise: (what, x, z) => sound.event(what, x, z, null, run.game) });
   health = new ArteryFrameHealth({ gl: view.gl });
   input.mountTouchDeck($('touch'));
   onPress($('pause'), (e) => press('pause', e.timeStamp));
@@ -239,6 +239,7 @@ async function start() {
   view.warm(run.game);
   previous = performance.now();
   requestAnimationFrame(frame);
+  change('gore', menus.settings.gore); // the pieces load behind the title
   await boot.finish('Ready');
   health.reset();
   if (mode === Mode.Title) menus.show('title'); // the title cards had the focus until now

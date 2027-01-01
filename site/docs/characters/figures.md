@@ -55,6 +55,10 @@ guard.hold(lantern, 'hand_l');
 
 Zero is the middle of the fist. Model a gun with its barrel along +Z and its top along +Y. A sword stands up along +Y. Any other bone works too, like `hold(hat, 'Head')`, and then the object uses that bone's own directions.
 
+## Blow one apart
+
+[Bursts](https://artery.wynter.ai/docs/characters/bursts/) are optional. Load the pieces that belong to a model, and a killing blow can throw them across the room instead of playing `Death01`.
+
 ## Shadows, flashes and cost
 
 - **Shadows:** `shadows.casts(guard.root, { moving: true })` is all it takes with [the shadow kit](https://artery.wynter.ai/docs/render/shadows/).

@@ -78,7 +78,15 @@ far in 1.3 to 1.6 % of the Butcher, which is the cloth under the arms. Neither s
 
 - `pipelines/figure-pack`: `setup`, `make`, `slim`, `pack` and `info`. Go, standard library only.
 - `sdk/artery-figure.js`: loads the file, blends moves, plays one from the waist up, counts blows and holds weapons.
-- `studio/assets/models/figures`: the marine, the guard and the knight.
+- `studio/assets/models/figures`: the marine, the guard and the knight, and the pieces of each.
+
+## Coming apart (0.14.0)
+
+- Bloodlathe's cutter makes the pieces, from the very model the game gets. It can't read a packed file, so `-pieces` hands it the one from before packing.
+- `pieces.go` drops every picture the model has already. The game paints the pieces with the model's own.
+- `sdk/artery-burst.js` is ours. Bloodlathe's page shows its pieces with its own renderer, and none of that code is in here.
+- Pieces only meet the level, never each other. That's what keeps three bodies at once cheap.
+- Nothing in the SDK imports it, so it stays a choice for each game. The first-person starter uses it. Blackward doesn't.
 
 ## Known limits
 

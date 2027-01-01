@@ -14,8 +14,9 @@ just playtest   # play every branch in a real browser, while it's being served
 2. **The guards.** `KINDS` in `site/game/keep.js` says how each kind fights, and `GUARDS` says where they stand. The settings inside `mind` are listed in `site/src/artery-mind.js`.
 3. **The light.** `LAMPS` in the same file hangs the lanterns. The flashlight, the moonlight and how dark the corners get are in `site/game/view.js`.
 4. **The gun.** How it handles comes from `new pistol` settings at the top of `site/game/game.js`, and what it looks like from `site/game/hands.js`.
-5. **The look.** The stone, iron and wood are in `site/assets/tex/`. Guards are built from simple shapes in `site/game/guards.js`. To use a model you've made, load it with `site/src/glb-rig.js`.
-6. **The sounds.** They're stand-ins. Each one has a description in `sounds.json`. Edit those, set `ELEVENLABS_API_KEY` and run `just sounds`.
+5. **The look.** The stone, iron and wood are in `site/assets/tex/`. The guards are two of Artery's characters, in `site/assets/models/`. Make your own from a picture with `artery-figure make`, then name it in `loadFigures` in `site/game/guards.js`.
+6. **Blood and guts.** A head shot, or a last shot from close up, blows a guard to pieces. Players can turn it off in the settings. To start with it off, set `gore: false` near the top of `site/game/main.js`. To leave it out for good, also take its button out of `site/index.html` and delete the two `-pieces.glb` files.
+7. **The sounds.** They're stand-ins. Each one has a description in `sounds.json`. Edit those, set `ELEVENLABS_API_KEY` and run `just sounds`.
 
 Run `just test` after any of these. It plays the whole keep 8 times, from every checkpoint, and as somebody with a slow trigger finger.
 
@@ -27,7 +28,8 @@ Run `just test` after any of these. It plays the whole keep 8 times, from every 
 | `keep.js` | Rooms, lamps, guards, bandages and checkpoints |
 | `the-keep.js` | The level after `just level` has been over it. Don't edit this one |
 | `view.js` | The camera, the lights, shadows, marks on the walls and dust |
-| `world.js`, `guards.js`, `hands.js` | What's built: the keep, the guards, your hands and gun |
+| `world.js`, `hands.js` | What's built: the keep, your hands and gun |
+| `guards.js` | Loads the guards, and picks the move that fits what each one is doing |
 | `hud.js` | Health, rounds, the sight and the warnings at the edge of the screen |
 | `controls.js` | Keys, mouse, controller and touch buttons. Players can change the keys |
 | `sound.js` | Which sound goes with what, where it comes from and when the music gets tense |

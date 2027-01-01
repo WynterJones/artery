@@ -4,7 +4,7 @@
 // Each solid says what it stops: `move`, `sight` and `shot`. Its height decides the rest, so a low
 // table stops feet while eyes and a high throw go over it.
 
-import { WAYS, findDoors, pop, push } from './artery-routes.js?v=e0aac82e5a';
+import { WAYS, findDoors, pop, push } from './artery-routes.js?v=9a2c22ac11';
 
 export const LEVEL_SCHEMA = 'artery.level.v3';
 const BODY_HEIGHT = 1.8;
@@ -92,6 +92,15 @@ export class ArterySpace {
       if (v < r.lo || v > r.hi || u < r.c0 || u > r.c3) continue;
       const h = u < r.c1 ? r.base + r.rise * (u - r.c0) / (r.c1 - r.c0) : u <= r.c2 ? r.top : r.base + r.rise * (r.c3 - u) / (r.c3 - r.c2);
       if (h > best) best = h;
+    }
+    return best;
+  }
+
+  // The highest thing below `y` that something falling there would land on: the ground, a ramp or the top of a solid.
+  topAt(x, z, y = Infinity) {
+    let best = this.floorAt(x, z);
+    for (const s of this.solids) {
+      if (s.on && s.shot && s.top > best && s.top <= y + 0.02 && x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) best = s.top;
     }
     return best;
   }
@@ -212,21 +221,33 @@ export class ArterySpace {
 
   // The first thing a moving point or ball touches between two positions, or null.
   // `t` runs from 0 to 1. The normal is null when it starts inside the thing it hit.
-  sweep(from, to, { radius = 0, rule = 'shot' } = {}) {
-    let t = Infinity, solid = null, plane = null;
-    const test = (planes, owner) => {
-      const at = this._enter(planes, from, to, radius);
-      if (at < t) { t = at; solid = owner; plane = this._plane; }
-    };
-    test(this._ground, null);
-    for (const r of this.ramps) test(r.planes, null);
-    for (const s of this.solids) if (s.on && s[rule]) test(s.planes, s);
+  // `into` is an answer from before to write this one over, for something that asks many times a frame.
+  sweep(from, to, { radius = 0, rule = 'shot', into = null } = {}) {
+    let t = this._enter(this._ground, from, to, radius), solid = null, plane = t <= 1 ? this._plane : null;
+    for (const r of this.ramps) {
+      const at = this._enter(r.planes, from, to, radius);
+      if (at < t) { t = at; plane = this._plane; }
+    }
+    for (const s of this.solids) {
+      if (!s.on || !s[rule]) continue;
+      const at = this._enter(s.planes, from, to, radius);
+      if (at < t) { t = at; solid = s; plane = this._plane; }
+    }
     if (t > 1) return null;
-    return {
-      t, id: solid?.id ?? 'ground', material: solid?.material ?? 'ground',
-      x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t,
-      normal: plane && { x: plane[0], y: plane[1], z: plane[2] },
-    };
+    const hit = into || {};
+    hit.t = t;
+    hit.id = solid?.id ?? 'ground';
+    hit.material = solid?.material ?? 'ground';
+    hit.x = from.x + (to.x - from.x) * t;
+    hit.y = from.y + (to.y - from.y) * t;
+    hit.z = from.z + (to.z - from.z) * t;
+    if (plane) {
+      const n = hit.normal ||= { x: 0, y: 0, z: 0 };
+      n.x = plane[0];
+      n.y = plane[1];
+      n.z = plane[2];
+    } else hit.normal = null;
+    return hit;
   }
 
   // Can one point see another? Give both a height. Something you touch at the far end is still seen.

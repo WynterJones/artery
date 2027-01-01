@@ -125,6 +125,11 @@ test('a low table stops feet and keeps sight, and glass stops shots and keeps si
   assert.equal(s.clearWalk(a, b), false);
   assert.equal(s.blocked(13.6, 8.4), true);
   assert.equal(s.sweep({ ...a, y: 0.5 }, { ...b, y: 0.5 }).id, 'table');
+  // The same answer written over an old one, which comes back itself
+  const low = [{ ...a, y: 0.5 }, { ...b, y: 0.5 }], used = s.sweep(...low), down = [{ ...a, y: 3 }, { ...a, y: -3 }];
+  assert.equal(s.sweep(...down, { into: used }), used);
+  assert.deepEqual(used, s.sweep(...down));
+  assert.deepEqual(s.sweep(...low, { into: used }), s.sweep(...low));
   const inside = { x: 7, y: 1.5, z: 11 }, outside = { x: 9, y: 1.5, z: 11 };
   assert.equal(s.sight(inside, outside), true);
   assert.equal(s.sweep(inside, outside).id, 'window');
@@ -141,6 +146,19 @@ test('the door is one thing: closed for feet, eyes and shots, then open for all 
   assert.equal(s.sweep(a, b), null);
   assert.equal(s.findPath(a, b).length, 1);
   assert.throws(() => s.setSolid('dorr', true), /dorr/);
+});
+
+test('what falls lands on the highest thing under it', () => {
+  const solid = (id, more) => ({ id, minX: 0, maxX: 2, minZ: 0, maxZ: 1, floor: 0, top: 0.8, material: 'wood', move: true, sight: false, shot: true, camera: false, ...more });
+  const s = new ArterySpace({ ...read(CELLAR), solids: [solid('table'), solid('shelf', { minX: 1, floor: 1.8, top: 2 }), solid('fog', { minX: 3, maxX: 4, shot: false })] });
+  near(s.topAt(0.5, 0.5), 0.8);
+  near(s.topAt(1.5, 0.5), 2);
+  near(s.topAt(1.5, 0.5, 1.5), 0.8);
+  near(s.topAt(1.5, 0.5, 0.4), 0);
+  near(s.topAt(3.5, 0.5), 0);
+  near(s.topAt(2.5, 10), s.floorAt(2.5, 10));
+  s.setSolid('table', false);
+  near(s.topAt(0.5, 0.5), 0);
 });
 
 test('ground stops a shot, a ramp climbs from its foot and not from its side', () => {

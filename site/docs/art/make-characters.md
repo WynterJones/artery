@@ -44,6 +44,7 @@ Say what they wear in `-who` too. It decides what gets painted where the picture
 | `-build` | `fat`, `stocky`, `thin`, `muscular` or your own words | Whatever gets painted |
 | `-girth` | Width of the trunk, 0.7 to 1.6 | `1` |
 | `-belly` | How far the belly sticks out, 0.6 to 2 | `1` |
+| `-pieces` | Also writes what it [comes apart into](https://artery.wynter.ai/docs/characters/bursts/), as `NAME-pieces.glb` | Off |
 | `-body` | `person`, `animal`, `fish`, `beast`, `snake`, `crawler` or `chain` | `person` |
 
 We've only tried `person`. Ask for the moves you need and leave the rest out, because each one adds to the file.

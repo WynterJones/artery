@@ -9,7 +9,7 @@
 //      - Commander XP & 6-tier Military Rank ladder, persistent War Stars (`★`) currency, 4 multi-tier Armory
 //        Tech Upgrades with deterministic gameplay modifiers, and 8 unlockable Campaign Commendation Medals.
 
-export { ArterySaveManager, SaveStatus, fnv1aHex } from './artery-save.js?v=e0aac82e5a';
+export { ArterySaveManager, SaveStatus, fnv1aHex } from './artery-save.js?v=9a2c22ac11';
 
 export const ARTERY_DEFAULT_PROFILES = [
   // ---- 4 Voiced Tactical Commanders ----
