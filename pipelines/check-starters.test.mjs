@@ -17,9 +17,9 @@ const init = (dir, ...more) => run(tool, ['init', '--sdk', join(root, 'sdk'), '-
 const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
 
 for (const [kind, flags, needs] of [
-  ['plain', [], ['site/index.html', 'justfile', 'site/src/index.js']],
-  ['2D', ['--2d'], ['README.md', 'site/game/game.js', 'site/src/artery-light2d.js', 'site/src/sfx-sprites.js', 'test/playtest.json']],
-  ['first-person', ['--fps'], ['README.md', 'site/game/game.js', 'site/vendor/three.js', 'site/assets/tex/stone.jpg', 'level/the-keep.level.json', 'test/playtest.json']],
+  ['plain', [], ['site/index.html', 'justfile', 'artery.json', 'site/src/index.js']],
+  ['2D', ['--2d'], ['README.md', 'artery.json', 'site/game/game.js', 'site/src/artery-engine2d.js', 'site/src/sfx-sprites.js', 'test/playtest.json']],
+  ['first-person', ['--3d'], ['README.md', 'artery.json', 'site/game/game.js', 'site/src/artery-engine3d.js', 'site/src/vendor/three.js', 'site/src/vendor/three-LICENSE', 'site/assets/tex/stone.jpg', 'level/the-keep.level.json', 'test/playtest.json']],
 ]) {
   test(`a new ${kind} game is complete, and its own tests pass`, async () => {
     const dir = join(box, kind);
@@ -56,7 +56,7 @@ test('a folder with something in it is left alone', async () => {
 test('a game made far from Artery is told how to find it, and one next door is not', async () => {
   const far = await init(join(box, 'far'), '--2d');
   assert.match(far.stdout, /ARTERY_ROOT=/);
-  const near = join(root, '.starter-near');
+  const near = mkdtempSync(join(root, '.starter-near-'));
   try { assert.doesNotMatch((await init(near, '--2d')).stdout, /ARTERY_ROOT=/); } finally { rmSync(near, { recursive: true, force: true }); }
 });
 

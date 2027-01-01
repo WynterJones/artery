@@ -27,7 +27,7 @@ The same Blood code builds two ways: `artery.wasm` for browsers and `artery` for
 
 ## The SDK
 
-The SDK is plain JavaScript modules with no bundler. The [module list](https://artery.wynter.ai/docs/reference/sdk-modules/) says what each one does. The 2D stage, input, saves and [game feel](https://artery.wynter.ai/docs/gameplay/juice/) all work without the WebAssembly core.
+The SDK is plain JavaScript modules with no bundler. The [module list](https://artery.wynter.ai/docs/reference/sdk-modules/) says what each one does. Two of them are [the engines](https://artery.wynter.ai/docs/start/engines/), and every game draws with one. The 2D engine, input, saves and [game feel](https://artery.wynter.ai/docs/gameplay/juice/) all work without the WebAssembly core.
 
 ## The usual frame
 

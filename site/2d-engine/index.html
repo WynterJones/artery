@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2D game engine with lights, shadows and water | Artery</title>
+  <meta name="description" content="Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/2d-engine/" />
+  <link rel="alternate" type="text/markdown" href="/2d-engine.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="2D game engine with lights, shadows and water | Artery" />
+  <meta property="og:description" content="Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page." />
+  <meta property="og:url" content="https://artery.wynter.ai/2d-engine/" />
+  <meta property="og:image" content="https://artery.wynter.ai/img/engine/2d-engine-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="2D game engine with lights, shadows and water | Artery" />
+  <meta name="twitter:description" content="Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/img/engine/2d-engine-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-2385259a6d.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"A 2D game engine that lights your pixel art","description":"Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.","url":"https://artery.wynter.ai/2d-engine/","image":"https://artery.wynter.ai/img/engine/2d-engine-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"2D engine","item":"https://artery.wynter.ai/2d-engine/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is it only for pixel art?","acceptedAnswer":{"@type":"Answer","text":"No. Set pixel: false for smooth, painted pictures."}},{"@type":"Question","name":"Can it do a game seen from above?","acceptedAnswer":{"@type":"Answer","text":"Yes. Turn off the camera that looks ahead and use the same lamps, particles and levels. It doesn't draw isometric floors yet."}},{"@type":"Question","name":"What does a player need?","acceptedAnswer":{"@type":"Answer","text":"A browser with WebGL2, which every current one has. There's nothing to install."}},{"@type":"Question","name":"Does it use the 3D engine?","acceptedAnswer":{"@type":"Answer","text":"No. It has its own small renderer, so a 2D game never downloads Three.js."}}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/" aria-current="page">2D Engine</a></li>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/" aria-current="page">2D Engine</a></li>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+<div class="kit">
+<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<div class="kit-top"><h1 id="kit-h1" class="hero-title">A 2D game engine that lights your pixel art</h1><p class="lead">Draw flat pictures and hang a lamp. Walls block the light, water reflects the room and bright things glow. Move over the picture to carry a lantern through it.</p>
+<div class="hero-cta-row"><a class="btn btn-primary" href="/play/side-scroller/">Play Night Lamp</a><a class="btn btn-ghost" href="/docs/render/2d-engine/">Read the guide</a></div></div>
+<div class="demo" data-demo="engine2d" data-state="idle">
+  <div class="demo-stage">
+    <canvas tabindex="0" role="img" aria-label="The 2D engine, live. A pixel art hero plays through a yard and a flooded cellar"></canvas>
+    <img class="demo-poster" src="/img/engine/2d-engine.webp" srcset="/img/engine/2d-engine-720.webp 720w, /img/engine/2d-engine.webp 1280w" sizes="(max-width: 960px) 94vw, 840px" alt="A small pixel art hero in a yard at night, with a lit brazier, a tree and the moon behind" width="1280" height="800" fetchpriority="high" decoding="async" />
+    <div class="demo-go"><button type="button" class="btn btn-primary" data-start>Start the 2D demo</button><span>200 KB</span></div>
+  </div>
+  <div class="demo-side">
+    <div class="demo-controls">
+      <div class="demo-group" role="group" aria-label="Room"><span aria-hidden="true">Room</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="place" data-value="yard" aria-pressed="true">Yard</button><button type="button" class="btn btn-ghost btn-sm" data-do="place" data-value="cistern" aria-pressed="false">Cellar</button></div></div>
+      <div class="demo-group" role="group" aria-label="Light"><span aria-hidden="true">Light</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="time" data-value="night" aria-pressed="true">Moon</button><button type="button" class="btn btn-ghost btn-sm" data-do="time" data-value="dark" aria-pressed="false">Dark</button><button type="button" class="btn btn-ghost btn-sm" data-do="time" data-value="dusk" aria-pressed="false">Dusk</button></div></div>
+      <div class="demo-group demo-switches" role="group" aria-label="Switches"><span aria-hidden="true">Switches</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="lamps" aria-pressed="true">Lamps</button><button type="button" class="btn btn-ghost btn-sm" data-do="shadows" aria-pressed="true">Shadows</button><button type="button" class="btn btn-ghost btn-sm" data-do="glow" aria-pressed="true">Glow</button><button type="button" class="btn btn-ghost btn-sm" data-do="rain" aria-pressed="true">Rain</button><button type="button" class="btn btn-ghost btn-sm" data-do="water" aria-pressed="true">Water</button></div></div>
+      <div class="demo-presses"><button type="button" class="btn btn-ghost btn-sm demo-do" data-do="again">Start over</button></div>
+    </div>
+    <p class="demo-say" data-say role="status">Move over the picture to carry a lamp. Press for a blast.</p>
+  </div>
+</div><dl class="kit-facts"><div><dt>lamps on screen at once</dt><dd>32</dd></div><div><dt>of them casting shadows</dt><dd>16</dd></div><div><dt>particles, and you can ask for more</dt><dd>700</dd></div></dl></div></section>
+<section class="section-band alt kit-split" aria-labelledby="draw-from-back-to-front"><div class="wrap"><div class="kit-words"><h2 id="draw-from-back-to-front" class="section-title">Draw from back to front</h2><p>Your level, your pictures, your order. Everything between <code>begin</code> and <code>end</code> gets lit.</p>
+<p>The camera follows your hero, looks ahead of them and stops at the edges of the level.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>import { Engine2D } from './src/artery-engine2d.js';
+
+const engine = new Engine2D(canvas, { height: 180 });
+engine.enter({ tiles, water }, hero);
+engine.lamp({ x: 300, y: 80, radius: 120 });
+
+function frame(dt, alpha) {
+  engine.step(dt, hero, alpha);
+  if (!engine.begin()) return;
+  engine.strip('hills', 40, 0.3);
+  engine.stone('rock');
+  engine.put('hero', hero.x, hero.y, 24, 32);
+  engine.end();
+}</code></pre></div></div></section>
+<section class="section-band kit-plain" aria-labelledby="what-you-don-t-have-to-build"><div class="wrap"><div class="kit-words"><h2 id="what-you-don-t-have-to-build" class="section-title">What you don't have to build</h2></div><div class="kit-cards"><article class="card"><h3>Light and shadow</h3><p>Lamps, beams and flames that flicker. Shadows get softer further from whatever casts them, and lamps bring out the shading you painted.</p></article><article class="card"><h3>Water</h3><p>It mirrors what's above it and ripples. Puddles work too.</p></article><article class="card"><h3>Weather and particles</h3><p>Rain that splashes where it lands, embers, dust, smoke and sparks. They share one pool, so a big fight doesn't slow down.</p></article><article class="card"><h3>Levels from tiles</h3><p>Draw a level as rows of letters. You get solid ground, ledges, ladders and spikes, and the shadows come from the same walls.</p></article><article class="card"><h3>A hero who feels right</h3><p>A short grace after a ledge, a jump that remembers an early press, climbing and dashing.</p></article><article class="card"><h3>Weight</h3><p>A hit holds everything still for a moment, then shoves the camera. Sprites squash and stretch when they land.</p></article></div></div></section>
+<section class="section-band alt kit-split" aria-labelledby="it-works-with-a-game-you-ve-painted-already"><div class="wrap"><div class="kit-words"><h2 id="it-works-with-a-game-you-ve-painted-already" class="section-title">It works with a game you've painted already</h2><p>Some games draw everything on one canvas. Hand the engine the finished picture and it lights that.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>engine.step(dt);
+engine.show(painted, { x: 0, y: 0, w: 480, h: 270 });</code></pre></div></div></section>
+<section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Is it only for pixel art?</summary><p>No. Set <code>pixel: false</code> for smooth, painted pictures.</p></details><details><summary>Can it do a game seen from above?</summary><p>Yes. Turn off the camera that looks ahead and use the same lamps, particles and levels. It doesn't draw isometric floors yet.</p></details><details><summary>What does a player need?</summary><p>A browser with WebGL2, which every current one has. There's nothing to install.</p></details><details><summary>Does it use the 3D engine?</summary><p>No. It has its own small renderer, so a 2D game never downloads Three.js.</p></details></div></div></section>
+<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
+</div>
+<script type="module" src="/assets/demo/25f675a690/frame.js"></script>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Automated playtests for browser games | Artery</title>
+  <meta name="description" content="Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/features/automated-playtests/" />
+  <link rel="alternate" type="text/markdown" href="/features/automated-playtests.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Automated playtests for browser games | Artery" />
+  <meta property="og:description" content="Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it." />
+  <meta property="og:url" content="https://artery.wynter.ai/features/automated-playtests/" />
+  <meta property="og:image" content="https://artery.wynter.ai/img/engine/playtest-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Automated playtests for browser games | Artery" />
+  <meta name="twitter:description" content="Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/img/engine/playtest-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-2385259a6d.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"A tester that plays every branch of your game","description":"Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.","url":"https://artery.wynter.ai/features/automated-playtests/","image":"https://artery.wynter.ai/img/engine/playtest-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Tests that play your game","item":"https://artery.wynter.ai/features/automated-playtests/"}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+<div class="kit">
+<section class="kit-hero" aria-labelledby="kit-h1"><div class="wrap">
+<div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Tests that play your game</li></ol></nav><h1 id="kit-h1" class="hero-title">A tester that plays every branch of your game</h1><p class="lead">It opens your game in a real browser, presses the keys and takes every choice. When something breaks you get the step, the pictures and the shortest way to make it happen again.</p>
+<div class="hero-cta-row"><a class="btn btn-primary" href="/docs/ship/playtest/">Read the guide</a><a class="btn btn-ghost" href="/starters/">See the starters</a></div></div>
+<figure class="kit-picture"><img src="/img/engine/playtest.webp" srcset="/img/engine/playtest-720.webp 720w, /img/engine/playtest.webp 1280w" sizes="(max-width: 960px) 94vw, 620px" alt="Nine moments from automatic runs through Ember Keep, from the title to the way out" width="1280" height="800" fetchpriority="high" decoding="async" /><figcaption>Nine moments from automatic runs through Ember Keep.</figcaption></figure></div></section>
+<section class="section-band alt kit-split" aria-labelledby="write-it-the-way-you-d-say-it"><div class="wrap"><div class="kit-words"><h2 id="write-it-the-way-you-d-say-it" class="section-title">Write it the way you'd say it</h2><p>Hold a key, click, wait, check something, take a picture. Every choice gets its own fresh browser, so one branch can't spoil the next. A branch needs at least two pictures, so there's always a before and an after.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>{
+  &quot;goal&quot;: &quot;Can you read where the tank is going?&quot;,
+  &quot;sequence&quot;: [&quot;shot start&quot;, &quot;hold KeyW 1200&quot;, &quot;expect game.x &gt; 4&quot;, &quot;shot fork&quot;],
+  &quot;choices&quot;: {
+    &quot;take the bridge&quot;: [&quot;hold KeyD 900&quot;, &quot;expect game.onBridge&quot;],
+    &quot;take the tunnel&quot;: [&quot;hold KeyA 900&quot;, &quot;expect game.inTunnel&quot;]
+  }
+}</code></pre></div></div></section>
+<section class="section-band kit-plain" aria-labelledby="what-you-find-out"><div class="wrap"><div class="kit-words"><h2 id="what-you-find-out" class="section-title">What you find out</h2></div><div class="kit-cards"><article class="card"><h3>The shortest way to break it</h3><p>A failing run gets cut down to the fewest steps that still fail. That's usually the whole bug report.</p></article><article class="card"><h3>What got slower</h3><p>Frame times, deaths and anything else you count are compared with the last build you accepted. A worse number stops the run.</p></article><article class="card"><h3>What it looked like</h3><p>Pictures from every branch, including the last ones before it broke. Two identical pictures count as a failure, because nothing happened.</p></article></div></div></section>
+<section class="section-band alt kit-plain" aria-labelledby="it-can-t-tell-you-if-it-s-fun"><div class="wrap"><div class="kit-words"><h2 id="it-can-t-tell-you-if-it-s-fun" class="section-title">It can't tell you if it's fun</h2><p>It can't hear your sound or feel your controls, and it's never confused the way a new player is. Put the game in someone's hands too.</p>
+<p>The player runs from Artery's own folder and opens your game by its address. Both <a href="/starters/">starters</a> come with a player that finishes the whole game, so you've got something to build on from the first day.</p></div></div></section>
+<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/saves-and-replays/"><strong>Saves and replays</strong><span>Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
+</div>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>

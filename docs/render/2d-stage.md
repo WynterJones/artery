@@ -2,7 +2,7 @@
 title: The 2D stage
 summary: Draw layered scenes, sprites and a following camera in WebGL2.
 ---
-`ArteryStage2D` draws a scene in one batch per image. It doesn't own your loop or your rules, so call it from whatever you already have.
+`ArteryStage2D` draws a scene in one batch per image. In a game, use the one inside [the 2D engine](/docs/render/2d-engine/), as `engine.stage`.
 
 ```js
 import { ART, SCENES } from './data/art-kit.js';

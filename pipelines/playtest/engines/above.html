@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2D engine check: a room from above, and a painted canvas</title>
+<!-- The parts of Engine2D the side-scroller doesn't use: a camera with no lead, walls given as outlines,
+     a hero nobody follows, and with ?painted a game that paints its own canvas and has the engine light it. -->
+<style>html, body, canvas { margin: 0; width: 100%; height: 100%; display: block; overflow: hidden; background: #000 }</style>
+<canvas id="c" aria-label="A room seen from above with a lamp in it"></canvas>
+<script type="module">
+import { Engine2D } from '../../../sdk/artery-engine2d.js';
+
+const painted = new URLSearchParams(location.search).has('painted'), W = 640, H = 400;
+const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w, c.height = h; draw(c.getContext('2d')); return c; };
+const pillars = [[200, 120, 40, 40], [400, 240, 40, 40]];
+const floor = (g) => {
+  for (let y = 0; y < H; y += 20) for (let x = 0; x < W; x += 20) { g.fillStyle = (x + y) / 20 % 2 ? '#9a8f80' : '#8a8070'; g.fillRect(x, y, 20, 20); }
+  g.fillStyle = '#5a5f70';
+  for (const p of pillars) g.fillRect(...p);
+};
+const engine = new Engine2D(document.getElementById('c'), { lead: null, height: 180 });
+engine.addImage('floor', paint(W, H, floor));
+engine.addImage('hero', paint(16, 16, (g) => { g.fillStyle = '#3fbf7f'; g.arc(8, 8, 7, 0, 7); g.fill(); }));
+
+const room = window.ROOM = { engine, hero: { x: 300, y: 180 }, follow: true };
+const walls = pillars.flatMap(([x, y, w, h]) => [x, y, x + w, y, x + w, y, x + w, y + h, x + w, y + h, x, y + h, x, y + h, x, y]);
+engine.enter({ w: W, h: H, walls, ambient: [0.16, 0.18, 0.28] }, painted ? null : room.hero);
+room.lamp = engine.lamp({ x: 300, y: 180, radius: 220, color: [1, 0.8, 0.5], power: 1.3, z: 40 });
+
+const sheet = paint(W, H, floor), view = { x: 0, y: 0, w: W, h: H };
+let last = 0;
+const frame = (now) => {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  engine.tick(dt, painted ? null : room.hero);
+  engine.step(dt, painted || !room.follow ? null : room.hero);
+  if (painted) engine.show(sheet, view);
+  else if (engine.begin()) {
+    engine.put('floor', 0, 0, W, H);
+    const o = engine.cell(room.hero.x, room.hero.y, 16, 16);
+    o.oy = 0.5;
+    engine.draw('hero', o);
+    engine.end();
+  }
+  room.looked?.();
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+
+/** How bright a place in the world is on the screen, from 0 to 255. Read straight after a frame is drawn. */
+room.bright = (x, y) => new Promise((done) => {
+  room.looked = () => {
+    room.looked = null;
+    const { gl, stage } = engine, v = painted ? view : { x: stage.camera.x, y: stage.camera.y, w: stage.viewW, h: stage.viewH }, px = new Uint8Array(4 * 36);
+    gl.readPixels(Math.round((x - v.x) / v.w * gl.drawingBufferWidth) - 3, Math.round((1 - (y - v.y) / v.h) * gl.drawingBufferHeight) - 3, 6, 6, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    done(px.reduce((a, b, i) => a + (i % 4 < 3 ? b : 0), 0) / 108);
+  };
+});
+room.at = (x, y) => { room.hero.x = x, room.hero.y = y; };
+room.ready = true;
+</script>
+</html>

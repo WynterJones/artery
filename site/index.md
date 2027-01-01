@@ -29,7 +29,7 @@ Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-id
 
 ## What the SDK takes care of
 
-SDK 0.11.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--2d` to start with a running platformer.
+SDK 0.15.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--3d` to start with a first-person game that already plays, or `--2d` for a side-scroller.
 
 - [Crowds](https://artery.wynter.ai/docs/render/crowds/) of up to 256 animated characters. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1).
 - [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) put a real form on a surface in the 3D scene. [Try the terminal](https://artery.wynter.ai/studio/lab/html-panel/). Browsers without HTML-in-Canvas show it flat on top.
@@ -46,11 +46,27 @@ SDK 0.11.0 copies into your game with `artery-sdk init --dir ./my-game --slug my
 - [Frame health](https://artery.wynter.ai/docs/ship/frame-health/) counts slow frames and names what caused them.
 - [Desktop apps](https://artery.wynter.ai/docs/ship/desktop-apps/): `artery-standalone pack` makes a Mac app and a zip for Windows and Linux.
 
-## Games built with Artery
+## The two engines
 
-- [League of Light](https://leagueoflight.wynter.ai/) turns a Vegas slot machine into a way to deploy marines and tanks across a burning bridge.
-- [BLACKWARD](https://blackward.wynter.ai/) is a first-person police case. Follow the smell down to the cellar at 17 Bell Street and bring five suspects out alive.
-- [GangstaBricks](https://gangstabricks.wynter.ai/) is a 2D pixel-art street RPG. Run jobs for Sal on Mulberry Street and take all ten blocks.
-- [Dead Reckoning](https://deadreckoning.wynter.ai/) is turn-based tactics on a floating island. Read the red tiles, plan your moves and swing a wrecked sedan’s headlights to blind a wolf.
+Every new Artery game runs on one of these two.
+
+- [The 3D engine](https://artery.wynter.ai/3d-engine/), with a live demo. Walk a castle guard through a stone hall, swap the camera and put the lamps out.
+- [The 2D engine](https://artery.wynter.ai/2d-engine/), with a live demo. A pixel-art yard with rain, fire, water and a moon.
+- [All features](https://artery.wynter.ai/features/): [picture to 3D character](https://artery.wynter.ai/features/picture-to-3d-character/), [enemies that think](https://artery.wynter.ai/features/enemy-ai/), [light and shadow](https://artery.wynter.ai/features/light-and-shadow/), [breaking characters apart](https://artery.wynter.ai/features/break-characters-apart/), [art to game](https://artery.wynter.ai/features/art-to-game/), [automated playtests](https://artery.wynter.ai/features/automated-playtests/) and [saves and replays](https://artery.wynter.ai/features/saves-and-replays/).
+
+## Play now
+
+- [Ember Keep](https://artery.wynter.ai/play/first-person/) runs on the 3D engine. Get past the guards, take the key off the altar and get out through the gate.
+- [Night Lamp](https://artery.wynter.ai/play/side-scroller/) runs on the 2D engine. Light the fires across a rainy yard and the cistern under it.
+- [Build your own on either one](https://artery.wynter.ai/starters/).
+
+## Coming soon
+
+These four are moving onto the two engines.
+
+- League of Light turns a slot machine into a way to send marines and tanks across a burning bridge. Heading for the 3D engine.
+- BLACKWARD is a first-person police case. Follow the smell down to the cellar at 17 Bell Street. Heading for the 3D engine.
+- GangstaBricks is a 2D pixel-art street RPG. Run jobs for Sal and take all ten blocks. Heading for the 2D engine.
+- Dead Reckoning is turn-based tactics on a floating island. Plan your turn and shove a wolf off the edge. Heading for the 2D engine.
 
 Created by [Wynter Jones](https://wynter.ai)

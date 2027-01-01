@@ -323,14 +323,14 @@ export function byFeet(list) {
   return list;
 }
 
-/** Where the camera should look: ahead of the hero, and steady while they jump on the spot. */
+/** Where the camera should look: ahead of the hero, and steady while they jump on the spot. A hero whose `facing` isn't -1 or 1 stays in the middle. */
 export class ArteryCameraLead {
   constructor({ ahead = 40, drift = 1.8, band = 46, rise = 24 } = {}) {
     Object.assign(this, { ahead, drift, band, rise, x: 0, y: 0, _lead: 0, _floor: 0 });
   }
 
   snap(hero) {
-    this._lead = hero.facing * this.ahead;
+    this._lead = (+hero.facing || 0) * this.ahead;
     this._floor = hero.y;
     this.x = hero.x + this._lead;
     this.y = hero.y - this.rise;
@@ -340,7 +340,7 @@ export class ArteryCameraLead {
   /** Then `stage.follow(cam.x, cam.y, dt)`. */
   step(dt, hero) {
     const moving = Math.abs(hero.vx) > 30;
-    if (moving) this._lead += (hero.facing * this.ahead - this._lead) * (1 - Math.exp(-this.drift * dt));
+    if (moving) this._lead += ((+hero.facing || 0) * this.ahead - this._lead) * (1 - Math.exp(-this.drift * dt));
     if (hero.state === Move.Ground || hero.state === Move.Climb || hero.state === Move.Wall) this._floor = hero.y;
     // A long fall or a big climb takes the camera along before you land
     this._floor = clamp(this._floor, hero.y - this.band * 0.4, hero.y + this.band);

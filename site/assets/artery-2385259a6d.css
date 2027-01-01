@@ -1077,7 +1077,7 @@ p {
   color: var(--ink);
 }
 
-@media (max-width: 880px) {
+@media (max-width: 980px) {
   .nav-links,
   .nav-cta-mini {
     display: none;
@@ -1086,7 +1086,9 @@ p {
   .menu-btn {
     display: inline-flex;
   }
+}
 
+@media (max-width: 880px) {
   .brand-sticker {
     width: 158px;
   }
@@ -1687,6 +1689,34 @@ p {
   color: var(--cta-bright);
 }
 
+.game-status.is-soon {
+  align-self: flex-start;
+  background: var(--card-elev);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.soon-title {
+  margin: clamp(36px, 4vw, 52px) 0 18px;
+  font-size: 1.5rem;
+}
+
+.soon-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.proof-thumb {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  background: #07090b;
+}
+
+.proof-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .game-actions-row {
   margin-top: auto;
   padding-top: 8px;
@@ -1911,8 +1941,6 @@ p {
 }
 
 @media (max-width: 980px) {
-  .home .nav-links, .home .nav-cta-mini { display: none; }
-  .home .menu-btn { display: inline-flex; }
   .home .wrap { width: min(700px, calc(100% - 40px)); }
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .hero-copy {
@@ -1924,6 +1952,7 @@ p {
   .stage-shell { grid-area: auto; }
   .home :is(.games-grid, .proof-grid, .slice-grid, .p2-grid) { grid-template-columns: minmax(0, 1fr); }
   .home .slice-grid > .proof-card { grid-column: auto; }
+  .home .soon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sdk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-cta-row, .builder-actions { justify-content: center; }
   .hero-proof-strip { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1958,7 +1987,7 @@ p {
   .p2-pad { grid-template-columns: 1fr 1fr 1.4fr; }
   .p2-keys { display: none; }
   .p2-pad .btn { min-height: 52px; }
-  .p2-trio, .sdk-list { grid-template-columns: minmax(0, 1fr); }
+  .p2-trio, .sdk-list, .home .soon-grid { grid-template-columns: minmax(0, 1fr); }
   .centered-head { margin-bottom: 24px; }
   .proof-body { padding: 16px; }
   .tab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1971,4 +2000,457 @@ p {
 @media (max-width: 359px) {
   .stage-shell .btn, #stage-launch-btn { font-size: .72rem; }
   .hero-cta-row .btn { padding-inline: 10px; font-size: .8rem; }
+}
+/* The engine and feature pages, made from pages/*.md. */
+.kit-hero {
+  padding: 36px 0 52px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kit-top {
+  display: grid;
+  gap: 14px;
+  max-width: 50rem;
+  margin-bottom: 28px;
+}
+
+.kit-top .hero-title {
+  text-wrap: balance;
+}
+
+.kit-top .lead {
+  max-width: 44rem;
+  text-wrap: pretty;
+}
+
+.kit-top .hero-cta-row {
+  justify-content: flex-start;
+  margin: 6px 0 0;
+}
+
+/* Heading on the left, the rest on the right, so the demo is on screen without scrolling. */
+@media (min-width: 961px) {
+  .has-demo .kit-top {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 10px 48px;
+    max-width: none;
+    margin-bottom: 24px;
+  }
+
+  .has-demo .docs-crumbs {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .has-demo .hero-title {
+    grid-row: span 2;
+  }
+}
+
+.kit :is(p, li, dd) a:not(.btn) {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+.kit .sdk-list a {
+  color: var(--muted);
+}
+
+/* The live demo: a picture that turns into the real thing when it's started. */
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: clip; /* not hidden, or the picture can't stay put on a phone */
+}
+
+.demo-stage {
+  position: relative;
+  background: #050607;
+}
+
+/* At least 16 by 10, and taller when the buttons beside it need the room. */
+.demo-stage::before {
+  content: "";
+  display: block;
+  padding-top: 62.5%;
+}
+
+.demo-stage :is(canvas, .demo-poster) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.demo-stage canvas {
+  display: block;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+
+.demo[data-demo="minds"] canvas {
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+
+.demo[data-demo="engine2d"] canvas {
+  cursor: crosshair;
+}
+
+.demo-stage canvas:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: -3px;
+}
+
+.demo-poster {
+  object-fit: cover;
+}
+
+.demo-go {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 48px 20px 20px;
+  background: linear-gradient(transparent, rgb(5 6 7 / 0.88));
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo[data-state="on"] :is(.demo-poster, .demo-go) {
+  display: none;
+}
+
+.demo-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+}
+
+.demo-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.demo:not([data-state="on"]) .demo-controls {
+  opacity: 0.55;
+}
+
+.demo-group > span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--subtle);
+  font-size: 0.82rem;
+}
+
+.demo-group > div,
+.demo-presses {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.demo-switches > div {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+}
+
+.demo-presses:empty {
+  display: none;
+}
+
+.demo-controls .btn {
+  min-height: 38px;
+  padding: 6px 4px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.demo-controls .btn[aria-pressed="true"] {
+  background: var(--cta);
+  border-color: var(--cta);
+  color: var(--cta-ink);
+}
+
+.demo-say {
+  margin: 0;
+  min-height: 4.5em;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.demo-moods {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.demo-moods > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  font-size: 0.9rem;
+}
+
+.demo-moods dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.demo-moods dd {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
+}
+
+.demo-moods dd:is([data-mood="curious"], [data-mood="search"]) {
+  color: #fcd34d;
+}
+
+.demo-moods dd:is([data-mood="fight"], [data-mood="flank"], [data-mood="attack"]) {
+  color: #fca5a5;
+}
+
+/* Numbers under the picture. */
+.kit-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 18px 28px;
+  margin: 28px 0 0;
+}
+
+.kit-facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.kit-facts dt {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.kit-facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Words, with a picture or some code beside them. */
+.kit-words {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  max-width: 46rem;
+  min-width: 0;
+}
+
+.kit-words .section-title {
+  text-wrap: balance;
+}
+
+.kit-words :is(p, ul, ol),
+.kit-answers :is(p, ul, ol),
+.kit-cards :is(p, ul, ol) {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+
+.kit-words :is(ul, ol) {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+}
+
+.kit-words strong {
+  color: var(--ink);
+}
+
+.kit-split > .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 28px 44px;
+  align-items: center;
+}
+
+.kit-side {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.kit-side .code-block,
+.kit-words .code-block {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.kit-picture {
+  margin: 0;
+}
+
+.kit-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+}
+
+.kit-picture figcaption {
+  margin-top: 8px;
+  color: var(--subtle);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.kit-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kit-cards:has(> :nth-child(2):last-child),
+.kit-cards:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kit-plain .kit-cards {
+  margin-top: 26px;
+}
+
+.kit-split .kit-cards {
+  grid-column: 1 / -1;
+}
+
+.kit-cards .card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 22px;
+}
+
+.kit-cards h3 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.kit-cards h3 + p a {
+  font-weight: 600;
+}
+
+.kit-answers {
+  display: grid;
+  max-width: 50rem;
+  margin-top: 18px;
+}
+
+.kit-answers details {
+  border-bottom: 1px solid var(--line);
+}
+
+.kit-answers summary {
+  padding: 16px 0;
+  color: var(--ink);
+  font-size: 1.04rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kit-answers details > :not(summary) {
+  padding-bottom: 18px;
+}
+
+@media (max-width: 960px) {
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The picture stays on screen while you press the buttons under it. */
+  .demo[data-state="on"] .demo-stage {
+    position: sticky;
+    top: 68px;
+    z-index: 1;
+  }
+
+  .demo-side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .demo-controls .btn {
+    min-height: 44px;
+  }
+
+  .demo-say {
+    order: -1;
+    min-height: 3em;
+    margin: 0;
+  }
+
+  .kit-split > .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kit-cards,
+  .kit-cards:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .kit-hero {
+    padding: 28px 0 36px;
+  }
+
+  .demo-stage::before {
+    padding-top: 80%;
+  }
+
+  .demo-go {
+    justify-content: center;
+    padding: 40px 14px 16px;
+  }
+
+  .demo-side {
+    padding: 16px;
+  }
+
+
+  .kit-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kit-facts:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .kit-cards,
+  .kit-cards:has(> :nth-child(2):last-child),
+  .kit-cards:has(> :nth-child(4):last-child),
+  .kit .sdk-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

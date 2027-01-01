@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.14.0",
+  "engineVersion": "0.15.0",
   "modules": {
     "artery-2d.js": "6ccd3dd27cf3",
     "artery-actions.js": "f9dc7d9006c2",
@@ -13,6 +13,8 @@
     "artery-cull.js": "2d703e427fd6",
     "artery-dialogue.js": "3555cf0fcfcb",
     "artery-ear.js": "b8dd4e4b63e5",
+    "artery-engine2d.js": "3e74748b94d2",
+    "artery-engine3d.js": "27d9baa903a8",
     "artery-figure.js": "c99f00befa37",
     "artery-foes2d.js": "224d74854806",
     "artery-fps.js": "7b2c857e1826",
@@ -26,8 +28,8 @@
     "artery-light2d.js": "35d6b746a6e9",
     "artery-loader.js": "37254950ef07",
     "artery-loops.js": "d591e41968b6",
-    "artery-mind.js": "2940bfd250b2",
-    "artery-move2d.js": "2014bb806147",
+    "artery-mind.js": "820dba24fde7",
+    "artery-move2d.js": "8bb51df714c1",
     "artery-music.js": "01c3ef39f2ba",
     "artery-net.js": "1c8ab10f0d0c",
     "artery-perf.js": "5196c4f7e94f",
@@ -50,6 +52,8 @@
     "cards/wynter-wide-5d4daa5896.webp": "5d4daa5896d6",
     "glb-rig.js": "7c1aa4f89249",
     "howler.js": "b5962c6ae174",
-    "index.js": "0e4ca38911df"
+    "index.js": "fe9651afa927",
+    "vendor/three-LICENSE": "852e0e869916",
+    "vendor/three.js": "3e690ac7d180"
   }
 }

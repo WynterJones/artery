@@ -27,7 +27,7 @@ Run `just test` after any of these. It plays the whole keep 8 times, from every 
 | `game.js` | The rules, and nothing else. No screen, so tests can run it |
 | `keep.js` | Rooms, lamps, guards, bandages and checkpoints |
 | `the-keep.js` | The level after `just level` has been over it. Don't edit this one |
-| `view.js` | The camera, the lights, shadows, marks on the walls and dust |
+| `view.js` | What you see, drawn by [Artery's 3D engine](https://artery.wynter.ai/docs/render/3d-engine/). How dark, how foggy and how sharp it looks is set at the top |
 | `world.js`, `hands.js` | What's built: the keep, your hands and gun |
 | `guards.js` | Loads the guards, and picks the move that fits what each one is doing |
 | `hud.js` | Health, rounds, the sight and the warnings at the edge of the screen |
@@ -37,7 +37,7 @@ Run `just test` after any of these. It plays the whole keep 8 times, from every 
 | `autoplay.js` | Plays by itself, in the tests |
 | `menu.js`, `lettering.js`, `style.css` | The title, pause, settings and ending screens |
 
-`site/src/` is Artery, plus files its tools write. `just sync-sdk` replaces them, so don't edit them. `site/vendor/three.js` draws the 3D. `core/`, `wasm/` and `cli/` hold a small set of rules in Blood. The game doesn't use them until you move something there.
+`site/src/` is Artery, plus files its tools write. `just sync-sdk` replaces them, so don't edit them. The engine in there, and Three.js under it, are the only things that draw this game, and `just verify` fails if that changes. [Here's why](https://artery.wynter.ai/docs/start/engines/). `core/`, `wasm/` and `cli/` hold a small set of rules in Blood. The game doesn't use them until you move something there.
 
 ## Before you ship
 

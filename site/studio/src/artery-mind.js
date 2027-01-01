@@ -10,7 +10,7 @@
 // Metres, +Y up, yaw zero faces -Z like artery-fps.js. It never reads a clock or Math.random, so the
 // same seed and the same input play the same fight.
 
-import { ArteryPursuer, Pursuit } from './artery-space.js?v=9a2c22ac11';
+import { ArteryPursuer, Pursuit } from './artery-space.js?v=fc40967c04';
 
 export const Mood = Object.freeze({
   CALM: 'calm', // hasn't noticed anything
@@ -194,6 +194,9 @@ export class ArteryMind {
     this.goal = null;
 
     this._home = { x: actor.x, z: actor.z, look: this.look };
+    this._beat = null; // posts they walk between
+    this._leg = 0;
+    this._leave = 0; // when to set off for the next post
     this._walk = new ArteryPursuer(squad.space, { radius: profile.radius, speed: profile.speed });
     this._glance = (squad.minds.length * 0.017) % LOOK_EVERY;
     this._eye = { x: 0, y: 0, z: 0 };
@@ -226,6 +229,16 @@ export class ArteryMind {
 
   get shaken() {
     return this.mood === Mood.HESITATE || this.mood === Mood.RETREAT;
+  }
+
+  // What they do when nothing's wrong: walk between these posts, round and round. `look` is the way they face
+  // there and `wait` the seconds they stay. One post moves them for good, two with the same spot make them look about.
+  patrol(posts) {
+    if (!posts?.length) throw new RangeError('patrol() needs at least one post');
+    this._beat = posts.map(({ x, z, look, wait = 2 }) => ({ x, z, look, wait }));
+    this._leg = 0;
+    this._leave = 0;
+    this._home = this._beat[0];
   }
 
   // The attack has gone off, so the turn is over. Until this, or until the turn runs out, they stay put.
@@ -387,9 +400,18 @@ export class ArteryMind {
     }
     // Once nudged aside by a friend, stay there. Only walk back from further off.
     this._back = gap(actor, home) > (this._back ? 0.3 : 0.3 + this.is.radius);
-    if (this._back) this.goal = home;
-    else return this._toward(home.look);
-    return null;
+    const beat = this._beat?.length > 1, { time } = this.squad;
+    if (beat && this._stuck) this._leave = time; // no way through, so try the next one
+    else if (this._back) this.goal = home, this._leave = 0;
+    else if (beat && !this._leave) this._leave = time + home.wait;
+    if (beat && this._leave && time >= this._leave) {
+      this._leg = (this._leg + 1) % this._beat.length;
+      this._home = this._beat[this._leg];
+      this._leave = 0;
+      this._stuck = false;
+      this._back = true;
+    }
+    return this._back ? null : this._toward(home.look ?? this.look);
   }
 
   // One mood, one job. Returns something to face, or nothing to keep the usual.

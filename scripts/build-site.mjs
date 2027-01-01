@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDocs } from './build-docs.mjs';
+import { buildPages, menu } from './build-pages.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -37,7 +38,7 @@ function sha10(buf) {
 }
 
 // The shared sheet includes narrow-screen overrides for the reference cards.
-const cssBuf = Buffer.concat(['artery-docs.css', 'artery.css', 'artery-home.css']
+const cssBuf = Buffer.concat(['artery-docs.css', 'artery.css', 'artery-home.css', 'artery-pages.css']
   .map(name => fs.readFileSync(path.join(siteDir, 'src', name))));
 const jsBuf = fs.readFileSync(path.join(siteDir, 'src', 'artery.js'));
 const cssHash = sha10(cssBuf);
@@ -60,6 +61,15 @@ fs.rmSync(pierDir, { recursive: true, force: true });
 fs.cpSync(path.join(pierSrc, 'kit'), pierDir, { recursive: true });
 fs.mkdirSync(path.join(pierDir, pierHash));
 for (const m of pierModules) fs.writeFileSync(path.join(pierDir, pierHash, m.name), m.body);
+
+// The live demos on the engine pages. They import the starters' own files, so only these few are copied.
+const demoSrc = path.join(rootDir, 'pages', 'demos');
+const demoDir = path.join(assetsDir, 'demo');
+const demoModules = fs.readdirSync(demoSrc).filter((name) => name.endsWith('.js')).sort();
+const demoHash = sha10(Buffer.concat(demoModules.map((name) => fs.readFileSync(path.join(demoSrc, name)))));
+fs.rmSync(demoDir, { recursive: true, force: true });
+fs.mkdirSync(path.join(demoDir, demoHash), { recursive: true });
+for (const name of demoModules) fs.copyFileSync(path.join(demoSrc, name), path.join(demoDir, demoHash, name));
 
 // The two starters, made the same way anyone else makes one, so what people play is what they get.
 const PLAY = [
@@ -95,14 +105,16 @@ const htmlRelPaths = [
   'index.html',
   '404.html',
   ...buildDocs(rootDir),
+  ...buildPages(rootDir),
   'terms/index.html',
   'privacy/index.html',
 ];
 
 for (const rel of htmlRelPaths) {
   const full = path.join(siteDir, rel);
-  let html = fs.readFileSync(full, 'utf8');
+  let html = menu(fs.readFileSync(full, 'utf8'), rel);
   html = html
+    .replace(/__DEMO__/g, demoHash)
     .replace(/__ARTERY_CSS__|\/assets\/artery-[0-9a-f]+\.css/g, `/assets/${cssName}`)
     .replace(/\/assets\/pier\/[0-9a-f]+\/pier-walk\.js/g, `/assets/pier/${pierHash}/pier-walk.js`)
     .replace(/__ARTERY_JS__|\/assets\/artery-[0-9a-f]+\.js/g, `/assets/${jsName}`);

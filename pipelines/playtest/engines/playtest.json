@@ -1,0 +1,30 @@
+{
+  "goal": "These are plain test rooms, not a game. Do the shadows fall away from the light? Is the marine in front of the camera, with no wall in between?",
+  "setup": ["expect YARD.ready", "wait 400"],
+  "sequence": [
+    "shot day",
+    "expect YARD.bright(0.63, 0.75) > YARD.bright(0.64, 0.57) + 40",
+    "eval YARD.put({ pace: 1.6 })", "wait 900", "expect YARD.z < -1", "expect Math.abs(YARD.engine.camera.position.z - YARD.z) > 3", "shot walking"
+  ],
+  "choices": {
+    "a wall pulls the camera in": [
+      "eval YARD.put({ z: 11 })", "wait 300", "expect YARD.engine.camera.position.z < 12", "expect YARD.engine.camera.position.z > 11", "shot wall",
+      "eval YARD.put({ z: 0 })", "wait 2500", "expect YARD.engine.camera.position.z > 3.5", "shot clear"
+    ],
+    "a fixed camera": ["shot following", "eval YARD.put({ camera: 'watch', x: -2, yaw: 2 })", "wait 200", "expect Math.abs(YARD.engine.camera.position.x + 9) < 0.01", "shot fixed"],
+    "a lens of the game's own": ["shot plain", "eval YARD.lens(true)", "eval YARD.put({ yaw: 1 })", "wait 200", "shot lens", "expect YARD.opened > 2 && YARD.opened - YARD.closed === 0", "eval YARD.lens(false)"],
+    "a torch in somebody's hand": [
+      "shot day", "goto /pipelines/playtest/engines/yard.html?night", "expect YARD.ready", "eval YARD.put({ x: 3.5, z: 1 })", "wait 400", "shot torch",
+      "expect YARD.bright(0.495, 0.52) > YARD.bright(0.9, 0.52) + 60"
+    ],
+    "a room from above": [
+      "goto /pipelines/playtest/engines/above.html", "expect ROOM.ready", "wait 300", "shot above",
+      "expect await ROOM.bright(300, 150) > await ROOM.bright(170, 106) + 80",
+      "eval ROOM.at(560, 330)", "wait 900", "expect ROOM.engine.stage.camera.x > 300", "shot corner"
+    ],
+    "a canvas the game painted": [
+      "shot day", "goto /pipelines/playtest/engines/above.html?painted", "expect ROOM.ready", "wait 300", "shot painted",
+      "expect await ROOM.bright(300, 150) > await ROOM.bright(170, 106) + 80"
+    ]
+  }
+}

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Real-time lights and shadows for browser games | Artery</title>
+  <meta name="description" content="Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/features/light-and-shadow/" />
+  <link rel="alternate" type="text/markdown" href="/features/light-and-shadow.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Real-time lights and shadows for browser games | Artery" />
+  <meta property="og:description" content="Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page." />
+  <meta property="og:url" content="https://artery.wynter.ai/features/light-and-shadow/" />
+  <meta property="og:image" content="https://artery.wynter.ai/img/engine/light-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Real-time lights and shadows for browser games | Artery" />
+  <meta name="twitter:description" content="Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/img/engine/light-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-2385259a6d.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Light that walls really block","description":"Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.","url":"https://artery.wynter.ai/features/light-and-shadow/","image":"https://artery.wynter.ai/img/engine/light-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Light and shadow","item":"https://artery.wynter.ai/features/light-and-shadow/"}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+<div class="kit">
+<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Light and shadow</li></ol></nav><h1 id="kit-h1" class="hero-title">Light that walls really block</h1><p class="lead">Put out the lamps and there's only your torch. Turn on the torch and the guard's shadow runs down the hall. Hang a lamp and the engine does the rest.</p>
+<div class="hero-cta-row"><a class="btn btn-primary" href="/2d-engine/">See it in 2D</a><a class="btn btn-ghost" href="/docs/render/shadows/">Read the 3D guide</a></div></div>
+<div class="demo" data-demo="engine3d" data-state="idle">
+  <div class="demo-stage">
+    <canvas tabindex="0" role="application" aria-label="The 3D engine, live. A stone hall with a lamp, a torch and a character"></canvas>
+    <img class="demo-poster" src="/img/engine/light.webp" srcset="/img/engine/light-720.webp 720w, /img/engine/light.webp 1280w" sizes="(max-width: 960px) 94vw, 840px" alt="A knight swinging a fist under a lantern, with a hard shadow thrown across the stone floor" width="1280" height="800" fetchpriority="high" decoding="async" />
+    <div class="demo-go"><button type="button" class="btn btn-primary" data-start>Start the 3D demo</button><span>4 MB</span></div>
+  </div>
+  <div class="demo-side">
+    <div class="demo-controls">
+      <div class="demo-group" role="group" aria-label="Pixels"><span aria-hidden="true">Pixels</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="look" data-value="other" aria-pressed="true">Chunky</button><button type="button" class="btn btn-ghost btn-sm" data-do="look" data-value="sharp" aria-pressed="false">Sharp</button></div></div>
+      <div class="demo-group" role="group" aria-label="Camera"><span aria-hidden="true">Camera</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="eyes" aria-pressed="true">Eyes</button><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="chase" aria-pressed="false">Follow</button><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="watch" aria-pressed="false">Fixed</button></div></div>
+      <div class="demo-group" role="group" aria-label="Character"><span aria-hidden="true">Character</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="who" data-value="guard" aria-pressed="true">Guard</button><button type="button" class="btn btn-ghost btn-sm" data-do="who" data-value="knight" aria-pressed="false">Knight</button></div></div>
+      <div class="demo-group" role="group" aria-label="Move"><span aria-hidden="true">Move</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="idle" aria-pressed="true">Stand</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="walk" aria-pressed="false">Walk</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="jog" aria-pressed="false">Jog</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="act" aria-pressed="false">Attack</button></div></div>
+      <div class="demo-group demo-switches" role="group" aria-label="Switches"><span aria-hidden="true">Switches</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="torch" aria-pressed="true">Torch</button><button type="button" class="btn btn-ghost btn-sm" data-do="lamps" aria-pressed="true">Lamps</button></div></div>
+      <div class="demo-presses"></div>
+    </div>
+    <p class="demo-say" data-say role="status">Drag to look around. Arrow keys work too.</p>
+  </div>
+</div></div></section>
+<section class="section-band alt kit-plain" aria-labelledby="in-3d"><div class="wrap"><div class="kit-words"><h2 id="in-3d" class="section-title">In 3D</h2><p>Shadows are crisp where something touches the ground and get softer further away. They work on any material, and a cut-out texture like a chain or a grate keeps its shape.</p>
+<ul><li><strong>Lamps</strong> that hang still draw their walls once, then only the people who move</li><li><strong>A torch</strong> shines from a hand, so shadows don't hide behind whatever casts them</li><li><strong>Sun or moon</strong> for outside</li><li><strong>Square shadows</strong> if you want them to match pixel art</li></ul>
+<p>In our cellar test a torch, a bulb and four people ran at 60 frames a second on a Mac mini.</p></div></div></section>
+<section class="section-band kit-split" aria-labelledby="in-2d"><div class="wrap"><div class="kit-words"><h2 id="in-2d" class="section-title">In 2D</h2><p>Flat pictures get the same treatment. The walls of your level block the light, and lamps bring out the shading that's painted in.</p>
+<ul><li><strong>32 lamps</strong> on screen, 16 of them casting shadows</li><li><strong>Beams</strong> that flicker like a flame and point where you aim them</li><li><strong>Things that glow</strong>, like windows, eyes and embers</li><li><strong>Water</strong> that reflects what's above it</li><li><strong>Time of day</strong>, from one number</li></ul>
+<p><a href="/2d-engine/">Play with the switches</a> to see what each one does.</p></div><div class="kit-side"><figure class="kit-picture"><img src="/img/engine/2d-cellar.webp" srcset="/img/engine/2d-cellar-720.webp 720w, /img/engine/2d-cellar.webp 1280w" sizes="(max-width: 960px) 94vw, 620px" alt="A hero in a pixel art cellar with lanterns, hard shadows and water on the floor" width="1280" height="800" loading="lazy" decoding="async" /></figure></div></div></section>
+<section class="section-band alt kit-split" aria-labelledby="two-lines-for-a-lamp"><div class="wrap"><div class="kit-words"><h2 id="two-lines-for-a-lamp" class="section-title">Two lines for a lamp</h2><p>Change where it is, its color or how strong it is whenever you like. The shadows follow.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>// 3D
+const engine = new Engine3D(canvas, { lamps: [{ x: 2, y: 2.4, z: -5 }] });
+
+// 2D
+engine.lamp({ x: 300, y: 200, radius: 220, color: [1, 0.6, 0.25], flicker: 0.4 });</code></pre></div></div></section>
+<section class="section-band kit-plain" aria-labelledby="light-your-enemies-care-about"><div class="wrap"><div class="kit-words"><h2 id="light-your-enemies-care-about" class="section-title">Light your enemies care about</h2><p>Darkness isn't only a look. Tell <a href="/features/enemy-ai/">the guards</a> how lit the player is, and someone in the dark takes three times as long to notice.</p></div></div></section>
+<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/2d-engine/"><strong>2D engine</strong><span>Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li></ul></div></section>
+</div>
+<script type="module" src="/assets/demo/25f675a690/frame.js"></script>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>

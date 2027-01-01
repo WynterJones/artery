@@ -1,7 +1,7 @@
 // The three guards. Two figures come with Artery, and the scout is the first one in other clothes.
 // To use figures of your own, make them with `artery-figure` and change FILES and LOOKS.
 // docs/characters/figures.md says how. The game itself only needs `root`, `muzzle`, `materials` and `draw`.
-import * as T from '../vendor/three.js';
+import { T } from '../src/artery-engine3d.js';
 import { loadFigure } from '../src/artery-figure.js';
 import { State } from './game.js';
 import { KINDS } from './keep.js';

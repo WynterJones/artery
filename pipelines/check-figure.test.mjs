@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as T from '../starters/fps/site/vendor/three.js';
+import * as T from '../sdk/vendor/three.js';
 import { readFigure, Motion, along, loadFigure } from '../sdk/artery-figure.js';
 
 const turned = (degrees) => [0, 0, Math.sin((degrees * Math.PI) / 360), Math.cos((degrees * Math.PI) / 360)];

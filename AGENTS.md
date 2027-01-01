@@ -10,6 +10,7 @@ Uses **Farmwork v3** (`.mcp.json` → `farmwork mcp`), **Bleeds** (`.bleeds/`), 
 5. **Explicit state machines:** Avoid boolean flag explosions (`isLoading`/`isError`/`isSaving`) and loose status strings. Model lifecycles with native language types/enums and guarded transitions — no state-machine library required.
 6. **Verify before shipping:** Run `farmwork_gates` (lint, test, build, security), verify non-trivial diffs in a fresh read-only subagent, only parallelize strictly disjoint `lanes` (`farmwork://standards`), keep modules under 700 lines, preserve "why" comments, plant tangents in `_AUDIT/GARDEN.md`, and refresh `_AUDIT/FARMHOUSE.md` with `farmwork_audit`.
 7. **Wynter Analytics:** Any web app on `wynter.ai` / `*.wynter.ai` must include `<script defer data-domain="<host>,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>` in `<head>` (allowing `https://stats.wynter.ai` in CSP) and register `<host>` with `wynter-analytics add <host>`.
+8. **Two engines, no others:** Every game draws with `sdk/artery-engine3d.js` or `sdk/artery-engine2d.js`, named in its `artery.json`. Never write a renderer, camera rig or light setup inside a game, and never copy Studio's `renderer.js` into one. If an engine can't do something, add it to the engine so every game gets it. Start games with `artery-sdk init --3d` or `--2d`. `artery-sdk check` enforces this, and `just engines` tests both on `mini`.
 
 ## Commands (`generic`)
 - **Justfile:** `just --list` · `just check` · `just ready`

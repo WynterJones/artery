@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Enemy AI that sees, hears and gives up | Artery</title>
+  <meta name="description" content="Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/features/enemy-ai/" />
+  <link rel="alternate" type="text/markdown" href="/features/enemy-ai.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Enemy AI that sees, hears and gives up | Artery" />
+  <meta property="og:description" content="Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page." />
+  <meta property="og:url" content="https://artery.wynter.ai/features/enemy-ai/" />
+  <meta property="og:image" content="https://artery.wynter.ai/img/engine/enemy-ai-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Enemy AI that sees, hears and gives up | Artery" />
+  <meta name="twitter:description" content="Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/img/engine/enemy-ai-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-2385259a6d.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Enemies that see, hear and lose their nerve","description":"Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.","url":"https://artery.wynter.ai/features/enemy-ai/","image":"https://artery.wynter.ai/img/engine/enemy-ai-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Enemies that think","item":"https://artery.wynter.ai/features/enemy-ai/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does it use a language model?","acceptedAnswer":{"@type":"Answer","text":"No. It's ordinary game code that runs in the player's browser, with nothing sent anywhere."}},{"@type":"Question","name":"Does it work in 2D?","acceptedAnswer":{"@type":"Answer","text":"This one's for games with a floor plan, in 3D or seen from above. Side-scrollers have their own simpler guards, who notice, chase and warn before they strike."}},{"@type":"Question","name":"How do they find their way?","acceptedAnswer":{"@type":"Answer","text":"They read the same level your walls come from, so there's no second map to draw or keep up to date."}}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+<div class="kit">
+<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Enemies that think</li></ol></nav><h1 id="kit-h1" class="hero-title">Enemies that see, hear and lose their nerve</h1><p class="lead">Three guards, one door. The light in front of each one is what they can see. Get past them in the dark, or clap and watch who comes.</p>
+<div class="hero-cta-row"><a class="btn btn-primary" href="/play/first-person/">Meet them in first person</a><a class="btn btn-ghost" href="/docs/gameplay/enemies/">Read the guide</a></div></div>
+<div class="demo" data-demo="minds" data-state="idle">
+  <div class="demo-stage">
+    <canvas tabindex="0" role="application" aria-label="Three guards in a stone hall, seen from above. Each guard’s light shows what they can see. The way out is at the top"></canvas>
+    <img class="demo-poster" src="/img/engine/enemy-ai.webp" srcset="/img/engine/enemy-ai-720.webp 720w, /img/engine/enemy-ai.webp 1280w" sizes="(max-width: 960px) 94vw, 840px" alt="A stone hall from above. Guards stand with a cone of light showing what each one can see, and the player waits at the way in" width="1280" height="800" fetchpriority="high" decoding="async" />
+    <div class="demo-go"><button type="button" class="btn btn-primary" data-start>Sneak past them</button><span>200 KB</span></div>
+  </div>
+  <div class="demo-side">
+    <dl class="demo-moods"><div><dt>Gunner</dt><dd data-guard="gunner">At their post</dd></div><div><dt>Brute</dt><dd data-guard="brute">At their post</dd></div><div><dt>Scout</dt><dd data-guard="scout">At their post</dd></div></dl><div class="demo-controls">
+      
+      <div class="demo-group demo-switches" role="group" aria-label="Switches"><span aria-hidden="true">Switches</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="lit" aria-pressed="true">Lantern</button><button type="button" class="btn btn-ghost btn-sm" data-do="low" aria-pressed="false">Crouch</button></div></div>
+      <div class="demo-presses"><button type="button" class="btn btn-ghost btn-sm demo-do" data-do="noise">Clap</button><button type="button" class="btn btn-ghost btn-sm demo-do" data-do="order">Give up!</button><button type="button" class="btn btn-ghost btn-sm demo-do" data-do="again">Start over</button></div>
+    </div>
+    <p class="demo-say" data-say role="status">Get to the door at the top. Tap where you want to go, or use the arrow keys. Hold Shift to run.</p>
+  </div>
+</div></div></section>
+<section class="section-band alt kit-plain" aria-labelledby="what-s-going-on-in-their-heads"><div class="wrap"><div class="kit-words"><h2 id="what-s-going-on-in-their-heads" class="section-title">What's going on in their heads</h2></div><div class="kit-cards"><article class="card"><h3>They notice you slowly</h3><p>Close, lit and straight ahead takes a third of a second. Crouching halves how fast they notice, and in the dark it takes three times as long.</p></article><article class="card"><h3>They hear you</h3><p>A gunshot carries 60 meters and a run about 10. They come and look where the sound was.</p></article><article class="card"><h3>They look for you</h3><p>Lose them and they check the places you could have gone. After about 12 seconds they give up and go back.</p></article><article class="card"><h3>They take turns</h3><p>Only two attack at once, and the wait between attacks keeps changing. Someone behind you never starts on top of someone in front.</p></article><article class="card"><h3>They use the room</h3><p>Some hold their ground, some rush, some run for cover, and some come round by a way you can't see.</p></article><article class="card"><h3>They get scared</h3><p>Near misses, a friend falling and a gun pointed at them all wear them down. Order a frightened one to give up and they will.</p></article></div></div></section>
+<section class="section-band kit-split" aria-labelledby="three-lines-to-a-guard"><div class="wrap"><div class="kit-words"><h2 id="three-lines-to-a-guard" class="section-title">Three lines to a guard</h2><p>It moves the guard around your level. You read <code>mind.mood</code> and draw what you like: a lantern, a shout, a hand on a sword.</p>
+<p><code>tactic</code> and <code>nerve</code> are most of a personality. A brute with no fear and a lookout who folds at the first shot are the same code with two settings changed.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>const squad = new ArterySquad(space, { seed: 7, turns: 2 });
+const mind = squad.add(guard, { tactic: 'cover', nerve: 0.6 });
+
+squad.step(1 / 60, player);</code></pre></div></div></section>
+<section class="section-band alt kit-plain" aria-labelledby="the-same-fight-every-time-you-need-it"><div class="wrap"><div class="kit-words"><h2 id="the-same-fight-every-time-you-need-it" class="section-title">The same fight, every time you need it</h2><p>The guards never look at a clock or roll real dice. The same seed and the same button presses always play out the same way.</p>
+<p>So a <a href="/features/saves-and-replays/">replay</a> really is the match you played, and a <a href="/features/automated-playtests/">playtest</a> can walk into the same ambush a hundred times. Give each new attempt a fresh seed, and players can't learn it by heart.</p></div></div></section>
+<section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Does it use a language model?</summary><p>No. It's ordinary game code that runs in the player's browser, with nothing sent anywhere.</p></details><details><summary>Does it work in 2D?</summary><p>This one's for games with a floor plan, in 3D or seen from above. Side-scrollers have <a href="/docs/gameplay/2d-enemies/">their own simpler guards</a>, who notice, chase and warn before they strike.</p></details><details><summary>How do they find their way?</summary><p>They read the same level your walls come from, so there's no second map to draw or keep up to date.</p></details></div></div></section>
+<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/automated-playtests/"><strong>Tests that play your game</strong><span>Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.</span></a></li><li><a href="/features/saves-and-replays/"><strong>Saves and replays</strong><span>Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li></ul></div></section>
+</div>
+<script type="module" src="/assets/demo/25f675a690/frame.js"></script>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>

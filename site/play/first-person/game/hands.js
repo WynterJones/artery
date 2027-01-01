@@ -1,6 +1,6 @@
 // Your hands and pistol. They're drawn after the room, in a little scene of their own, so they never poke through a wall.
 // The SDK's pistolRig makes the gloves and moves everything. The pistol itself is a few boxes: swap in your own model here.
-import * as T from '../vendor/three.js';
+import { T } from '../src/artery-engine3d.js';
 import { pistolRig } from '../src/artery-viewmodel.js';
 
 // Only part metal. There's nothing in here to reflect, and a full metal would come out black

@@ -5,7 +5,6 @@
 ## Key URLs
 
 - [Overview & Games Showcase](https://artery.wynter.ai/)
-- [League of Light — Live PS2 3D Tactical Slot Auto-Battler](https://leagueoflight.wynter.ai/)
 - [Live 60 FPS 3D Engine Workbench (`Artery Studio`)](https://artery.wynter.ai/studio/)
 - [200-Unit Instanced Skinned Crowd Benchmark](https://artery.wynter.ai/studio/?crowd=1)
 - [Field Terminal Lab: a real HTML form drawn in the 3D scene](https://artery.wynter.ai/studio/lab/html-panel/)
@@ -15,12 +14,37 @@
 - [Terms of Use](https://artery.wynter.ai/terms/)
 - [Privacy Policy](https://artery.wynter.ai/privacy/)
 
-## Games Built & In Production on Artery
+## The Two Engines and Their Features
 
-1. **League of Light (Live — https://leagueoflight.wynter.ai/):** PS2 3D tactical slot auto-battler across a 3-stage voiced campaign (Sector 04 Overpass, Shattered Gorge Bailey Bridge Weld, Abyssal Citadel). Uses 9-clip Dual-Quaternion IK skinning, 8-shot 3D story cinema, 3-stem adaptive music, gamepad haptics, and 4-letter QR Co-Op rooms.
-2. **GangstaBricks (Live — https://gangstabricks.wynter.ai/):** 2D pixel-art street RPG and arcade campaign, drawn in WebGL2 with the Artery SDK for loading, saves and console chrome.
-3. **BLACKWARD (Live — https://blackward.wynter.ai/):** A first-person police case. Follow the smell down to the cellar at 17 Bell Street and bring five suspects out alive. It runs on the SDK's enemy squads, compiled level, shadows, fixed clock and replays.
-4. **Dead Reckoning (Live — https://deadreckoning.wynter.ai/):** Free turn-based tactics on an 8x8 floating island. Enemies show their attacks as red tiles, shoves send them off the edge and a wrecked sedan's headlights blind whatever stands in two lanes.
+Every new game is drawn by one of two engines, `Engine3D` or `Engine2D`. Nothing else is allowed to draw, so a fix reaches every game.
+
+<!-- pages -->
+- [3D engine](https://artery.wynter.ai/3d-engine.md): Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.
+- [2D engine](https://artery.wynter.ai/2d-engine.md): Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.
+- [Starters](https://artery.wynter.ai/starters.md): Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.
+- [Features](https://artery.wynter.ai/features.md): Two engines, enemies that think, real shadows, 3D characters from one picture, saves, replays and tests that play your game.
+- [3D characters from one picture](https://artery.wynter.ai/features/picture-to-3d-character.md): One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page.
+- [Enemies that think](https://artery.wynter.ai/features/enemy-ai.md): Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.
+- [Light and shadow](https://artery.wynter.ai/features/light-and-shadow.md): Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.
+- [Characters that come apart](https://artery.wynter.ai/features/break-characters-apart.md): A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page.
+- [Painted art to game screen](https://artery.wynter.ai/features/art-to-game.md): Paint the whole game screen, split it into layers, cut out the parts and build a real screen that matches. Here's how Artery does it.
+- [Tests that play your game](https://artery.wynter.ai/features/automated-playtests.md): Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.
+- [Saves and replays](https://artery.wynter.ai/features/saves-and-replays.md): Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.
+<!-- /pages -->
+
+## Playable Now
+
+1. **[Ember Keep](https://artery.wynter.ai/play/first-person/):** A first-person rescue on the 3D engine. It's also what `artery-sdk init --3d` gives you.
+2. **[Night Lamp](https://artery.wynter.ai/play/side-scroller/):** A lamplit platformer on the 2D engine. It's also what `artery-sdk init --2d` gives you.
+
+## Games Coming Soon
+
+These four still draw with older code of their own. They come back here once they’re rebuilt on one of the two engines.
+
+1. **BLACKWARD:** A first-person police case, for the 3D engine.
+2. **GangstaBricks:** A pixel art street RPG, for the 2D engine.
+3. **Dead Reckoning:** Turn-based tactics on a floating island, for the 2D engine.
+4. **League of Light:** Slot machine battles on a burning bridge, for the 3D engine.
 
 ## Engine Pipelines
 
@@ -34,7 +58,7 @@
 
 8. **Art to Game & 2D Stage (`artery-art` + `artery-2d.js`):** Paints a whole game screen, splits it into 3-6 aligned layers with Nano Banana 3, checks each against the painting, and packs hashed WebP with positions and depths. `ArteryStage2D` plays them with parallax, sprites and a camera. Live demo: https://artery.wynter.ai/#art-to-game
 
-9. **`@artery/sdk` 0.11.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, one compiled level for movement, sight, shots, cameras and routes, a first-person kit, enemies who see, hear, hide, take turns and lose their nerve, shadows and bullet marks for Three.js, a fixed 60 Hz clock, keyboard, gamepad and touch input with a map per kind of play, auto-saves that report a failed write, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
+9. **`@artery/sdk` 0.15.0:** WebGL2 crowds of up to 256 animated characters, real HTML panels in the 3D scene (HTML-in-Canvas, flat overlay elsewhere), genre loops for an action RPG, a first-person shooter and a side-scroller, a game-feel director, one compiled level for movement, sight, shots, cameras and routes, a first-person kit, enemies who see, hear, hide, take turns and lose their nerve, shadows and bullet marks for Three.js, a fixed 60 Hz clock, keyboard, gamepad and touch input with a map per kind of play, auto-saves that report a failed write, room codes, replays in a link, 3-stem adaptive music, a shimmer-free 16-bit look, a loading screen with title cards and an accidental-exit guard. Start a game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"` (add `--2d` for a running platformer) and make desktop apps with `artery-standalone pack`.
 
 ## Studio Deep-Link Query Parameters
 
@@ -68,6 +92,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 
 - [Set up Artery](https://artery.wynter.ai/docs/start/setup.md): Build the tools and check that the engine works on your machine.
 - [Start a new game](https://artery.wynter.ai/docs/start/new-game.md): One command gives you a workspace with the SDK, a build file and an art catalog.
+- [Pick an engine](https://artery.wynter.ai/docs/start/engines.md): Artery has one engine for 3D games and one for 2D games. Every game draws with one of them.
 - [How it fits together](https://artery.wynter.ai/docs/start/how-it-fits.md): Blood runs the rules, JavaScript draws and plays them, and offline tools make the files.
 - [Use Artery Studio](https://artery.wynter.ai/docs/start/studio.md): Try shaders, lights, effects, models and sounds on a running game.
 - [Link to a Studio view](https://artery.wynter.ai/docs/start/studio-links.md): Open Studio on an exact game, tab, shader, model or replay.
@@ -86,11 +111,13 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 
 ### Rendering
 
+- [The 2D engine](https://artery.wynter.ai/docs/render/2d-engine.md): A camera, light, shadows, particles and weather for games seen from the side or from above.
 - [The 2D stage](https://artery.wynter.ai/docs/render/2d-stage.md): Draw layered scenes, sprites and a following camera in WebGL2.
 - [2D levels](https://artery.wynter.ai/docs/render/2d-levels.md): Type a level as rows of text and get collision, shadows, sight and drawing from it.
 - [2D running and jumping](https://artery.wynter.ai/docs/render/2d-movement.md): A hero who runs, jumps, dashes and climbs, a walker for games seen from above, and a camera for both.
 - [Light and shadow in 2D](https://artery.wynter.ai/docs/render/2d-light.md): Lamps, shadows behind walls, glow, water and screen effects for a 2D game.
 - [2D effects](https://artery.wynter.ai/docs/render/2d-effects.md): Dust, sparks, fire, weather, afterimages and squash for a 2D game.
+- [The 3D engine](https://artery.wynter.ai/docs/render/3d-engine.md): A camera, lights, shadows and the marks a shot leaves, on top of Three.js.
 - [Screen looks and color grades](https://artery.wynter.ai/docs/render/shaders.md): Ten finished looks, five of them graded by a 3D color table from the core.
 - [Lighting setups](https://artery.wynter.ai/docs/render/lighting.md): Five starting points for sun, sky and fog.
 - [Shadows and bullet marks](https://artery.wynter.ai/docs/render/shadows.md): Cast shadows from a torch or a ceiling bulb in Three.js, and leave marks where shots land.
@@ -158,7 +185,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.14.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.15.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

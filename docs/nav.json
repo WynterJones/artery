@@ -1,7 +1,7 @@
 {
   "categories": [
     { "id": "start", "title": "Get Started", "summary": "Set up Artery, start a game and open Studio.", "groups": [
-      { "title": "First steps", "articles": ["setup", "new-game", "how-it-fits"] },
+      { "title": "First steps", "articles": ["setup", "new-game", "engines", "how-it-fits"] },
       { "title": "Artery Studio", "articles": ["studio", "studio-links"] }
     ] },
     { "id": "core", "title": "Engine Core", "summary": "The simulation, the WebAssembly build and particles.", "groups": [
@@ -10,8 +10,8 @@
       { "title": "Fire and smoke", "articles": ["particles", "particle-presets"] }
     ] },
     { "id": "render", "title": "Rendering", "summary": "2D games, 3D shaders, shadows, crowds and HTML panels.", "groups": [
-      { "title": "2D games", "articles": ["2d-stage", "2d-levels", "2d-movement", "2d-light", "2d-effects"] },
-      { "title": "3D scenes", "articles": ["shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
+      { "title": "2D games", "articles": ["2d-engine", "2d-stage", "2d-levels", "2d-movement", "2d-light", "2d-effects"] },
+      { "title": "3D scenes", "articles": ["3d-engine", "shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
     ] },
     { "id": "characters", "title": "Characters", "summary": "Load models, skin them and play animation clips.", "groups": [

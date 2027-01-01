@@ -1,8 +1,8 @@
 # SDK modules
 
-Version 0.14.0, with every file and what it gives you.
+Version 0.15.0, with every file and what it gives you.
 
-Import just the file you need. `index.js` exports everything except the first-person kit, shadows, bullet marks, ready-made characters, bodies coming apart, the 16-bit shader and Howler, but it also loads everything.
+Import just the file you need. `index.js` exports everything except the 3D engine, the first-person kit, shadows, bullet marks, ready-made characters, bodies coming apart, the 16-bit shader and Howler, but it also loads everything.
 
 | File | Main exports | Read more |
 | --- | --- | --- |
@@ -19,6 +19,8 @@ Import just the file you need. `index.js` exports everything except the first-pe
 | `artery-ear.js` | `placeSound`, also in `artery-audio.js` | [Sounds with a direction](https://artery.wynter.ai/docs/audio/sound-effects/#sounds-with-a-direction) |
 | `artery-foes2d.js` | `ArteryFoe2D`, `ArteryCrowd2D`, `FoeMood` | [2D enemies](https://artery.wynter.ai/docs/gameplay/2d-enemies/) |
 | `artery-fps.js` | `locomotion`, `firearm`, `threats` | [First person](https://artery.wynter.ai/docs/gameplay/first-person/) |
+| `artery-engine2d.js` | `Engine2D`, `LOOK_2D` | [The 2D engine](https://artery.wynter.ai/docs/render/2d-engine/) |
+| `artery-engine3d.js` | `Engine3D`, `LOOK_3D`, `T` | [The 3D engine](https://artery.wynter.ai/docs/render/3d-engine/) |
 | `artery-fx2d.js` | `ArteryFx2D`, `ArterySquash`, `FX_KINDS` | [2D effects](https://artery.wynter.ai/docs/render/2d-effects/) |
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-html-core.js` | `writeArteryPanelMvp`, `supportsHtmlInCanvas` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |

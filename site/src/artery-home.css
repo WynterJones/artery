@@ -567,6 +567,34 @@
   color: var(--cta-bright);
 }
 
+.game-status.is-soon {
+  align-self: flex-start;
+  background: var(--card-elev);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.soon-title {
+  margin: clamp(36px, 4vw, 52px) 0 18px;
+  font-size: 1.5rem;
+}
+
+.soon-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.proof-thumb {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  background: #07090b;
+}
+
+.proof-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .game-actions-row {
   margin-top: auto;
   padding-top: 8px;
@@ -791,8 +819,6 @@
 }
 
 @media (max-width: 980px) {
-  .home .nav-links, .home .nav-cta-mini { display: none; }
-  .home .menu-btn { display: inline-flex; }
   .home .wrap { width: min(700px, calc(100% - 40px)); }
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .hero-copy {
@@ -804,6 +830,7 @@
   .stage-shell { grid-area: auto; }
   .home :is(.games-grid, .proof-grid, .slice-grid, .p2-grid) { grid-template-columns: minmax(0, 1fr); }
   .home .slice-grid > .proof-card { grid-column: auto; }
+  .home .soon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sdk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-cta-row, .builder-actions { justify-content: center; }
   .hero-proof-strip { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -838,7 +865,7 @@
   .p2-pad { grid-template-columns: 1fr 1fr 1.4fr; }
   .p2-keys { display: none; }
   .p2-pad .btn { min-height: 52px; }
-  .p2-trio, .sdk-list { grid-template-columns: minmax(0, 1fr); }
+  .p2-trio, .sdk-list, .home .soon-grid { grid-template-columns: minmax(0, 1fr); }
   .centered-head { margin-bottom: 24px; }
   .proof-body { padding: 16px; }
   .tab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

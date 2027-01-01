@@ -9,18 +9,18 @@ artery-sdk init --dir ./my-game --slug my-game --title "My Game"
 ## Or start from a game that already works
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --fps
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --3d
 artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
 ```
 
-| | `--fps` | `--2d` |
+| | `--3d` | `--2d` |
 | --- | --- | --- |
 | The game | Get past the guards, take the key, get out | Light every fire, stay out of sight, reach the gate |
 | Enemies | Guards who hunt, hide, take turns and give up | Guards who notice, chase and warn before they strike |
 | Light | A flashlight and lanterns with shadows | Lanterns, moonlight, shadows, water and weather |
 | Controls | Mouse and keys, controller and touch | Keys, controller and touch |
 
-Play them first: [Ember Keep](https://artery.wynter.ai/play/first-person/) is `--fps` and [Night Lamp](https://artery.wynter.ai/play/side-scroller/) is `--2d`.
+Play them first: [Ember Keep](https://artery.wynter.ai/play/first-person/) is `--3d` and [Night Lamp](https://artery.wynter.ai/play/side-scroller/) is `--2d`.
 
 Both come with a title, pause and settings screen, keys players can change, checkpoints and saves, stand-in sounds and music that gets tense. They also come with tests that play the whole game to the end.
 
@@ -38,7 +38,8 @@ Add `--sdk` with the path to Artery's `sdk/` folder if the tool can't find it. T
 | `site/index.html` | The page your game runs on |
 | `site/src/` | The Artery SDK, copied in and checked by hash |
 | `site/game/main.js` | Plays the [title cards](https://artery.wynter.ai/docs/ship/boot-cards/) and starts your game |
-| `site/game/` | The game itself, with `--2d` or `--fps` |
+| `site/game/` | The game itself, with `--2d` or `--3d` |
+| `artery.json` | Which [engine](https://artery.wynter.ai/docs/start/engines/) draws it |
 | `site/assets/brand/cards/` | The title card art |
 | `_PLANS/game-art.json` | The [art catalog](https://artery.wynter.ai/docs/art/art-to-game/) |
 | `justfile` | `test`, `verify`, `sync-sdk`, `art` and `art-check` |
@@ -55,6 +56,8 @@ python3 -m http.server 4900 --directory site
 
 - **2D:** draw a level in `site/game/level.js`, then read [2D levels](https://artery.wynter.ai/docs/render/2d-levels/) and [light and shadow](https://artery.wynter.ai/docs/render/2d-light/).
 - **First person:** move the walls in `level/the-keep.level.json`, then read [the first-person kit](https://artery.wynter.ai/docs/gameplay/first-person/).
-- **Any other 3D game:** start empty and take the closest [genre loop](https://artery.wynter.ai/docs/gameplay/genre-loops/).
+- **Third person or a fixed camera:** start with `--3d`, add a hero, take out the first-person hands and use [`chase()` or `watch()`](https://artery.wynter.ai/docs/render/3d-engine/#the-camera) for the camera.
+- **Seen from above:** start with `--2d` and set [`lead: null`](https://artery.wynter.ai/docs/render/2d-engine/).
+- **Any other kind of game:** the [genre loops](https://artery.wynter.ai/docs/gameplay/genre-loops/) have rules you can build on.
 
-Leave the SDK files and the card art alone. Your next sync overwrites them.
+Leave the SDK files and the card art alone. Your next sync overwrites them. Don't write your own renderer either. [Here's why](https://artery.wynter.ai/docs/start/engines/).

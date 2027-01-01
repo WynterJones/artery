@@ -1,6 +1,6 @@
 // The keep you walk through, built from the same level the rules use, so a wall you see is a wall you hit.
 // Boxes come from the-keep.js. What they're made of, and everything you can't bump into, is in here.
-import * as T from '../vendor/three.js';
+import { T } from '../src/artery-engine3d.js';
 import { BANDAGES, DOORS, KEY, LAMPS, ROOMS } from './keep.js';
 import THE_KEEP from './the-keep.js';
 

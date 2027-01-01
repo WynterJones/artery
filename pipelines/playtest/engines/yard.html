@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D engine check: a yard in third person</title>
+<!-- The parts of Engine3D the first-person starter doesn't use: daylight, a camera that follows somebody,
+     a torch in somebody else's hand, a fixed camera and a lens. `just engines` plays playtest.json on it. -->
+<style>html, body, canvas { margin: 0; width: 100%; height: 100%; display: block; overflow: hidden; background: #000 }</style>
+<canvas id="c" aria-label="A walled yard with a marine in it"></canvas>
+<script type="module">
+import { Engine3D, T } from '../../../sdk/artery-engine3d.js';
+import { ArterySpace } from '../../../sdk/artery-space.js';
+import { loadFigure } from '../../../sdk/artery-figure.js';
+
+const night = new URLSearchParams(location.search).has('night');
+const wall = (id, minX, minZ, maxX, maxZ, top) => ({ id, minX, minZ, maxX, maxZ, floor: 0, top, material: 'stone', move: true, sight: true, shot: true });
+const solids = [wall('north', -12, -12.4, 12, -12, 3), wall('south', -12, 12, 12, 12.4, 3), wall('west', -12.4, -12, -12, 12, 3), wall('east', 12, -12, 12.4, 12, 3),
+  wall('post', -4, -5, -3, -4, 4), wall('crate', 3, -4, 4.2, -2.8, 1.2), wall('hut', 5, 2, 9, 7, 2.6)];
+const space = new ArterySpace({ schema: 'artery.level.v3', id: 'yard', grid: { origin: [-13, -13], cellSize: 0.5, cols: 52, rows: 52 }, cells: [], manifest: { boundsXZ: [-13, -13, 13, 13], ramps: [] }, groundY: 0, ramps: [], solids });
+
+const engine = new Engine3D(document.getElementById('c'), {
+  lines: 0, fog: night ? 0.03 : 0.006, far: 120, lit: 1, dust: 0,
+  background: night ? 0x05070f : 0x9fc4e6,
+  sky: night ? { top: 0x33406a, ground: 0x14121a, power: 0.5 } : { top: 0xbfd8ff, ground: 0x6a5a44, power: 1.3 },
+  sun: night ? null : { color: 0xfff0d0, power: 3, from: { x: 5, y: 8, z: 4 }, reach: 14 },
+  lamps: night ? [{ x: -3.5, y: 2.6, z: -3.7 }] : [],
+  chase: { far: 4, side: 0.5, room: 0.2 },
+});
+engine.space = space;
+
+const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x8a9a5a, roughness: 1 }));
+engine.add(ground, { casts: false });
+for (const s of solids) {
+  const size = [s.maxX - s.minX, s.top, s.maxZ - s.minZ];
+  const box = new T.Mesh(new T.BoxGeometry(...size), new T.MeshStandardMaterial({ color: s.id === 'crate' ? 0x9a6a34 : 0xa8a298, roughness: 0.9 }));
+  box.position.set((s.minX + s.maxX) / 2, s.top / 2, (s.minZ + s.maxZ) / 2);
+  engine.add(box);
+}
+const marine = (await loadFigure(T, '../../../studio/assets/models/figures/marine.glb')).make();
+engine.add(marine.root, { moving: true });
+
+const yard = window.YARD = { engine, marine, x: 0, z: 0, yaw: 0, pitch: -0.18, pace: 0, camera: 'chase', opened: 0, closed: 0, still: false };
+yard.put = (more) => { Object.assign(yard, more); };
+const resize = () => engine.resize();
+addEventListener('resize', resize);
+resize();
+let last = 0;
+const frame = (now) => {
+  const dt = yard.still ? 0 : Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  const fx = Math.sin(yard.yaw), fz = -Math.cos(yard.yaw);
+  yard.x += fx * yard.pace * dt, yard.z += fz * yard.pace * dt;
+  marine.root.position.set(yard.x, 0, yard.z);
+  marine.root.rotation.y = Math.PI - yard.yaw;
+  marine.play(yard.pace > 2 ? 'Jog_Fwd_Loop' : yard.pace ? 'Walk_Loop' : 'Idle_Loop');
+  marine.step(dt);
+  engine.step(dt);
+  if (yard.camera === 'chase') engine.chase(yard.x, 1.5, yard.z, yard.yaw, yard.pitch);
+  else engine.watch(-9, 7, 9, yard.x, 1, yard.z);
+  engine.beam(night);
+  engine.beamFrom(yard.x + fx * 0.3, 1.35, yard.z + fz * 0.3, yard.x + fx * 6, 0.8, yard.z + fz * 6);
+  engine.draw();
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+/** How bright the middle of the picture is, from 0 to 255, over a patch given in shares of the screen. */
+yard.bright = (x, y, w = 0.04, h = 0.04) => {
+  const { gl } = engine, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = [Math.ceil(w * W), Math.ceil(h * H)], px = new Uint8Array(n[0] * n[1] * 4);
+  engine.draw();
+  gl.readPixels(Math.floor((x - w / 2) * W), Math.floor((1 - y - h / 2) * H), ...n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
+  return sum / (px.length / 4) / 3;
+};
+/** A picture with everything drawn through a lens of its own, to see that the engine hands it over. */
+yard.lens = (on) => { engine.lens = on ? { open: () => yard.opened++, close: () => yard.closed++ } : null; };
+yard.ready = true;
+</script>
+</html>

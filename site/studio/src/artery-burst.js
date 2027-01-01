@@ -11,7 +11,7 @@
 // Everything is made once, and the oldest burst makes room for a new one. It only draws: nothing here
 // belongs in a save or a replay, and its chances are its own.
 
-import { loadFigure } from './artery-figure.js?v=9a2c22ac11';
+import { loadFigure } from './artery-figure.js?v=fc40967c04';
 
 const TICK = 1 / 120, FALL = 9.8, GRIP = 0.6;
 // Pieces of a body overlap while it stands, so their boxes start small and get to full size in this time

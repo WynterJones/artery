@@ -50,6 +50,17 @@ Only `turns` of them attack at once, and the wait between attacks changes so nob
 
 Crouching halves how fast they notice you. In the dark it takes them three times as long. Pass `lit` from 0 to 1.
 
+## Patrols
+
+```js
+mind.patrol([
+  { x: 4, z: -12, wait: 3 },
+  { x: 4, z: -20, look: 0, wait: 1 },   // look north for a second
+]);
+```
+
+They walk from post to post, round and round, and go back to it after a false alarm. With one post they stand there. Two posts in the same spot with a different `look` make a guard who keeps turning to check.
+
 ## Noise and nerve
 
 ```js

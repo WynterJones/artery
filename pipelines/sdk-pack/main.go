@@ -6,7 +6,7 @@
 //	artery-sdk sync  --sdk <artery/sdk> --target <game/site/src> [--target <studio/src> ...]
 //	artery-sdk check --sdk <artery/sdk> --target <game/site/src>
 //	Both also cover the title card art. --cards <dir> moves it, --only <a.js,b.js> narrows the modules.
-//	artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>" [--2d | --fps]
+//	artery-sdk init  --sdk <artery/sdk> --dir <new-game-dir> --slug <slug> --title "<Title>" [--2d | --3d]
 package main
 
 import (
@@ -68,6 +68,268 @@ type asset struct {
 	dst  string
 }
 
+// engineOf reads which engine a game draws with, from the artery.json in the game's folder, which is the
+// target or up to three folders above it, and never above the repo. A game from before the engines has none, and gets "".
+func engineOf(target string) (string, error) {
+	dir, err := filepath.Abs(target)
+	if err != nil {
+		return "", err
+	}
+	for i := 0; i < 4; i++ {
+		file := filepath.Join(dir, "artery.json")
+		b, err := os.ReadFile(file)
+		if errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+				return "", nil
+			}
+			dir = filepath.Dir(dir)
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		var game struct {
+			Engine string `json:"engine"`
+		}
+		if err := json.Unmarshal(b, &game); err != nil {
+			return "", fmt.Errorf("%s: %v", file, err)
+		}
+		if game.Engine != "2d" && game.Engine != "3d" && game.Engine != "none" {
+			return "", fmt.Errorf("%s: engine is %q, and it has to be \"2d\", \"3d\" or \"none\"", file, game.Engine)
+		}
+		return game.Engine, nil
+	}
+	return "", nil
+}
+
+var (
+	contexts = regexp.MustCompile("getContext['\"`]?\\]?\\s*(?:\\?\\.)?\\s*\\(\\s*([^,)]*)")
+	painting = regexp.MustCompile("^(?:['\"`](?:2d|bitmaprenderer)['\"`])?$") // nothing at all is somebody else's getContext
+	renderer = regexp.MustCompile(`\bWebGL1?Renderer\b|\bWebGPURenderer\b|\bnavigator\s*\.\s*gpu\b|\bnew\s+(?:\w+\.)*Artery(?:Stage|Light)2D\b|\bnew\s+(?:PIXI|BABYLON|Phaser|pc)\.\w+`)
+	imports  = regexp.MustCompile("\\b(?:from|import)\\s*\\(?\\s*['\"`]([^'\"`\\n]+)['\"`]")
+	quoted   = regexp.MustCompile(`"([^"\n]+)"`)
+	scripts  = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script`)
+	source   = regexp.MustCompile("(?i)\\bsrc\\s*=\\s*[\"']?([^\"'\\s>]+)")
+	// Another engine, by package name or in an address. A copy in the game's own folder is read like any other file
+	strangers = regexp.MustCompile(`(?i)(?:^|[/@])(?:three|pixi(?:\.js)?|pixijs|babylonjs|phaser|playcanvas|kaplay|kaboom|excalibur)(?:[/@.]|$)`)
+	engines   = map[string]*regexp.Regexp{
+		"3d": regexp.MustCompile(`\b(?:new|extends)\s+(?:\w+\.)*Engine3D\b|\bEngine3D\s+as\s+\w`),
+		"2d": regexp.MustCompile(`\b(?:new|extends)\s+(?:\w+\.)*Engine2D\b|\bEngine2D\s+as\s+\w`),
+	}
+)
+
+// readCode takes the comments out of JavaScript, minified or not. code keeps the words in quotes and bare
+// leaves them out, so a game can talk about WebGL without being told off for it.
+func readCode(src string) (code, bare string) {
+	var full, quiet strings.Builder
+	last, word := byte('\n'), "" // the last thing that counted, to tell a pattern from a division
+	both := func(c byte) { full.WriteByte(c); quiet.WriteByte(c) }
+	letter := func(c byte) bool {
+		return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+	}
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		next := byte(0)
+		if i+1 < len(src) {
+			next = src[i+1]
+		}
+		pattern := strings.IndexByte("(,=:[!&|?{};+-*%~^<>\n", last) >= 0 || word == "return" || word == "typeof" || word == "case" || word == "of" || word == "in"
+		switch {
+		case c == '/' && next == '/':
+			if n := strings.IndexByte(src[i:], '\n'); n >= 0 {
+				i += n - 1
+			} else {
+				i = len(src)
+			}
+			continue
+		case c == '/' && next == '*':
+			if n := strings.Index(src[i+2:], "*/"); n >= 0 {
+				i += n + 3
+			} else {
+				i = len(src)
+			}
+			both(' ')
+			continue
+		case c == '"' || c == '\'' || c == '`' || c == '/' && pattern:
+			both(c)
+			set := false
+			for i++; i < len(src); i++ {
+				d := src[i]
+				if d == '\n' && c != '`' {
+					both(d)
+					break
+				}
+				if d == c && !set {
+					both(d)
+					break
+				}
+				full.WriteByte(d)
+				if c == '`' {
+					quiet.WriteByte(d) // it can have code in it
+				}
+				if d == '\\' && i+1 < len(src) {
+					i++
+					full.WriteByte(src[i])
+				}
+				if c == '/' {
+					set = d == '[' || set && d != ']'
+				}
+			}
+			last, word = '"', ""
+			continue
+		}
+		both(c)
+		if letter(c) {
+			if !letter(last) || i > 0 && !letter(src[i-1]) {
+				word = ""
+			}
+			word += string(c)
+		} else if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			word = ""
+		}
+		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			last = c
+		}
+	}
+	return full.String(), quiet.String()
+}
+
+// drawsWith says what one piece of code draws with, when that isn't an engine, and notes which engines it makes.
+func drawsWith(src, engine string, used map[string]bool) string {
+	code, bare := readCode(src)
+	// A bundle is one long line, where a quote read wrongly could hide all the rest. So those count as they are
+	for _, line := range strings.Split(src, "\n") {
+		if len(line) > 2000 {
+			code, bare = code+"\n"+line, bare+"\n"+line
+		}
+	}
+	for name, use := range engines {
+		used[name] = used[name] || use.MatchString(bare)
+	}
+	if what := renderer.FindString(bare); what != "" {
+		return what
+	}
+	for _, m := range contexts.FindAllStringSubmatch(code, -1) {
+		if kind := strings.TrimSpace(m[1]); kind != "" && (engine == "none" || !painting.MatchString(kind)) {
+			return "getContext(" + kind + ")"
+		}
+	}
+	for _, m := range imports.FindAllStringSubmatch(code, -1) {
+		if outside(m[1]) {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+func outside(from string) bool {
+	return !strings.HasPrefix(from, ".") && !strings.HasPrefix(from, "/") && strangers.MatchString(from)
+}
+
+// ownRenderers looks through everything a game ships for code that draws without Artery's engines. Improvements
+// to an engine only reach the games that draw with it, so a game can't bring a second renderer.
+func ownRenderers(sdkDir, target, engine string) ([]string, error) {
+	// The SDK's own files are fine wherever a game keeps them
+	shared := map[string]bool{}
+	mods, err := listSdkModules(sdkDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range append(mods, filepath.Join("vendor", "three.js")) {
+		b, err := os.ReadFile(filepath.Join(sdkDir, m))
+		if err != nil {
+			return nil, err
+		}
+		shared[sha12(b)] = true
+	}
+	var found []string
+	used := map[string]bool{}
+	err = filepath.WalkDir(filepath.Dir(filepath.Clean(target)), func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "node_modules" || d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(p))
+		if !slices.Contains([]string{".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".tsx", ".html", ".htm"}, ext) {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if shared[sha12(b)] {
+			return nil
+		}
+		what := ""
+		if strings.HasPrefix(ext, ".htm") {
+			for _, m := range scripts.FindAllStringSubmatch(string(b), -1) {
+				if src := source.FindStringSubmatch(m[1]); what == "" && src != nil && outside(src[1]) {
+					what = src[1]
+				}
+				if strings.Contains(strings.ToLower(m[1]), "importmap") {
+					for _, q := range quoted.FindAllStringSubmatch(m[2], -1) {
+						if what == "" && strings.Contains(q[1], "//") && outside(q[1]) {
+							what = q[1]
+						}
+					}
+				} else if w := drawsWith(m[2], engine, used); what == "" {
+					what = w
+				}
+			}
+		} else {
+			what = drawsWith(string(b), engine, used)
+		}
+		if what != "" {
+			found = append(found, fmt.Sprintf("%s draws for itself: %s", p, what))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range []string{"2d", "3d"} {
+		if engine == name && !used[name] {
+			found = append(found, fmt.Sprintf("artery.json says %q, but nothing here makes an Engine%s", name, strings.ToUpper(name)))
+		}
+		// a 3D game may also draw flat things with the 2D engine, but only a 3D game gets Three.js
+		if used[name] && (engine == "none" || engine == "2d" && name == "3d") {
+			found = append(found, fmt.Sprintf("this game makes an Engine%s, but artery.json says %q", strings.ToUpper(name), engine))
+		}
+	}
+	return found, nil
+}
+
+// leftovers are the parts of the 3D engine in a game that no longer uses it. A file the game has changed is its own.
+func leftovers(sdkDir, target string, keep map[string]bool) ([]string, error) {
+	var out []string
+	for _, name := range []string{"artery-engine3d.js", filepath.Join("vendor", "three.js"), filepath.Join("vendor", licence)} {
+		dst := filepath.Join(target, name)
+		got, err := os.ReadFile(dst)
+		if keep[dst] || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		want, err := os.ReadFile(filepath.Join(sdkDir, name))
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Equal(got, want) {
+			out = append(out, dst)
+		}
+	}
+	return out, nil
+}
+
+// licence is Three.js's, under a name of its own so it can't land on a licence the game already has.
+const licence = "three-LICENSE"
+
 // sdkAssets lists the modules and title card art a target needs. The art goes beside the source:
 // site/src gets site/assets/brand/cards. only narrows the modules, for a game that isn't on the full SDK.
 func sdkAssets(sdkDir, target, cardsDir string, only []string) ([]asset, error) {
@@ -97,9 +359,27 @@ func sdkAssets(sdkDir, target, cardsDir string, only []string) ([]asset, error) 
 		}
 		return err
 	}
+	// The 3D engine brings Three.js with it, so only 3D games get the two
+	engine := "3d"
+	if target != "" {
+		if engine, err = engineOf(target); err != nil {
+			return nil, err
+		}
+	}
+	solid := engine == "3d" || slices.Contains(only, "artery-engine3d.js")
 	for _, m := range mods {
+		if m == "artery-engine3d.js" && !solid {
+			continue
+		}
 		if err := add(m, filepath.Join(target, m)); err != nil {
 			return nil, err
+		}
+	}
+	if solid && (len(only) == 0 || slices.Contains(only, "artery-engine3d.js")) {
+		for _, v := range []string{"three.js", licence} {
+			if err := add(filepath.Join("vendor", v), filepath.Join(target, "vendor", v)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	cards, err := os.ReadDir(filepath.Join(sdkDir, "cards"))
@@ -122,7 +402,7 @@ func cmdSync(sdkDir string, targets []string, cardsDir string, only []string, wr
 		if err != nil {
 			return err
 		}
-		lock := SdkLock{EngineVersion: "0.14.0", Modules: map[string]string{}}
+		lock := SdkLock{EngineVersion: "0.15.0", Modules: map[string]string{}}
 		for _, a := range all {
 			lock.Modules[a.name] = sha12(a.data)
 		}
@@ -151,6 +431,20 @@ func cmdSync(sdkDir string, targets []string, cardsDir string, only []string, wr
 			}
 			updated++
 		}
+		if engine, err := engineOf(t); err != nil {
+			return err
+		} else if engine != "" && len(only) == 0 {
+			old, err := leftovers(sdkDir, t, keep)
+			if err != nil {
+				return err
+			}
+			for _, f := range old {
+				if err := os.Remove(f); err != nil {
+					return err
+				}
+				fmt.Printf("OK artery-sdk sync · removed %s, which a game with this engine doesn't use\n", f)
+			}
+		}
 		// Repainted cards get a new hashed name, so clear out the ones they replaced.
 		dir := filepath.Dir(assets[len(assets)-1].dst)
 		for _, id := range []string{"wynter", "artery"} {
@@ -169,7 +463,7 @@ func cmdSync(sdkDir string, targets []string, cardsDir string, only []string, wr
 }
 
 func cmdCheck(sdkDir string, targets []string, cardsDir string, only []string) error {
-	drift := 0
+	drift, own := 0, 0
 	for _, t := range targets {
 		assets, err := sdkAssets(sdkDir, t, cardsDir, only)
 		if err != nil {
@@ -191,9 +485,31 @@ func cmdCheck(sdkDir string, targets []string, cardsDir string, only []string) e
 			fmt.Printf("PASS artery-sdk check · %d files match the SDK in %s\n", len(assets), t)
 		}
 		drift += bad
+		engine, err := engineOf(t)
+		if err != nil {
+			return err
+		}
+		if engine == "" {
+			fmt.Printf("NOTE %s has no artery.json, so nothing checked what draws it\n", t)
+			continue
+		}
+		found, err := ownRenderers(sdkDir, t, engine)
+		if err != nil {
+			return err
+		}
+		for _, f := range found {
+			fmt.Fprintf(os.Stderr, "ENGINE %s\n", f)
+		}
+		if len(found) == 0 {
+			fmt.Printf("PASS artery-sdk check · nothing in %s draws without Artery (engine: %s)\n", t, engine)
+		}
+		own += len(found)
 	}
 	if drift > 0 {
 		return fmt.Errorf("%d SDK drift mismatch(es) detected — run `artery-sdk sync`", drift)
+	}
+	if own > 0 {
+		return errors.New("a game draws with Engine2D or Engine3D and never its own renderer. If an engine can't do something yet, add it to Artery")
 	}
 	return nil
 }
@@ -337,6 +653,7 @@ func main() {
 	title := flags.String("title", "", "Game title for init")
 	flat := flags.Bool("2d", false, "Start from a playable side-scroller")
 	fps := flags.Bool("fps", false, "Start from a playable first-person game")
+	flags.BoolVar(fps, "3d", false, "The same as --fps, the starter for the 3D engine")
 	_ = flags.Parse(os.Args[2:])
 
 	var err error

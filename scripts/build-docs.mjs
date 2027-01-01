@@ -3,10 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ORIGIN = 'https://artery.wynter.ai';
+export const ORIGIN = 'https://artery.wynter.ai';
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, '');
+export const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, '');
 export const slugify = (s) => plain(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function inline(src) {
@@ -116,10 +116,10 @@ ${cats}
 </nav>`;
 }
 
-function shell(template, { title, description, url, md, jsonld, hero = '', body, nav }) {
+export function shell(template, { title, description, url, md, jsonld, body, nav, image = '/og.png' }) {
   const slots = {
     TITLE: esc(title), DESCRIPTION: esc(description), URL: ORIGIN + url, MD: md,
-    JSONLD: JSON.stringify(jsonld).replace(/</g, '\\u003c'), HERO: hero, NAV: nav, BODY: body,
+    JSONLD: JSON.stringify(jsonld).replace(/</g, '\\u003c'), IMAGE: ORIGIN + image, NAV: nav, BODY: body,
   };
   return template.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => {
     if (slots[k] === undefined) throw new Error(`docs/template.html asks for ${k}`);
@@ -128,13 +128,23 @@ function shell(template, { title, description, url, md, jsonld, hero = '', body,
 }
 
 const author = { '@type': 'Person', name: 'Wynter Jones', url: 'https://wynter.ai' };
-const crumbs = (...list) => ({
+export const crumbs = (...list) => ({
   '@type': 'BreadcrumbList',
   itemListElement: list.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + url })),
 });
 const absolute = (md) => md.replace(/\]\(\//g, `](${ORIGIN}/`);
 
 export const articleMarkdown = (a) => `# ${a.title}\n\n${a.summary}\n\n${absolute(a.md)}\n`;
+
+/** Rewrite the part of a file between two markers, and leave the rest alone. */
+export function between(site, file, open, close, text) {
+  const full = path.join(site, file);
+  const src = fs.readFileSync(full, 'utf8');
+  const a = src.indexOf(open);
+  const b = src.indexOf(close);
+  if (a < 0 || b < a) throw new Error(`${file} lost its ${open} marker`);
+  fs.writeFileSync(full, `${src.slice(0, a + open.length)}\n${text}\n${src.slice(b)}`);
+}
 
 export function buildDocs(root) {
   const site = path.join(root, 'site');
@@ -198,17 +208,9 @@ ${a.html}</article>
   write('docs.md', `# Artery Docs\n\nEvery article in one file. Read them one at a time at ${ORIGIN}/docs/.\n\n${nav.categories.map((cat) => `# ${cat.title}\n\n${cat.summary}\n\n${
     cat.groups.flatMap((g) => g.items).map((a) => `## ${a.title}\n\n${a.summary}\n\n${absolute(a.md).replace(/^## /gm, '### ')}`).join('\n\n')}`).join('\n\n')}\n`);
 
-  const between = (file, open, close, text) => {
-    const full = path.join(site, file);
-    const src = fs.readFileSync(full, 'utf8');
-    const a = src.indexOf(open);
-    const b = src.indexOf(close);
-    if (a < 0 || b < a) throw new Error(`${file} lost its ${open} marker`);
-    fs.writeFileSync(full, `${src.slice(0, a + open.length)}\n${text}\n${src.slice(b)}`);
-  };
-  between('sitemap.xml', '<!-- docs -->', '<!-- /docs -->', ['/docs/', ...nav.categories.map((c) => `/docs/${c.id}/`), ...articles.map((a) => a.url)]
+  between(site, 'sitemap.xml', '<!-- docs -->', '<!-- /docs -->', ['/docs/', ...nav.categories.map((c) => `/docs/${c.id}/`), ...articles.map((a) => a.url)]
     .map((u) => `  <url><loc>${ORIGIN}${u}</loc><priority>${u === '/docs/' ? '0.9' : '0.6'}</priority></url>`).join('\n'));
-  between('llms.txt', '<!-- docs -->', '<!-- /docs -->', nav.categories.map((cat) => `\n### ${cat.title}\n\n${
+  between(site, 'llms.txt', '<!-- docs -->', '<!-- /docs -->', nav.categories.map((cat) => `\n### ${cat.title}\n\n${
     cat.groups.flatMap((g) => g.items).map((a) => `- [${a.title}](${ORIGIN}/docs/${a.key}.md): ${a.summary}`).join('\n')}`).join('\n'));
   return pages;
 }

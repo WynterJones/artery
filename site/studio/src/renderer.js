@@ -5,24 +5,24 @@
 //   - Connected-Mesh Topological Bone Weights + 16-Bone Dual-Quaternion GPU Vertex Skinning (`artery-anim.js`)
 //   - Zero-GC Steady-State Render Loop + 2048x2048 Directional PCF Shadows + 8K Soft-Particle VFX Uber-Pass
 
-import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=9a2c22ac11';
-import { ArteryPipelineManager } from './pipelines.js?v=9a2c22ac11';
+import { loadRiggedGlb, placeWeaponGroups, computeRigBounds } from './glb-rig.js?v=fc40967c04';
+import { ArteryPipelineManager } from './pipelines.js?v=fc40967c04';
 import {
   ARTERY_SKIN_GLSL,
   MARINE_RIFLE_REST,
   HELLBRUTE_AXE_REST,
   evalArteryCharacterDQs,
   buildTexturedSlotDrumGroups,
-} from './artery-anim.js?v=9a2c22ac11';
+} from './artery-anim.js?v=fc40967c04';
 import {
   SLICE_FIRE_LIGHTS,
   SLICE_FIRE_COLS,
   buildOverpassEnv,
   buildCanyonEnv,
   buildLookdevStage,
-} from './environments.js?v=9a2c22ac11';
-import { ArteryFrameHealth } from './artery-perf.js?v=9a2c22ac11';
-import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=9a2c22ac11';
+} from './environments.js?v=fc40967c04';
+import { ArteryFrameHealth } from './artery-perf.js?v=fc40967c04';
+import { ArteryFrustumCuller, ArteryInstancedCrowdRenderer } from './artery-cull.js?v=fc40967c04';
 
 function m4Id(o) { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; }
 function m4Persp(o, fov, aspect, near, far) {
@@ -1437,9 +1437,9 @@ export class ArteryRenderer {
     const total = texKeys.length + 9;
     await Promise.all(texKeys.map(async ([mat, file]) => {
       const [alb, nrm, orm] = await Promise.all([
-        this._loadTex(`./assets/tex/${file}.jpg?v=9a2c22ac11`),
-        this._loadTex(`./assets/tex/${file}_n.jpg?v=9a2c22ac11`),
-        this._loadTex(`./assets/tex/${file}_orm.jpg?v=9a2c22ac11`).catch(() => this.defaultOrm),
+        this._loadTex(`./assets/tex/${file}.jpg?v=fc40967c04`),
+        this._loadTex(`./assets/tex/${file}_n.jpg?v=fc40967c04`),
+        this._loadTex(`./assets/tex/${file}_orm.jpg?v=fc40967c04`).catch(() => this.defaultOrm),
       ]);
       this.textures[mat] = alb;
       this.normals[mat] = nrm;
@@ -1463,7 +1463,7 @@ export class ArteryRenderer {
       this.orms[alias] = this.orms[src];
     }
 
-    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=9a2c22ac11', true);
+    this.textures.tex_slot_emblems = await this._loadTex('./assets/ui/emblems-atlas.webp?v=fc40967c04', true);
     this.normals.tex_slot_emblems = this.flatNorm;
     this.orms.tex_slot_emblems = this.defaultOrm;
 
@@ -1473,18 +1473,18 @@ export class ArteryRenderer {
       demonGrps, axeRaw, stalkerGrps, warlockGrps, archDemonGrps,
       slotRawGrps,
     ] = await Promise.all([
-      loadRiggedGlb('./assets/models/military_bridge.glb?v=9a2c22ac11'),
-      loadRiggedGlb('./assets/models/military_barracks.glb?v=9a2c22ac11'),
-      loadRiggedGlb('./assets/models/demon_castle.glb?v=9a2c22ac11'),
-      loadRiggedGlb('./assets/models/marine.glb?v=9a2c22ac11',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
-      loadRiggedGlb('./assets/models/assault_rifle.glb?v=9a2c22ac11'),
-      loadRiggedGlb('./assets/models/tank.glb?v=9a2c22ac11',          { rotateZtoX: true, rigId: 'tank' }),
-      loadRiggedGlb('./assets/models/hellbrute.glb?v=9a2c22ac11',     { rotateZtoX: true, rigId: 'hellbrute' }),
-      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=9a2c22ac11'),
-      loadRiggedGlb('./assets/models/gore_stalker.glb?v=9a2c22ac11',  { rotateZtoX: true, rigId: 'goreStalker' }),
-      loadRiggedGlb('./assets/models/demon_warlock.glb?v=9a2c22ac11', { rotateZtoX: true, rigId: 'demonWarlock' }),
-      loadRiggedGlb('./assets/models/arch_demon.glb?v=9a2c22ac11',    { rotateZtoX: true, rigId: 'archDemon' }),
-      loadRiggedGlb('./assets/models/slot_machine.glb?v=9a2c22ac11'),
+      loadRiggedGlb('./assets/models/military_bridge.glb?v=fc40967c04'),
+      loadRiggedGlb('./assets/models/military_barracks.glb?v=fc40967c04'),
+      loadRiggedGlb('./assets/models/demon_castle.glb?v=fc40967c04'),
+      loadRiggedGlb('./assets/models/marine.glb?v=fc40967c04',        { rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine' }),
+      loadRiggedGlb('./assets/models/assault_rifle.glb?v=fc40967c04'),
+      loadRiggedGlb('./assets/models/tank.glb?v=fc40967c04',          { rotateZtoX: true, rigId: 'tank' }),
+      loadRiggedGlb('./assets/models/hellbrute.glb?v=fc40967c04',     { rotateZtoX: true, rigId: 'hellbrute' }),
+      loadRiggedGlb('./assets/models/hell_cleaver.glb?v=fc40967c04'),
+      loadRiggedGlb('./assets/models/gore_stalker.glb?v=fc40967c04',  { rotateZtoX: true, rigId: 'goreStalker' }),
+      loadRiggedGlb('./assets/models/demon_warlock.glb?v=fc40967c04', { rotateZtoX: true, rigId: 'demonWarlock' }),
+      loadRiggedGlb('./assets/models/arch_demon.glb?v=fc40967c04',    { rotateZtoX: true, rigId: 'archDemon' }),
+      loadRiggedGlb('./assets/models/slot_machine.glb?v=fc40967c04'),
     ]);
 
     this.rigs.barracks = this._uploadGroups(barracksGrps);

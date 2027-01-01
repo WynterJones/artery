@@ -1,13 +1,13 @@
 {
   "goal": "Can you tell a guard from the wall at ten metres? Do shadows fall away from the lamps and the flashlight? Is it clear where to go next, where a shot came from, and when the gun's empty?",
-  "setup": ["visible [data-go=play]", "down ArrowDown", "wait 100", "up ArrowDown", "expect document.activeElement !== document.querySelector('[data-go=play]')", "down ArrowUp", "wait 100", "up ArrowUp", "click [data-go=play]", "expect __GAME__.mode === 'play'"],
+  "setup": ["visible [data-go=play]", "down ArrowDown", "wait 250", "up ArrowDown", "expect document.activeElement !== document.querySelector('[data-go=play]')", "down ArrowUp", "wait 250", "up ArrowUp", "click [data-go=play]", "expect __GAME__.mode === 'play'"],
   "sequence": [
     "wait 400", "shot start",
     "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.checkpoint === 1)", "expect __GAME__.run.game.checkpoint === 1", "wait 700", "shot guardroom"
   ],
   "choices": {
     "take the key and get out": [
-      "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.checkpoint === 2)", "expect __GAME__.run.game.checkpoint === 2", "wait 900", "expect __GAME__.view.camera.position.y < 0", "shot vault",
+      "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.checkpoint === 2)", "expect __GAME__.run.game.checkpoint === 2", "wait 900", "expect __GAME__.view.engine.camera.position.y < 0", "shot vault",
       "eval __GAME__.ahead((g) => g.key)", "expect __GAME__.run.game.key", "wait 400", "shot key",
       "eval __GAME__.ahead((g) => g.phase === 'won', 300)", "expect __GAME__.run.game.phase === 'won'", "visible [data-screen=won]", "wait 400", "shot won"
     ],

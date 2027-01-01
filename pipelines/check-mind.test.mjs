@@ -35,6 +35,28 @@ test('they notice what is in front of them, sooner when it is lit, standing and 
   assert.equal(noticed({}, { x: 0, z: 0, heading: SOUTH }, [solid('wall', -9, 3, 9, 3.2)]), 20, 'or sees through a wall');
 });
 
+test('a patrol walks its posts, skips one it can’t reach, and goes back to it after a scare', () => {
+  const box = solid('box', 3, 3, 6, 6), squad = new ArterySquad(space(box)), actor = { x: 0, z: 0, heading: SOUTH };
+  const mind = squad.add(actor, {}), posts = [{ x: 0, z: 0, wait: 1 }, { x: 4.5, z: 4.5 }, { x: 6, z: 0, look: SOUTH, wait: 1 }, { x: 6, z: 0, look: 0, wait: 1 }];
+  const visits = (seconds) => {
+    const seen = [];
+    run(squad, seconds, null, () => {
+      const at = posts.findIndex((p) => gap(actor, p) < 0.35 && (p.look === undefined || Math.cos(mind.look - p.look) > 0.95));
+      if (at >= 0 && at !== seen.at(-1)) seen.push(at);
+    });
+    return seen.join('');
+  };
+  mind.patrol(posts);
+  assert.match(visits(40), /^0?230230/);
+  squad.noise({ x: 0, z: -7 }, 30);
+  assert.equal(mind.mood, Mood.CURIOUS);
+  assert.match(visits(40), /230/, 'back on the beat');
+  assert.throws(() => mind.patrol([]), /at least one post/);
+  mind.patrol([{ x: -5, z: 0, look: 0 }]);
+  run(squad, 20, null);
+  assert.ok(gap(actor, { x: -5, z: 0 }) < 0.6 && Math.cos(mind.look) > 0.95, 'one post is a guard who stands there');
+});
+
 test('a noise turns heads, walls muffle it, and an empty spot is looked at and left', () => {
   const wall = solid('wall', -9, -2.1, 9, -2);
   for (const [solids, hears] of [[[], true], [[wall], false]]) {
@@ -186,21 +208,23 @@ test('the same seed plays the same fight, and another seed does not', () => {
 
 test('a crowd never stands in walls or in each other, and costs next to nothing', () => {
   const { yard, squad } = brawl(9);
-  const took = [];
   let close = 0, pairs = 0;
   run(squad, 40, (t) => player(Math.sin(t * 0.7) * 7, 5 + Math.cos(t * 0.4) * 4, { yaw: Math.sin(t) * 2, aiming: t % 5 > 2 }), () => {
-    const from = performance.now();
     for (const m of squad.minds) squad.takeTurn(m, 0.8);
-    took.push(performance.now() - from);
     for (const m of squad.minds) assert.ok(!yard.blocked(m.actor.x, m.actor.z, 0.26));
     for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { pairs++; if (gap(squad.minds[i].actor, squad.minds[j].actor) < 0.4) close++; }
   });
   assert.ok(close / pairs < 0.002, `${close} of ${pairs} pairs overlapped`);
-  const { squad: timed } = brawl(9), cost = [];
-  for (let i = 0; i < 2400; i++) {
-    const t = i * DT, from = performance.now();
-    timed.step(DT, player(Math.sin(t * 0.7) * 7, 5 + Math.cos(t * 0.4) * 4, { yaw: Math.sin(t) * 2, aiming: t % 5 > 2 }));
-    cost.push(performance.now() - from);
+  // The same fight three times, keeping each tick's best. A tick that's really slow is slow in all three,
+  // and one where the computer went off to do something else isn't.
+  const cost = new Array(2400).fill(Infinity);
+  for (let go = 0; go < 3; go++) {
+    const { squad: timed } = brawl(9);
+    for (let i = 0; i < cost.length; i++) {
+      const t = i * DT, from = performance.now();
+      timed.step(DT, player(Math.sin(t * 0.7) * 7, 5 + Math.cos(t * 0.4) * 4, { yaw: Math.sin(t) * 2, aiming: t % 5 > 2 }));
+      cost[i] = Math.min(cost[i], performance.now() - from);
+    }
   }
   cost.sort((a, b) => a - b);
   const mean = cost.reduce((a, b) => a + b) / cost.length;

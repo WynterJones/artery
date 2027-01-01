@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
-import * as T from '../starters/fps/site/vendor/three.js';
+import * as T from '../sdk/vendor/three.js';
 import { loadFigure } from '../sdk/artery-figure.js';
 import { burstKit } from '../sdk/artery-burst.js';
 import { ArterySpace } from '../sdk/artery-space.js';

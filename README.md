@@ -42,6 +42,15 @@ artery-art check                                            # build gate
 
 The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md). `artery-sdk init` adds it to every new game.
 
+## Two Engines
+
+Every new game draws with one of these, and `artery-sdk check` refuses any other renderer.
+
+- **3D:** `sdk/artery-engine3d.js`, built on Three.js. [Try it live](https://artery.wynter.ai/3d-engine/) or read [the guide](docs/render/3d-engine.md).
+- **2D:** `sdk/artery-engine2d.js`. [Try it live](https://artery.wynter.ai/2d-engine/) or read [the guide](docs/render/2d-engine.md).
+
+[`docs/start/engines.md`](docs/start/engines.md) helps you pick. [`_PLANS/ENGINE_GAPS.md`](_PLANS/ENGINE_GAPS.md) lists what the engines still need before the four older games move onto them.
+
 ## 2D Games
 
 `sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage.
@@ -49,10 +58,10 @@ The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md)
 ## Start from a game that works
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --fps   # or --2d
+artery-sdk init --dir ./my-game --slug my-game --title "My Game" --3d   # or --2d
 ```
 
-`--fps` gives you a first-person game with guards, a pistol, a flashlight and lanterns that cast shadows. `--2d` gives you a side-scroller with lamps, shadows, water, weather and guards. Both have menus, saves, sound, touch buttons and tests that play them to the end.
+`--3d` gives you a first-person game with guards, a pistol, a flashlight and lanterns that cast shadows. `--2d` gives you a side-scroller with lamps, shadows, water, weather and guards. Both have menus, saves, sound, touch buttons and tests that play them to the end.
 
 ## Docs
 

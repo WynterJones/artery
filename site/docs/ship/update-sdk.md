@@ -14,7 +14,7 @@ New games have this as `just sync-sdk`. Then check your copy in every build:
 artery-sdk check --sdk ../artery/sdk --target site/src
 ```
 
-`check` compares each file's hash with `sdk-lock.json` and fails if one is old or was changed. It checks the card art too.
+`check` compares each file's hash with `sdk-lock.json` and fails if one is old or was changed. It checks the card art too, and that [Artery's engine draws the game](https://artery.wynter.ai/docs/start/engines/).
 
 ## Only some modules
 

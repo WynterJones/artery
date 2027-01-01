@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Make 3D characters break apart in browser games | Artery</title>
+  <meta name="description" content="A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page." />
+  <meta name="theme-color" content="#0a0c0e" />
+  <link rel="canonical" href="https://artery.wynter.ai/features/break-characters-apart/" />
+  <link rel="alternate" type="text/markdown" href="/features/break-characters-apart.md" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Artery" />
+  <meta property="og:title" content="Make 3D characters break apart in browser games | Artery" />
+  <meta property="og:description" content="A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page." />
+  <meta property="og:url" content="https://artery.wynter.ai/features/break-characters-apart/" />
+  <meta property="og:image" content="https://artery.wynter.ai/img/engine/burst-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Make 3D characters break apart in browser games | Artery" />
+  <meta name="twitter:description" content="A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page." />
+  <meta name="twitter:image" content="https://artery.wynter.ai/img/engine/burst-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/artery-2385259a6d.css" />
+  <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Blow a 3D character to pieces","description":"A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page.","url":"https://artery.wynter.ai/features/break-characters-apart/","image":"https://artery.wynter.ai/img/engine/burst-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Characters that come apart","item":"https://artery.wynter.ai/features/break-characters-apart/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can my own character do this?","acceptedAnswer":{"@type":"Answer","text":"Yes, if it was made from a picture with Artery. Add -pieces and the cut file is written beside the model."}},{"@type":"Question","name":"Is this from Bloodlathe?","acceptedAnswer":{"@type":"Answer","text":"Bloodlathe cuts the body into pieces. How they fly, bounce, bleed and come to rest in your game is Artery's."}}]}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/" aria-label="Artery home">
+        <img class="brand-sticker" src="/img/brand/artery-logo.webp" alt="ARTERY" width="960" height="301" decoding="async" />
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm nav-cta-mini" href="/studio/">Open 3D Studio &rarr;</a>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav" aria-label="Open navigation menu" title="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav id="mobile-nav" popover aria-label="Mobile navigation">
+      <ul class="mobile-nav-list">
+          <li><a href="/3d-engine/">3D Engine</a></li>
+          <li><a href="/2d-engine/">2D Engine</a></li>
+          <li><a href="/features/" aria-current="true">Features</a></li>
+          <li><a href="/starters/">Starters</a></li>
+          <li><a href="/#games">Games</a></li>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/studio/">Open 3D Studio</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+<div class="kit">
+<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Characters that come apart</li></ol></nav><h1 id="kit-h1" class="hero-title">Blow a 3D character to pieces</h1><p class="lead">The pieces fly from the pose they were in, bounce off your walls and stay where they land. Press Blow apart, then try it in slow motion.</p>
+<div class="hero-cta-row"><a class="btn btn-primary" href="/play/first-person/">See it in Ember Keep</a><a class="btn btn-ghost" href="/docs/characters/bursts/">Read the guide</a></div></div>
+<div class="demo" data-demo="engine3d" data-state="idle">
+  <div class="demo-stage">
+    <canvas tabindex="0" role="application" aria-label="The 3D engine, live. A stone hall with a lamp, a torch and a character"></canvas>
+    <img class="demo-poster" src="/img/engine/burst.webp" srcset="/img/engine/burst-720.webp 720w, /img/engine/burst.webp 1280w" sizes="(max-width: 960px) 94vw, 840px" alt="A guard's armor and helmet flying apart in a stone hall" width="1280" height="800" fetchpriority="high" decoding="async" />
+    <div class="demo-go"><button type="button" class="btn btn-primary" data-start>Start the 3D demo</button><span>4 MB</span></div>
+  </div>
+  <div class="demo-side">
+    <div class="demo-controls">
+      <div class="demo-group" role="group" aria-label="Character"><span aria-hidden="true">Character</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="who" data-value="guard" aria-pressed="true">Guard</button><button type="button" class="btn btn-ghost btn-sm" data-do="who" data-value="knight" aria-pressed="false">Knight</button></div></div>
+      <div class="demo-group" role="group" aria-label="Camera"><span aria-hidden="true">Camera</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="eyes" aria-pressed="true">Eyes</button><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="chase" aria-pressed="false">Follow</button><button type="button" class="btn btn-ghost btn-sm" data-do="camera" data-value="watch" aria-pressed="false">Fixed</button></div></div>
+      <div class="demo-group" role="group" aria-label="Move"><span aria-hidden="true">Move</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="idle" aria-pressed="true">Stand</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="walk" aria-pressed="false">Walk</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="jog" aria-pressed="false">Jog</button><button type="button" class="btn btn-ghost btn-sm" data-do="move" data-value="act" aria-pressed="false">Attack</button></div></div>
+      <div class="demo-group demo-switches" role="group" aria-label="Switches"><span aria-hidden="true">Switches</span><div><button type="button" class="btn btn-ghost btn-sm" data-do="slow" aria-pressed="false">Slow-mo</button></div></div>
+      <div class="demo-presses"><button type="button" class="btn btn-ghost btn-sm demo-do" data-do="burst">Blow apart</button></div>
+    </div>
+    <p class="demo-say" data-say role="status">Drag to look around. Arrow keys work too.</p>
+  </div>
+</div></div></section>
+<section class="section-band alt kit-split" aria-labelledby="one-call"><div class="wrap"><div class="kit-words"><h2 id="one-call" class="section-title">One call</h2><p>Everything flies away from where the blast was. If the pieces haven't arrived yet, <code>blow</code> says so and your game plays the fall instead.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>const bursts = burstKit(T, engine.scene, { space });
+await bursts.add(guards, './models/guard-pieces.glb');
+
+if (!bursts.blow(guard, { from: grenade })) guard.play('Death01');</code></pre></div></div></section>
+<section class="section-band kit-plain" aria-labelledby="it-s-your-call-and-your-player-s"><div class="wrap"><div class="kit-words"><h2 id="it-s-your-call-and-your-player-s" class="section-title">It's your call, and your player's</h2></div><div class="kit-cards"><article class="card"><h3>Leave it out</h3><p>Nothing else in Artery uses it. A game without it doesn't download any of it.</p></article><article class="card"><h3>Blood, sparks or neither</h3><p>Pick the color, or turn blood off and the cuts are plain and dark. Machines throw sparks.</p></article><article class="card"><h3>A setting for players</h3><p>Ember Keep has a &quot;Blood and guts&quot; switch. Turn it off and guards fall down instead.</p></article></div></div></section>
+<section class="section-band alt kit-plain" aria-labelledby="what-it-costs"><div class="wrap"><div class="kit-words"><h2 id="what-it-costs" class="section-title">What it costs</h2><p>The pieces are about 1.2 MB for each kind of character, and load on their own. Once they've landed they don't move or calculate anything. Ember Keep stays at 60 frames a second with it on, on a Mac mini.</p>
+<p>Three bodies stay on the floor at once. The oldest makes room for the next.</p></div></div></section>
+<section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Can my own character do this?</summary><p>Yes, if it was <a href="/features/picture-to-3d-character/">made from a picture with Artery</a>. Add <code>-pieces</code> and the cut file is written beside the model.</p></details><details><summary>Is this from Bloodlathe?</summary><p><a href="https://github.com/Sstobo/bloodlathe">Bloodlathe</a> cuts the body into pieces. How they fly, bounce, bleed and come to rest in your game is Artery's.</p></details></div></div></section>
+<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/picture-to-3d-character/"><strong>3D characters from one picture</strong><span>One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li></ul></div></section>
+</div>
+<script type="module" src="/assets/demo/25f675a690/frame.js"></script>
+  </main>
+
+  <div class="ecosystem-band">
+    <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
+    <wynter-ecosystem theme="dark"></wynter-ecosystem>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <a class="footer-brand" href="https://wynter.ai" target="_blank" rel="noopener noreferrer">
+        <img src="https://wynter.ai/assets/logo-c846ad1b.png" alt="Wynter.ai" width="76" height="22" loading="lazy" decoding="async" />
+        <span>Created by Wynter Jones</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/studio/">3D Studio</a>
+        <a href="/docs/">Docs</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/terms/">Terms</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+  <script defer src="/assets/artery-5c9c15d575.js"></script>
+</body>
+</html>
