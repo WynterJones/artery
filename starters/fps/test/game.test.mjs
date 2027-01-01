@@ -2,7 +2,7 @@
 // in a few seconds whether the game can still be finished.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Autoplay, drive } from '../site/game/autoplay.js';
+import { autoplay } from '../site/game/autoplay.js';
 import { Game, HEALTH, Phase, ROUNDS, State } from '../site/game/game.js';
 import { BANDAGES, CHECKPOINTS, GUARDS, KEY, LAMPS, roomAt } from '../site/game/keep.js';
 import { Run, playBack } from '../site/game/run.js';
@@ -11,9 +11,9 @@ const LONGEST = 60 * 240; // ticks. Nobody should need more than this to finish
 
 /** Play to the end, trying again after every loss. */
 function finish(run, player) {
-  const pilot = new Autoplay(player);
+  const pilot = autoplay(player);
   while (run.game.phase !== Phase.Won && run.game.tick < LONGEST) {
-    drive(pilot, run.game, run.send);
+    pilot(run.game, run.send);
     run.game.step();
   }
   return run.game;
@@ -23,7 +23,7 @@ test('the keep can be finished, and not only on a good day', () => {
   for (let seed = 1; seed <= 8; seed++) {
     const game = finish(new Run({ seed }));
     assert.equal(game.phase, Phase.Won, `seed ${seed} got as far as ${CHECKPOINTS[game.checkpoint].id}`);
-    assert.ok(game.key && game.guards.every((a) => a.state === State.DOWN));
+    assert.ok(game.key && game.foes.every((a) => a.state === State.DOWN));
   }
 });
 
@@ -67,7 +67,7 @@ test('the vault stays shut until the guardroom is quiet, and the gate needs the 
   const at = (x, z, yaw) => { Object.assign(game.p, { x, z, px: x, pz: z, yaw }); game.press('interact'); game.step(); };
   at(0, -21, 0);
   assert.equal(game.open.has('vault-door'), false);
-  for (const a of game.guards) if (a.group === 'guardroom') a.state = State.DOWN;
+  for (const a of game.foes) if (a.group === 'guardroom') a.state = State.DOWN;
   at(0, -21, 0);
   assert.ok(game.open.has('vault-door'));
   at(0, 2, Math.PI);

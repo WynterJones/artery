@@ -74,6 +74,9 @@ export function firearm({capacity=15,reloadTime=1.2,interval=.24,flashTime=.13,s
 // The caller defines the actor states, visibility, pathing and release effects.
 // Running out of sight cancels the tell. Aim locks before impact to allow evasion.
 // Give an actor a `mind` and its squad (artery-mind.js) does the walking and says who may attack when.
+/** What somebody you're up against is doing. */
+export const FoeState=Object.freeze({ASLEEP:0,ACTIVE:1,WIND:2,DOWN:3})
+
 export function threats({profile,sight,move,seek=()=>{},warn=()=>{},release,mind=(g,a)=>a.mind??null}){
   function intercept(a,eye){
     a.aim=bearing(a,eye)

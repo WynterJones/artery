@@ -29,3 +29,17 @@ artery-sdk sync --sdk ../artery/sdk --target site/src --only artery-boot-cards.j
 Don't edit the copy in your game, because the next sync replaces it. Wrap it in your own file, or change it in `sdk/` so every game gets it.
 
 You can pass `--target` more than once to update several games together.
+
+## All your games at once
+
+```sh
+artery-sdk games
+```
+
+This reads `games.json`, beside Artery's `sdk/` folder, and prints one line for each game: which engine draws it, which SDK version its copies are from, and any that somebody changed. Each entry is a name and the folder its copies are in:
+
+```json
+[{ "name": "My Game", "sdk": "../my-game/site/src" }]
+```
+
+It fails when a game says it's on an engine and still draws for itself. Being behind is only a note, because an old version keeps working.

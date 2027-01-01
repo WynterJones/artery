@@ -1,7 +1,7 @@
 // Draws the compiled level the game loads over the scene it renders: what's blocked, how tall it is,
 // the way from one unit to another, and whether they can see and shoot each other.
 
-import { ArterySpace } from './artery-space.js?v=fc40967c04';
+import { ArterySpace } from './artery-space.js?v=433bc1dd36';
 
 const BLOCKED = [1.0, 0.26, 0.18], EDGE = [1.0, 0.55, 0.2], RAMP = [0.3, 0.8, 1.0], ROUTE = [0.29, 0.87, 0.5];
 const SEEN = [0.55, 1.0, 0.6], HIDDEN = [1.0, 0.2, 0.16];

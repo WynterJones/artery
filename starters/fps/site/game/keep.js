@@ -22,7 +22,7 @@ export const LAMPS = [
   { x: 0, y: 0.7, z: -41.6, room: 'vault' },
 ];
 
-/** Three kinds of guard. `mind` goes to the squad (artery-mind.js), `attack` to artery-fps.js. */
+/** Three kinds of guard. `wide` is how far from the middle a shot still hits. `mind` goes to the squad (artery-mind.js). */
 export const KINDS = {
   // Keeps its distance and shoots from behind cover
   gunner: {
@@ -31,7 +31,7 @@ export const KINDS = {
   },
   // Walks straight at you with a mace
   brute: {
-    hp: 5, attack: { ranged: false, reach: 1.7, wind: 0.75, rest: 1.7, damage: 24, start: 0.5 },
+    hp: 5, wide: 0.42, attack: { ranged: false, reach: 1.7, wind: 0.75, rest: 1.7, damage: 24, start: 0.5 },
     mind: { tactic: 'rush', nerve: 0.95, range: [1.2, 1.9], run: 2.6 },
   },
   // Goes round the side while somebody else keeps you busy
@@ -49,8 +49,8 @@ export const GUARDS = [
   { id: 'warden', kind: 'brute', x: -5.6, z: -41, heading: 2.4, group: 'vault' },
   { id: 'shadow', kind: 'scout', x: 6.2, z: -39.2, heading: -2.2, group: 'vault' },
   // Asleep behind the barracks door until the key leaves the altar
-  { id: 'sleeper', kind: 'brute', x: 8.6, z: -14.6, heading: -Math.PI / 2, group: 'alarm' },
-  { id: 'second', kind: 'gunner', x: 9.9, z: -13, heading: -Math.PI / 2, group: 'alarm' },
+  { id: 'sleeper', kind: 'brute', x: 8.6, z: -14.6, heading: -Math.PI / 2, group: 'alarm', asleep: true },
+  { id: 'second', kind: 'gunner', x: 9.9, z: -13, heading: -Math.PI / 2, group: 'alarm', asleep: true },
 ];
 
 export const BANDAGES = [
@@ -66,6 +66,8 @@ export const KEY = { x: 0, y: -1.6, z: -44.2 };
 export const DOORS = [
   { id: 'vault-door', x: 0, z: -22.2, needs: 'guardroom' },
   { id: 'gate', x: 0, z: 3.2, needs: 'key' },
+  // The alarm opens this one
+  { id: 'barracks', x: 7.2, z: -14.6, press: false },
 ];
 
 /** Where you come back to. `cleared` groups are gone and `open` doors stay open. */

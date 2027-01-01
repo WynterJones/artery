@@ -2,7 +2,7 @@
 //   await stage.load('guard', './assets/guard.png')
 // and keep the cell sizes at the bottom of each section, or change them to match your sheet.
 
-import { write } from './lettering.js';
+import { write } from '../src/artery-lettering.js';
 
 const INK = '#14101c';
 export const HERO = { w: 32, h: 32, x: 15, y: 31 }; // cell size, and where the feet are in it

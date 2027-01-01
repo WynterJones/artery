@@ -5,7 +5,7 @@
 //   const foe = crowd.add(new ArteryFoe2D(tiles, { x: 200, y: 160, on: (what, foe) => cue(what) }));
 //   crowd.step(1 / 60, hero, { solids });
 //   if (foe.striking(hero)) hero.hurt(foe.facing);
-import { Tile, body, overlaps, slide } from './artery-tiles2d.js?v=fc40967c04';
+import { Tile, body, overlaps, slide } from './artery-tiles2d.js?v=433bc1dd36';
 
 const NONE = Object.freeze([]);
 const toward = (v, want, by) => v + Math.max(-by, Math.min(by, want - v));

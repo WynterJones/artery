@@ -13,6 +13,9 @@
     ],
     "leave and carry on later": [
       "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.at === 1 && g.phase === 'play')", "expect __GAME__.save.state.before.seconds > 5",
+      "eval __GAME__.input.device = 'xbox'; dispatchEvent(new Event('gamepaddisconnected'))",
+      "expect __GAME__.mode === 'pause'",
+      "click [data-screen=pause] [data-go=resume]",
       "press Escape", "click [data-screen=pause] [data-go=quit]", "expect __GAME__.mode === 'title'", "wait 300", "shot title", "click [data-go=continue]", "expect __GAME__.run.game.at === 1", "expect __GAME__.before.seconds > 5",
       "eval __GAME__.auto()", "eval __GAME__.ahead((g) => g.over)", "expect __GAME__.save.state.best > __GAME__.run.game.seconds + 5", "wait 300", "shot finished"
     ],

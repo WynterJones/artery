@@ -3,20 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// A WebGL that says yes to everything
-const numbers = { VERSION: 7938, SCISSOR_BOX: 3088, VIEWPORT: 2978, ACTIVE_UNIFORMS: 5, ACTIVE_ATTRIBUTES: 6 };
-const answers = {
-  isContextLost: () => false, getExtension: () => ({}), getShaderInfoLog: () => '', getProgramInfoLog: () => '', getContextAttributes: () => ({}), getError: () => 0, checkFramebufferStatus: () => 1,
-  getParameter: (k) => (k === 7938 ? 'WebGL 2.0' : k === 3088 || k === 2978 ? [0, 0, 1600, 900] : 16384),
-  getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }), getProgramParameter: (p, k) => (k === 5 || k === 6 ? 0 : 1),
-};
-const gl = () => new Proxy({ drawingBufferWidth: 1600, drawingBufferHeight: 900 }, { get: (t, k) => t[k] ?? numbers[k] ?? (/^[A-Z0-9_]+$/.test(String(k)) ? 1 : answers[k] ?? (() => ({}))) });
-const brush = () => new Proxy({}, { get: (t, k) => t[k] ?? (() => (String(k).startsWith('create') ? { addColorStop() {} } : undefined)), set: (t, k, v) => (t[k] = v, true) });
-const canvas = (w = 1600, h = 900) => { const g = gl(); return { clientWidth: w, clientHeight: h, width: w, height: h, style: {}, getContext: () => g, addEventListener() {}, removeEventListener() {} }; };
-Object.assign(globalThis, {
-  self: globalThis, window: globalThis, innerWidth: 1600, innerHeight: 900, devicePixelRatio: 1, matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {},
-  requestAnimationFrame: () => 0, cancelAnimationFrame() {}, document: { createElement: () => ({ width: 1, height: 1, style: {}, getContext: brush }) },
-});
+import { canvas } from './fake-page.mjs';
+
 const { Engine2D } = await import('../sdk/artery-engine2d.js');
 const { Engine3D, LOOK_3D, T } = await import('../sdk/artery-engine3d.js');
 

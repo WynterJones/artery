@@ -57,11 +57,11 @@ expect feature_links.count == 9
 expect feature_links.height >= 44px
 
 target play_cards #games .play-grid .btn-primary
-expect play_cards.count == 2
+expect play_cards.count == 4
 expect play_cards.height >= 38px
 
 target soon_cards #games .soon-grid .is-soon
-expect soon_cards.count == 4
+expect soon_cards.count == 2
 
 target soon_play #games .soon-grid .btn
 expect soon_play.count == 0

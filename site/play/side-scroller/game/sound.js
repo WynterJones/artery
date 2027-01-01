@@ -1,7 +1,6 @@
 // What you hear. The game says what happened and where, and this picks the sound. Things off to the
 // left come from the left, and the music gets tense when the guards do.
-import { ArteryAudioDirector } from '../src/artery-audio.js';
-import { ArteryMusicDirector } from '../src/artery-music.js';
+import { GameSound } from '../src/artery-sound.js';
 import { FoeMood } from '../src/artery-foes2d.js';
 
 const CUES = {
@@ -11,48 +10,12 @@ const CUES = {
   [FoeMood.Notice]: ['notice', 0.6], [FoeMood.Windup]: ['windup', 0.9], [FoeMood.Lunge]: ['lunge', 0.9], [FoeMood.Down]: ['down', 0.9],
 };
 
-export class Sound {
-  constructor(save) {
-    this.sfx = new ArteryAudioDirector();
-    this.music = new ArteryMusicDirector({ basePath: './assets/audio', saveManager: save, volume: 0.32 });
-    this.ready = false;
-    this.playing = false;
-    this.wanted = true;
-  }
-
-  /** Browsers only allow sound after a press, so call this from the first one. */
-  start() {
-    if (this.ready) return;
-    this.ready = true;
-    this.sfx.init('./assets/audio');
-    this.sfx.unlock();
-    this.setMusic(this.wanted);
-  }
-
-  setSound(on) {
-    this.sfx.setMuted(!on);
-  }
-
-  setMusic(on) {
-    this.wanted = on;
-    if (!this.ready || on === this.playing) return;
-    this.playing = on;
-    if (on) this.music.start();
-    else this.music.stop();
-  }
-
-  press() {
-    if (this.ready) this.sfx.playUi('press', { volume: 0.5 });
-  }
+export class Sound extends GameSound {
+  constructor(options) { super({ ...options, volume: 0.32 }); }
 
   /** `middle` and `half` are the middle of the screen and half its width, in world pixels. */
   event(what, x, middle, half, mine) {
-    if (!this.ready) return;
     const [cue, volume] = what === 'hurt' ? [mine ? 'hurt' : 'thump', 0.9] : CUES[what] || [];
-    if (cue) this.sfx.playSpatial(cue, x, middle, half, { volume, category: what });
-  }
-
-  tension(much) {
-    if (this.playing) this.music.setTension(much);
+    if (cue) this.across(cue, x, middle, half, { volume, category: what });
   }
 }

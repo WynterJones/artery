@@ -49,7 +49,7 @@ Every new game draws with one of these, and `artery-sdk check` refuses any other
 - **3D:** `sdk/artery-engine3d.js`, built on Three.js. [Try it live](https://artery.wynter.ai/3d-engine/) or read [the guide](docs/render/3d-engine.md).
 - **2D:** `sdk/artery-engine2d.js`. [Try it live](https://artery.wynter.ai/2d-engine/) or read [the guide](docs/render/2d-engine.md).
 
-[`docs/start/engines.md`](docs/start/engines.md) helps you pick. [`_PLANS/ENGINE_GAPS.md`](_PLANS/ENGINE_GAPS.md) lists what the engines still need before the four older games move onto them.
+[`docs/start/engines.md`](docs/start/engines.md) helps you pick. [`_PLANS/ENGINE_GAPS.md`](_PLANS/ENGINE_GAPS.md) lists what the engines still need before the last two older games move onto them.
 
 ## 2D Games
 

@@ -11,7 +11,7 @@ help:
 # Build every Artery Go pipeline binary into dist/
 pipelines:
     mkdir -p dist
-    go build -trimpath -o dist/artery-sdk ./pipelines/sdk-pack/main.go
+    (cd pipelines/sdk-pack && go build -trimpath -o ../../dist/artery-sdk .)
     go build -trimpath -o dist/artery-playtest ./pipelines/playtest/main.go
     go build -trimpath -o dist/artery-rig-pack ./pipelines/rig-pack/main.go
     go build -trimpath -o dist/artery-music-pack ./pipelines/music-pack/main.go
@@ -131,7 +131,7 @@ _tool-tests:
     (cd pipelines/figure-pack && go vet . && go test .)
 
 _sdk-lock:
-    go run pipelines/sdk-pack/main.go check --sdk sdk --target studio/src
+    (cd pipelines/sdk-pack && go vet . && go run . check --sdk ../../sdk --target ../../studio/src)
 
 # Remake the starters' stand-in sounds after a change to their sounds.json
 starter-sounds:
@@ -153,10 +153,14 @@ playtest-studio *args:
 engines *args:
     go run pipelines/playtest/main.go -scenario pipelines/playtest/engines/playtest.json -url "http://localhost:4911/pipelines/playtest/engines/yard.html" -shorten 0 {{args}}
 
+# Which engine and which Artery version each game is on. The games are in games.json.
+games:
+    dist/artery-sdk games
+
 # Compile the engine and SDK tools without installing a CLI or republishing Studio.
 runtime-build:
     mkdir -p dist
     blood check
     blood build cli --release -o dist/artery
-    go build -trimpath -o /dev/null ./pipelines/sdk-pack/main.go
+    (cd pipelines/sdk-pack && go build -trimpath -o /dev/null .)
     go build -trimpath -o /dev/null ./pipelines/playtest/main.go

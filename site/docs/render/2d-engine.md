@@ -34,6 +34,7 @@ Draw from back to front. Distances are world pixels, and `y` points down. The he
 | Option | Default | What it does |
 | --- | --- | --- |
 | `height` | `180` | World pixels from top to bottom on a wide screen |
+| `size` | `null` | `{ w, h }` for a game painted at one size. The canvas keeps that many pixels, however big the page shows it |
 | `stretch` | `2` | How many times that a tall phone can see |
 | `pixel` | `true` | `false` for smooth, painted pictures |
 | `lead` | `{ ahead: 34, rise: 22 }` | How far the camera looks ahead. `null` for games seen from above |
@@ -48,6 +49,8 @@ The rest are in `LOOK_2D`, at the top of the file.
 `enter()` starts a level. It takes `tiles` from [2D levels](https://artery.wynter.ai/docs/render/2d-levels/), or `w` and `h` for a place without any. It also takes `solids` and `walls` for shadows, `water`, `weather`, and the mood in `ambient`, `haze` and `tint`.
 
 Hang the lamps after it, because `enter()` takes the old ones down.
+
+`engine.zoom = 2` moves the camera in, and `1` is back to normal.
 
 ## Drawing
 
@@ -64,6 +67,8 @@ Hang the lamps after it, because `enter()` takes the old ones down.
 - **`shove(x, y, power)`** is just the shove.
 - **`iris(much, x, y)`** closes the picture in to a circle, for changing levels.
 - **`calm(true)`** takes out shake and weather, and turns flashes down to about an eighth.
+
+`over(x, y)` says where a place in the level is on the canvas, in pixels from its corner, which is how [health bars](https://artery.wynter.ai/docs/render/health-bars/) stay over people's heads.
 
 ## If you paint your own canvas
 

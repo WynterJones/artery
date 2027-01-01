@@ -45,8 +45,8 @@ Stand-in effects made in code, and music that gets tense when a guard spots you.
 ### Tests
 A player that finishes the whole game by itself, so you know when a change broke it.
 
-### One engine
-Each starter runs on [Artery's 3D or 2D engine](https://artery.wynter.ai/docs/start/engines/), so it gets every improvement later.
+### One engine, and updates that reach you
+Menus, saving, controls, sound, the basic rules and the drawing all belong to [Artery](https://artery.wynter.ai/docs/start/engines/), not to the starter. One command brings every later fix into your game, and your own files stay yours.
 
 ### A reading list
 The README says what to change first and which file it's in.

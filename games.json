@@ -1,0 +1,6 @@
+[
+  { "name": "Blackward (Bell Street)", "sdk": "../blackward/site/bell/sdk" },
+  { "name": "GangstaBricks", "sdk": "../gangstabricks/site/src" },
+  { "name": "League of Light", "sdk": "../league-of-light/site/src" },
+  { "name": "Dead Reckoning", "sdk": "../dead-reckoning/src/artery" }
+]

@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 const run = promisify(execFile), root = join(import.meta.dirname, '..'), TEXT = /\.(js|mjs|json|css|html|md|toml|blood|just)$|justfile$|\.gitignore$/;
 const box = mkdtempSync(join(tmpdir(), 'artery-starters-'));
 const tool = join(box, 'artery-sdk');
-await run('go', ['build', '-o', tool, './pipelines/sdk-pack/main.go'], { cwd: root });
+await run('go', ['build', '-o', tool, '.'], { cwd: join(root, 'pipelines/sdk-pack') });
 test.after(() => rmSync(box, { recursive: true, force: true }));
 
 const init = (dir, ...more) => run(tool, ['init', '--sdk', join(root, 'sdk'), '--dir', dir, '--slug', 'moth-keep', '--title', 'Moth & Keep', ...more], { cwd: root });
@@ -61,7 +61,7 @@ test('a game made far from Artery is told how to find it, and one next door is n
 });
 
 test('a title can use the signs and accents people really type', async () => {
-  const { write, widthOf } = await import('../starters/menu/lettering.js');
+  const { write, widthOf } = await import('../sdk/artery-lettering.js');
   const drawn = (text) => { const at = []; write({ fillRect: (x, y) => at.push(`${x},${y}`) }, text, 0, 0); return at.join(' '); };
   for (const c of '&"#@$*=_;<>[]') assert.notEqual(drawn(c), drawn('?'), `${c} is missing`);
   assert.equal(drawn('Café’s “Élan” – 2'), drawn('CAFE\'S "ELAN" - 2'));

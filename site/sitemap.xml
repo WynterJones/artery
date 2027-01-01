@@ -51,11 +51,13 @@
   <url><loc>https://artery.wynter.ai/docs/render/2d-light/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/2d-effects/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/3d-engine/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/render/3d-effects/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/shaders/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/lighting/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/shadows/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/16-bit-look/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/crowds/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/render/health-bars/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panels/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/render/html-panel-fallback/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/figures/</loc><priority>0.6</priority></url>
@@ -64,6 +66,9 @@
   <url><loc>https://artery.wynter.ai/docs/characters/included-models/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/clips/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/characters/skinning/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/gameplay/game-shell/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/gameplay/shooter-kit/</loc><priority>0.6</priority></url>
+  <url><loc>https://artery.wynter.ai/docs/gameplay/platformer-kit/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/juice/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/genre-loops/</loc><priority>0.6</priority></url>
   <url><loc>https://artery.wynter.ai/docs/gameplay/first-person/</loc><priority>0.6</priority></url>

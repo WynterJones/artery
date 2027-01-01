@@ -3,9 +3,9 @@
 // Powered by vendored Howler.js v2.2.4 + `artery-sfx-pack` dual-codec studio-foley sprite sheets
 // (`sfx-atlas.webm` Opus + `sfx-atlas.mp3` Safari/iOS fallback), `ambience-loop`, and streamed cutscene VO.
 
-import { Howl, Howler } from './howler.js?v=fc40967c04';
-import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=fc40967c04';
-import { placeSound } from './artery-ear.js?v=fc40967c04';
+import { Howl, Howler } from './howler.js?v=433bc1dd36';
+import { SFX_VERSION, SFX_SPRITES, HAS_AMBIENCE_LOOP } from './sfx-sprites.js?v=433bc1dd36';
+import { placeSound } from './artery-ear.js?v=433bc1dd36';
 
 export { placeSound };
 

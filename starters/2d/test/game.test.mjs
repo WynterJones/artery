@@ -2,7 +2,7 @@
 // second or two whether the game can still be finished.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Autoplay, drive } from '../site/game/autoplay.js';
+import { autoplay } from '../site/game/autoplay.js';
 import { Game, HEARTS, Phase } from '../site/game/game.js';
 import { LEVELS } from '../site/game/level.js';
 import { Run, playBack } from '../site/game/run.js';
@@ -10,9 +10,9 @@ import { Run, playBack } from '../site/game/run.js';
 const LONGEST = 60 * 150; // ticks. Nobody should need more than this to finish
 
 function finish(run) {
-  const pilot = new Autoplay();
+  const play = autoplay();
   while (!run.game.over && run.game.tick < LONGEST) {
-    drive(pilot, run.game, run.send);
+    play(run.game, run.send);
     run.game.step();
   }
   return run.game;
@@ -22,7 +22,7 @@ test('every level can be finished', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const game = finish(new Run({ seed }));
     assert.equal(game.phase, Phase.Won, `seed ${seed} got as far as ${game.room.level.id}, column ${Math.round(game.hero.x / 16)}`);
-    for (const room of game.rooms) assert.equal(room.lit, room.braziers.length);
+    for (const room of game.rooms) assert.equal(room.lit, room.beacons.length);
   }
 });
 

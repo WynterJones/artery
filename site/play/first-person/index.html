@@ -7,7 +7,7 @@
   <meta name="description" content="Ember Keep, a first-person game made with Artery.">
   <meta name="theme-color" content="#0b0a14">
   <link rel="icon" id="icon" href="data:,">
-  <link rel="stylesheet" href="./game/menu.css">
+  <link rel="stylesheet" href="./src/artery-menus.css">
   <link rel="stylesheet" href="./game/style.css">
   <script type="module" src="./game/main.js"></script>
   <link rel="canonical" href="https://artery.wynter.ai/play/first-person/">
@@ -16,12 +16,12 @@
 <body data-mode="title">
   <main id="game">
     <canvas id="gl" aria-label="The game"></canvas>
-    <canvas id="edge" width="8" height="8" aria-hidden="true" hidden></canvas>
-    <canvas id="sight" width="31" height="31" aria-hidden="true" hidden></canvas>
-    <canvas id="hud" width="84" height="8" role="img" hidden></canvas>
+    <canvas id="edge" width="8" height="8" aria-hidden="true" data-playing hidden></canvas>
+    <canvas id="sight" width="31" height="31" aria-hidden="true" data-playing hidden></canvas>
+    <canvas id="hud" width="84" height="8" role="img" data-playing hidden></canvas>
     <p id="sign" hidden></p>
-    <button type="button" id="pause" aria-label="Pause" hidden></button>
-    <div id="touch" hidden></div>
+    <button type="button" id="pause" aria-label="Pause" data-playing hidden></button>
+    <div id="touch" data-playing hidden></div>
 
     <section class="screen" data-screen="title" hidden>
       <h1 id="name"><span class="words">Ember Keep</span></h1>

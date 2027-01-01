@@ -1,2 +1,2 @@
-/* What's special about this game. The screens, buttons and touch controls are in menu.css. */
+/* What's special about this game. The screens, buttons and touch controls are in ../src/artery-menus.css. */
 #hud { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); width: calc(110 * var(--px)); max-width: calc(100% - 90px); object-fit: contain; object-position: left top; pointer-events: none; }

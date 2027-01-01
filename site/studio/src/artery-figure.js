@@ -10,80 +10,22 @@
 // Every bone in the file moves, fingers included. Figures from one file share its mesh and textures.
 // `readFigure` and `Motion` don't touch Three.js or the page, so tests can run them in Node.
 
-const COUNT = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
-const KIND = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
-const FULL = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
-const PLACE = { POSITION: 'position', NORMAL: 'normal', TANGENT: 'tangent', TEXCOORD_0: 'uv', COLOR_0: 'color', JOINTS_0: 'skinIndex', WEIGHTS_0: 'skinWeight' };
+import { dressGlb, fetchGlb, glbAbove, glbMeshes, glbMoves, openGlb } from './artery-glb.js?v=433bc1dd36';
+
 // The bones an upper-body move takes over, and everything that hangs from them
 const WAIST = /^(spine|mixamorig:?spine|chest|torso)/i;
 
 /** Reads a binary glTF file into plain arrays. `buffer` is an ArrayBuffer. */
 export function readFigure(buffer) {
-  const view = new DataView(buffer);
-  if (buffer.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) throw new Error('That is not a GLB model');
-  const words = view.getUint32(12, true), gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, words)));
-  const start = 28 + words;
-  for (const need of gltf.extensionsRequired || []) throw new Error(`This model needs ${need}, which isn't supported. Export it without that`);
-
-  const part = (i) => {
-    const v = gltf.bufferViews[i];
-    return new Uint8Array(buffer, start + (v.byteOffset || 0), v.byteLength);
-  };
-  const read = (i) => {
-    const a = gltf.accessors[i], v = gltf.bufferViews[a.bufferView];
-    if (!v || a.sparse) throw new Error("This model stores values as changes to others, which isn't supported. Export it without sparse data");
-    const size = COUNT[a.type], Kind = KIND[a.componentType];
-    const wide = size * Kind.BYTES_PER_ELEMENT, stride = v.byteStride || wide, from = start + (v.byteOffset || 0) + (a.byteOffset || 0);
-    const array = new Kind(a.count * size), to = new Uint8Array(array.buffer);
-    if (stride === wide) to.set(new Uint8Array(buffer, from, to.length));
-    else for (let k = 0; k < a.count; k++) to.set(new Uint8Array(buffer, from + k * stride, wide), k * wide);
-    return { array, size, normalized: Boolean(a.normalized) };
-  };
-  // As fractions, for values the file packs into whole numbers
-  const numbers = (i) => {
-    const { array, normalized } = read(i);
-    return normalized ? Float32Array.from(array, (x) => Math.max(-1, x / FULL[gltf.accessors[i].componentType])) : Float32Array.from(array);
-  };
-
-  const nodes = gltf.nodes || [], above = new Int16Array(nodes.length).fill(-1);
-  nodes.forEach((n, i) => { for (const c of n.children || []) above[c] = i; });
-  const skin = gltf.skins?.[0];
-  if (!skin) throw new Error('This model has no skeleton. Load it with glb-rig.js, which can work one out');
+  const file = openGlb(buffer), { nodes, numbers } = file, skin = file.gltf.skins?.[0];
+  if (!skin) throw new Error('This model has no skeleton. Load a thing with loadModel, or work out a skeleton with glb-rig.js');
   if (nodes.some((n) => n.skin > 0)) throw new Error('This model has more than one skeleton. Join them into one and export it again');
   if (nodes.some((n) => n.matrix)) throw new Error('This model places its bones with matrices. Export it with a move, a turn and a scale for each');
-  if ((gltf.images || []).some((i) => i.bufferView === undefined)) throw new Error('This model keeps its pictures in files beside it. Export it as one .glb');
-
-  const meshes = [];
-  nodes.forEach((n, at) => {
-    if (n.mesh === undefined) return;
-    for (const p of gltf.meshes[n.mesh].primitives) {
-      const attributes = {};
-      for (const [key, i] of Object.entries(p.attributes)) if (PLACE[key]) attributes[PLACE[key]] = read(i);
-      meshes.push({ name: n.name || gltf.meshes[n.mesh].name || 'body', node: at, skinned: n.skin !== undefined, attributes, index: p.indices === undefined ? null : read(p.indices).array, material: p.material ?? -1 });
-    }
-  });
-
-  const moves = new Map();
-  for (const a of gltf.animations || []) {
-    const tracks = [];
-    let seconds = 0;
-    for (const { sampler, target } of a.channels) {
-      const s = a.samplers[sampler], what = { rotation: 1, translation: 0, scale: 2 }[target.path];
-      if (what === undefined || target.node === undefined) continue;
-      if (s.interpolation === 'CUBICSPLINE') throw new Error(`The move ${a.name} uses curves. Export it with plain, linear keys`);
-      const times = numbers(s.input);
-      seconds = Math.max(seconds, times[times.length - 1]);
-      tracks.push({ node: target.node, what, times, values: numbers(s.output), stepped: s.interpolation === 'STEP' });
-    }
-    const about = a.extras || {};
-    moves.set(a.name, { name: a.name, seconds, loop: about.loop ?? /loop|idle|walk|run/i.test(a.name), hits: about.hits || (about.hit > 0 ? [about.hit] : []), path: about.path || null, tracks });
-  }
   return {
-    meshes, moves, above, extras: gltf.scenes?.[gltf.scene ?? 0]?.extras || null,
+    meshes: glbMeshes(file), moves: glbMoves(file), above: glbAbove(nodes), extras: file.extras,
     bones: nodes.map((n, i) => ({ name: n.name || `bone${i}`, move: n.translation || [0, 0, 0], turn: n.rotation || [0, 0, 0, 1], scale: n.scale || [1, 1, 1] })),
     joints: skin.joints, inverse: skin.inverseBindMatrices === undefined ? null : numbers(skin.inverseBindMatrices),
-    materials: gltf.materials || [], textures: (gltf.textures || []).map((t) => t.source),
-    images: (gltf.images || []).map((i) => ({ type: i.mimeType, bytes: part(i.bufferView) })),
+    materials: file.materials, textures: file.textures, images: file.images,
   };
 }
 
@@ -223,43 +165,7 @@ export function along(move, seconds, out = [0, 0, 0]) {
 
 /** Loads a model file. `make()` on the result gives a figure with a life of its own. */
 export async function loadFigure(T, url, { pixels = false } = {}) {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`Couldn't load ${url} (${answer.status})`);
-  const figure = readFigure(await answer.arrayBuffer());
-  const pictures = await Promise.all(figure.images.map((i) => createImageBitmap(new Blob([i.bytes], { type: i.type }), { colorSpaceConversion: 'none' })));
-  const texture = (info, colour) => {
-    if (!info) return null;
-    const t = new T.Texture(pictures[figure.textures[info.index]]);
-    t.flipY = false;
-    t.wrapS = t.wrapT = T.RepeatWrapping;
-    if (colour) t.colorSpace = T.SRGBColorSpace;
-    if (pixels) t.magFilter = T.NearestFilter;
-    else t.anisotropy = 4;
-    t.needsUpdate = true;
-    return t;
-  };
-  const paint = (m = {}, at = -1) => {
-    const p = m.pbrMetallicRoughness || {}, c = p.baseColorFactor || [1, 1, 1, 1], rough = texture(p.metallicRoughnessTexture);
-    const out = new T.MeshStandardMaterial({
-      name: m.name || '', color: new T.Color(c[0], c[1], c[2]), map: texture(p.baseColorTexture, true), roughness: p.roughnessFactor ?? 1, metalness: p.metallicFactor ?? 1,
-      roughnessMap: rough, metalnessMap: rough, normalMap: texture(m.normalTexture), emissiveMap: texture(m.emissiveTexture, true),
-      // A body that shows the inside of its clothes still casts shadows from the back, or it'd be speckled with its own. A cape or hair is open, and needs both sides
-      side: m.doubleSided ? T.DoubleSide : T.FrontSide, shadowSide: m.doubleSided && m.name === 'body' ? T.BackSide : null, alphaTest: m.alphaMode === 'MASK' ? m.alphaCutoff ?? 0.5 : 0, transparent: m.alphaMode === 'BLEND',
-    });
-    if (m.emissiveFactor) out.emissive.setRGB(...m.emissiveFactor);
-    if (m.normalTexture?.scale !== undefined) out.normalScale.setScalar(m.normalTexture.scale);
-    // Without tangents Three.js works out which way is up in the picture by itself, and for this kind of file it's the other way
-    if (figure.meshes.some((mesh) => mesh.material === at && !mesh.attributes.tangent)) out.normalScale.y *= -1;
-    return out;
-  };
-  const materials = figure.materials.map(paint), plain = paint();
-  const shapes = figure.meshes.map((m) => {
-    const g = new T.BufferGeometry();
-    for (const [name, a] of Object.entries(m.attributes)) g.setAttribute(name, new T.BufferAttribute(a.array, a.size, a.normalized));
-    if (m.index) g.setIndex(new T.BufferAttribute(m.index, 1));
-    if (!m.attributes.normal) g.computeVertexNormals();
-    return g;
-  });
+  const figure = readFigure(await fetchGlb(url)), { materials, plain, shapes, dispose } = await dressGlb(T, figure, { pixels });
   const inverse = figure.joints.map((_, i) => (figure.inverse ? new T.Matrix4().fromArray(figure.inverse, i * 16) : new T.Matrix4()));
 
   return {
@@ -269,11 +175,7 @@ export async function loadFigure(T, url, { pixels = false } = {}) {
       const mine = own ? materials.map((m) => m.clone()) : materials;
       return new Figure(T, figure, shapes, mine, plain, inverse, own);
     },
-    dispose() {
-      for (const s of shapes) s.dispose();
-      for (const m of [...materials, plain]) { for (const key of ['map', 'roughnessMap', 'normalMap', 'emissiveMap']) m[key]?.dispose(); m.dispose(); }
-      for (const p of pictures) p.close();
-    },
+    dispose,
   };
 }
 

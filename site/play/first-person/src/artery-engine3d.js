@@ -28,16 +28,19 @@ const DEG = Math.PI / 180;
 const UP = new T.Vector3(0, 1, 0);
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const taken = (i) => i >= 0;
 const wrapped = (v, size) => v - Math.round(v / size) * size;
 
 /** What a game gets when it doesn't ask for anything else: a dark indoor place with a torch. */
 export const LOOK_3D = Object.freeze({
-  /** Rows of pixels in the picture. Smaller is chunkier and faster, and 0 is as sharp as the screen. */
+  /**
+   * Rows of pixels in the picture. Smaller is chunkier and faster, and 0 is as sharp as the screen.
+   * `{ least, most, wide }` follows the screen between two limits, and never goes over `wide` pixels across.
+   */
   lines: 400,
   background: 0x080a16,
   fog: 0.045, // how fast things fade into the background. 0 is clear air
   exposure: 1.15,
+  film: true, // bright light rolls off like film. false shows colors exactly as they're painted
   near: 0.035,
   far: 70,
   /** Degrees top to bottom. A tall phone gets more of it, so it still sees `across` to each side. */
@@ -48,15 +51,26 @@ export const LOOK_3D = Object.freeze({
   sky: Object.freeze({ top: 0x8ea4d8, ground: 0x4a3438, power: 1.5 }),
   /** Daylight, or moonlight: `{ color, power, from: { x, y, z }, reach }`. It casts shadows `reach` metres round the camera. */
   sun: null,
-  /** The light you carry. `side` and `drop` are where it sits from your eye. null for none. */
+  /**
+   * For a place with its light painted into its textures. The engine's lights stay off, and a shadow takes away
+   * this share of what's there: `{ torch: 0.6, lamp: 0.4 }`. Your own shaders can read the lamps from `engine.light`.
+   */
+  painted: null,
+  /**
+   * The light you carry. `side` and `drop` are where it sits from your eye. null for none. `shade` here and on
+   * `lamp` changes how its shadows are drawn: `{ size, fov, near, far, radius, grid }`, as in artery-shadows.js.
+   */
   torch: Object.freeze({ color: 0xffe6c0, power: 19, far: 26, angle: 0.5, soft: 0.55, decay: 0.85, side: -0.22, drop: 0.16 }),
   /** Lamps that are lit at once. The nearest ones get the lights, and each casts its own shadows. */
   lit: 2,
-  lamp: Object.freeze({ color: 0xff9c50, power: 26, far: 12, decay: 1.5 }),
+  /** More lamps after those, without shadows. They're cheap, so a big hall can have a few. */
+  glows: 0,
+  /** `through` is how many metres a wall between you and a lamp counts for, when lamps are chosen. */
+  lamp: Object.freeze({ color: 0xff9c50, power: 26, far: 12, decay: 1.5, through: 3 }),
   flash: Object.freeze({ color: 0xffb060, power: 30, far: 11, decay: 1.6 }),
   sparks: 120,
   dust: 90,
-  marks: 40,
+  marks: 40, // or `{ marks, bits, looks, material }`, as in artery-impacts.js
 });
 
 export class Engine3D {
@@ -69,6 +83,8 @@ export class Engine3D {
   #muzzle = new T.Vector3();
   #aimed = false;
   #beam = { on: false, held: false, from: new T.Vector3(), to: new T.Vector3() };
+  #ray = null;
+  #near = null;
   #who = { x: 0, y: 0, z: 0 };
   #want = { x: 0, y: 0, z: 0 };
   #picks = [];
@@ -80,22 +96,27 @@ export class Engine3D {
 
   /**
    * `look` is any of LOOK_3D, plus:
-   * `lamps` `[{ x, y, z, room?, color?, power? }]`, and `roomAt(x, z)` so a lamp through a wall loses to one in the room,
-   * `small` for a phone (smaller shadows and fewer sparks), and `calm` for people who've asked for less motion.
+   * `lamps` `[{ x, y, z, room?, color?, power?, aim? }]`, and `roomAt(x, z)` so a lamp through a wall loses to one in
+   * the room. Shadows fall straight down from a lamp, or toward `aim: { x, y, z }`,
+   * `small` for a phone (smaller shadows and fewer sparks), `calm` for people who've asked for less motion, and
+   * `meter`, from artery-perf.js, to count every texture and shader from the first one.
    */
-  constructor(canvas, { lamps = [], roomAt = () => undefined, small = matchMedia('(pointer: coarse)').matches, calm = false, ...look } = {}) {
+  constructor(canvas, { lamps = [], roomAt = () => undefined, small = matchMedia('(pointer: coarse)').matches, calm = false, meter = null, ...look } = {}) {
     for (const k of Object.keys(look)) if (!(k in LOOK_3D)) throw new Error(`Engine3D has no option called ${k}`);
     const set = { ...LOOK_3D, ...look };
     for (const k of ['view', 'chase', 'sky', 'torch', 'lamp', 'flash']) if (set[k]) set[k] = { ...LOOK_3D[k], ...set[k] };
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no WebGL2');
+    meter?.watch(gl);
     this.set = set, this.canvas = canvas, this.gl = gl, this.small = small;
     this.lamps = lamps, this.roomAt = roomAt;
     /** The level, an ArterySpace. Set it whenever a run starts. */
     this.space = null;
+    /** Where lamps are chosen from: `{ x, z }`. null is where the camera is, or whoever chase() follows. */
+    this.focus = null;
     this.renderer = new T.WebGLRenderer({ canvas, context: gl });
     this.renderer.autoClear = false;
-    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    if (set.film) this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = set.exposure;
     this.scene = new T.Scene();
     this.scene.background = new T.Color(set.background);
@@ -129,26 +150,42 @@ export class Engine3D {
   #lights() {
     const { scene, set } = this, size = this.small ? 512 : 1024;
     this.shadows = shadowKit(T, this.renderer);
+    // A painted place has its light already, so the lamps only say where the shadows go
+    const shine = (...lights) => { if (!set.painted) scene.add(...lights); };
     this.sky = new T.HemisphereLight(set.sky.top, set.sky.ground, set.sky.power);
-    scene.add(this.sky);
+    shine(this.sky);
     // Your torch and the nearest lamps each cast their own shadows
     const t = set.torch;
     if (t) {
       this.torch = new T.SpotLight(t.color, 0, t.far, t.angle, t.soft, t.decay);
       this.torch.target = new T.Object3D();
-      this.torchShade = this.shadows.lamp({ name: 'torch', size, fov: Math.min(150, (2 * t.angle) / DEG + 8.7), near: 0.2, far: t.far, radius: 0.03 });
-      scene.add(this.torch, this.torch.target);
+      this.torchShade = this.shadows.lamp({ name: 'torch', size, fov: Math.min(150, (2 * t.angle) / DEG + 8.7), near: 0.2, far: t.far, radius: 0.03, ...t.shade });
+      shine(this.torch, this.torch.target);
     }
-    const l = set.lamp;
-    this.slots = Array.from({ length: set.lit }, (_, i) => ({
-      light: new T.PointLight(l.color, 0, l.far, l.decay), lamp: null, next: null, on: 0,
-      shade: this.shadows.lamp({ name: `lamp${i}`, size, fov: 150, near: 0.25, far: l.far, radius: 0.04, fixed: true }),
-    }));
+    const l = set.lamp, slot = (shade) => ({ light: new T.PointLight(l.color, 0, l.far, l.decay), lamp: null, next: null, on: 0, level: { value: 0 }, shade });
+    this.slots = Array.from({ length: set.lit }, (_, i) => slot(this.shadows.lamp({
+      name: `lamp${i}`, size, fov: 150, near: 0.25, far: l.far, radius: 0.04, fixed: true, ...l.shade,
+    })));
+    this.glows = Array.from({ length: set.glows }, () => slot(null));
     this.flash = new T.PointLight(set.flash.color, 0, set.flash.far, set.flash.decay);
     this.flashed = 0;
     // The lamps come first, so a material's point light i is lamp slot i
-    scene.add(...this.slots.map((s) => s.light), this.flash);
+    shine(...this.slots.map((s) => s.light), this.flash, ...this.glows.map((s) => s.light));
     if (set.sun) this.#sunlight({ color: 0xfff1d8, power: 3, from: { x: 6, y: 12, z: 4 }, reach: 22, ...set.sun });
+  }
+
+  /**
+   * The lamps, for a shader of your own: add `uniforms` to yours and put `glsl` in front of the fragment shader.
+   * `torchShade(place, normal)` and `lamp0Shade(place, normal)` are 1 in the light and 0 in the dark, for a
+   * place in the world, and `lamp0Level` is how far lamp 0 has faded up.
+   */
+  get light() {
+    const uniforms = { ...this.torchShade?.uniforms }, glsl = [this.torchShade?.glsl ?? ''];
+    this.slots.forEach((s, i) => {
+      Object.assign(uniforms, s.shade.uniforms, { [`lamp${i}Level`]: s.level });
+      glsl.push(s.shade.glsl, `uniform float lamp${i}Level;\n`);
+    });
+    return { uniforms, glsl: glsl.join('') };
   }
 
   // One light for the whole sky. Its shadow map follows the camera in whole texels, so edges don't crawl
@@ -182,7 +219,8 @@ export class Engine3D {
 
   #effects() {
     const { set, small } = this;
-    this.marks = impactMarks(T, this.scene, { marks: set.marks, bits: small ? 30 : 60 });
+    this.marks = impactMarks(T, this.scene, { bits: small ? 30 : 60, ...(typeof set.marks === 'number' ? { marks: set.marks } : set.marks) });
+    if (set.marks.material) this.shade(set.marks.material);
     // Sparks and dust: one cloud of points each, made once
     this.cloud = this.#points(small ? set.sparks >> 1 : set.sparks, 0.05, 0xffb45c);
     this.motes = this.#points(small ? (set.dust * 4 / 9) | 0 : set.dust, 0.022, 0x9fb0d8);
@@ -242,8 +280,20 @@ export class Engine3D {
     const takes = material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial || material.isMeshToonMaterial;
     if (!takes || this.#shaded.has(material)) return;
     this.#shaded.add(material);
-    if (this.torch) this.shadows.receive(material, this.torchShade, { spot: 0 });
-    this.slots.forEach((s, i) => this.shadows.receive(material, s.shade, { point: i }));
+    const { painted } = this.set;
+    if (this.torch) this.shadows.receive(material, this.torchShade, painted ? painted.torch : { spot: 0 });
+    this.slots.forEach((s, i) => this.shadows.receive(material, s.shade, painted ? painted.lamp : { point: i }));
+  }
+
+  /** The air changes: a room full of smoke, or going outside. `fog` is how fast things fade into `color`. */
+  air(color, fog = this.scene.fog?.density ?? 0) {
+    this.scene.background.set(color);
+    if (!this.scene.fog) {
+      if (fog) this.scene.fog = new T.FogExp2(color, fog);
+      return;
+    }
+    this.scene.fog.color.set(color);
+    this.scene.fog.density = fog;
   }
 
   /** Less motion: no dust, no flicker, no shake, and a muzzle flash at half strength. */
@@ -251,10 +301,12 @@ export class Engine3D {
 
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
-    const rows = this.set.lines || h * Math.min(2, devicePixelRatio), width = Math.round((rows * w) / h);
-    this.renderer.setSize(width, Math.round(rows), false);
+    const { lines } = this.set, { least = 0, most = Infinity, wide = Infinity } = lines;
+    const rows = Math.round(typeof lines === 'object' ? Math.min(most, Math.max(least, Math.min(h, (wide * h) / w))) : lines || h * Math.min(2, devicePixelRatio));
+    const width = Math.round((rows * w) / h);
+    this.renderer.setSize(width, rows, false);
     this.aspect = w / h;
-    this.#drawn[0] = width, this.#drawn[1] = Math.round(rows);
+    this.#drawn[0] = width, this.#drawn[1] = rows;
     this.#lens?.resize?.(...this.#drawn);
   }
 
@@ -271,7 +323,7 @@ export class Engine3D {
     this.cloud.life.fill(0);
     this.cloud.pos.fill(-99);
     for (const t of this.tracers) { t.life = 0; t.mesh.visible = false; }
-    for (const s of this.slots) { s.lamp = s.next = null; s.on = 0; }
+    for (const s of [...this.slots, ...this.glows]) { s.lamp = s.next = null; s.on = 0; }
     this.kick = this.hurt = this.flashed = 0;
     this.#ground = this.#boom = null;
   }
@@ -298,6 +350,7 @@ export class Engine3D {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    this.#near = camera.position;
     this.halfView = Math.atan(Math.tan((camera.fov * DEG) / 2) * aspect);
   }
 
@@ -343,6 +396,45 @@ export class Engine3D {
     this.#boom = this.#boom === null || reach < this.#boom ? reach : mix(this.#boom, reach, Math.min(1, this.#dt * 5));
     const b = this.#boom, shake = this.still ? 0 : this.hurt * 0.05 * Math.sin(this.time * 31);
     this.look(mix(x, want.x, b), mix(y, want.y, b), mix(z, want.z, b), yaw, pitch, shake, zoom);
+    this.#near = who;
+  }
+
+  // --- From the world to the screen, and back ---
+
+  /** Where a place in the world is on the canvas, for a name or a health bar: `{ x, y, seen }` in CSS pixels from its corner. */
+  over(x, y, z, out = {}) {
+    const v = this.#at.set(x, y, z).project(this.camera), { clientWidth: w, clientHeight: h } = this.canvas;
+    out.x = (v.x * 0.5 + 0.5) * w, out.y = (0.5 - v.y * 0.5) * h;
+    out.seen = v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+    return out;
+  }
+
+  /** The first of `objects` under a place on the page: `{ object, x, y, z, far }`, or null. For taps and clicks. */
+  pick(px, py, objects) {
+    const hit = this.#aim(px, py).intersectObjects(objects, true)[0];
+    if (!hit) return null;
+    let object = hit.object;
+    while (!objects.includes(object)) object = object.parent;
+    return { object, x: hit.point.x, y: hit.point.y, z: hit.point.z, far: hit.distance };
+  }
+
+  /** Where a place on the page meets flat ground at `height`: `{ x, y, z }`, or null when it's looking at the sky. */
+  ground(px, py, height = 0) {
+    const { origin, direction } = this.#aim(px, py).ray, far = (height - origin.y) / direction.y;
+    return far > 0 && Number.isFinite(far) ? { x: origin.x + direction.x * far, y: height, z: origin.z + direction.z * far } : null;
+  }
+
+  #aim(px, py) {
+    const ray = (this.#ray ??= new T.Raycaster()), { left, top, width, height } = this.canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(((px - left) / width) * 2 - 1, 1 - ((py - top) / height) * 2), this.camera);
+    return ray;
+  }
+
+  /** Stand something on the floor, turned to `yaw`. */
+  place(object, x, z, yaw = 0) {
+    object.position.set(x, this.space ? this.space.floorAt(x, z) : 0, z);
+    object.rotation.y = -yaw;
+    return object;
   }
 
   // --- Light and what shots do ---
@@ -391,7 +483,7 @@ export class Engine3D {
   /** Just the sparks, thrown along `way` if you give one. */
   spark(x, y, z, way = null, n = 12) {
     const s = this.cloud;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n && s.n > 0; i++) {
       const k = this.nextSpark++ % s.n, j = k * 3;
       s.pos[j] = x, s.pos[j + 1] = y, s.pos[j + 2] = z;
       s.move[j] = (Math.random() - 0.5) * 3.4 + (way?.x ?? 0) * 2;
@@ -404,7 +496,7 @@ export class Engine3D {
   /** How much lamplight falls on a place, from 0. For lighting hands, or for guards who can't see in the dark. */
   lampAt(v) {
     let lit = 0;
-    for (const s of this.slots) if (s.lamp !== null) lit += s.on * Math.max(0, 1 - s.light.position.distanceTo(v) / 7);
+    for (const s of [...this.slots, ...this.glows]) if (s.lamp !== null) lit += s.on * Math.max(0, 1 - s.light.position.distanceTo(v) / 7);
     return lit;
   }
 
@@ -421,7 +513,8 @@ export class Engine3D {
   draw() {
     if (this.lost) return;
     const { renderer, scene, camera } = this, dt = this.#dt, eye = camera.position;
-    this.#lamplight(dt, eye.x, eye.z);
+    const near = this.focus ?? this.#near ?? eye;
+    this.#lamplight(dt, near.x, near.z);
     camera.getWorldDirection(this.#way);
     this.#carry(eye);
     this.flashed = Math.max(0, this.flashed - dt);
@@ -443,9 +536,9 @@ export class Engine3D {
     if (!t) return;
     if (b.held) t.position.copy(b.from), t.target.position.copy(b.to);
     else {
-      this.#side.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-      t.position.copy(eye).addScaledVector(this.#side, torch.side);
-      t.position.y -= torch.drop;
+      this.#side.set(torch.side, torch.head ? -torch.drop : 0, 0).applyQuaternion(this.camera.quaternion);
+      t.position.copy(eye).add(this.#side);
+      if (!torch.head) t.position.y -= torch.drop;
       t.target.position.copy(eye).addScaledVector(this.#way, 8);
     }
     t.target.updateMatrixWorld();
@@ -456,27 +549,38 @@ export class Engine3D {
 
   // The nearest lamps light the room. One that's replaced fades out before the next comes up
   #lamplight(dt, x, z) {
-    const { slots, lamps, set: { lamp } } = this, near = this.#nearest(x, z);
+    const { slots, glows } = this, near = this.#nearest(x, z);
+    this.#share(slots, near, 0, dt);
+    if (glows.length) this.#share(glows, near, slots.length, dt);
+  }
+
+  // Hand the lamps in `near`, from `start` on, to these lights
+  #share(slots, near, start, dt) {
+    const { lamps, set: { lamp } } = this, end = start + slots.length;
     // Whoever already has one of the nearest keeps it, and the rest share what's left
     for (const s of slots) {
-      const k = s.lamp === null ? -1 : near.indexOf(s.lamp);
-      s.next = k < 0 ? null : s.lamp;
-      if (k >= 0) near[k] = -1;
+      let k = end;
+      while (k-- > start && near[k] !== s.lamp);
+      s.next = s.lamp === null || k < start ? null : s.lamp;
+      if (s.next !== null) near[k] = -1;
     }
     for (const s of slots) {
       if (s.next !== null) continue;
-      const k = near.findIndex(taken);
-      if (k >= 0) s.next = near[k], near[k] = -1;
+      let k = start;
+      while (k < end && near[k] < 0) k++;
+      if (k < end) s.next = near[k], near[k] = -1;
     }
     for (let i = 0; i < slots.length; i++) {
-      const s = slots[i];
+      const s = slots[i], n = start + i;
       if (s.next === s.lamp && s.lamp !== null) s.on = Math.min(1, s.on + dt * 5);
       else if ((s.on = s.lamp === null ? 0 : Math.max(0, s.on - dt * 5)) === 0 && (s.lamp = s.next) !== null) s.color = undefined;
       const l = lamps[s.lamp];
       if (l) this.#hang(s, l);
-      const flicker = this.still ? 1 : 0.93 + 0.05 * Math.sin(this.time * 9 + i * 2.4) + 0.04 * Math.sin(this.time * 23 + i);
+      const flicker = this.still ? 1 : 0.93 + 0.05 * Math.sin(this.time * 9 + n * 2.4) + 0.04 * Math.sin(this.time * 23 + n);
       s.light.intensity = (l?.power ?? lamp.power) * s.on * flicker;
-      s.shade.on = s.on > 0;
+      s.level.value = s.on;
+      // Still on while it's dark between two lamps, or whatever it shades would flash for a frame
+      if (s.shade) s.shade.on = s.lamp !== null;
     }
   }
 
@@ -486,23 +590,25 @@ export class Engine3D {
     if (s.color !== color) s.light.color.set(s.color = color);
     else if (p.x === l.x && p.y === l.y - 0.05 && p.z === l.z) return;
     p.set(l.x, l.y - 0.05, l.z);
-    s.shade.aim(p, this.#at.set(l.x, l.y - 3, l.z + 0.001));
+    const to = l.aim;
+    s.shade?.aim(p, to ? this.#at.set(to.x, to.y, to.z) : this.#at.set(l.x, l.y - 3, l.z + 0.001));
   }
 
-  // The lamps nearest to you, one for each slot, nearest first. -1 where there aren't enough
+  // The lamps nearest to you, one for each light, nearest first. -1 where there aren't enough
   #nearest(x, z) {
-    const { slots, lamps } = this, here = this.roomAt(x, z), picks = this.#picks, far = this.#far;
-    picks.length = far.length = slots.length;
+    const { slots, glows, lamps, set: { lamp: { through } } } = this, all = slots.length + glows.length, here = this.roomAt(x, z), picks = this.#picks, far = this.#far;
+    picks.length = far.length = all;
     picks.fill(-1), far.fill(Infinity);
     for (let i = 0; i < lamps.length; i++) {
       const l = lamps[i];
-      let d = Math.hypot(l.x - x, l.z - z) + (l.room === here ? 0 : 3), lit = false;
+      let d = Math.hypot(l.x - x, l.z - z) + (l.room === here ? 0 : through), lit = false;
       for (const s of slots) if (s.lamp === i) lit = true;
+      for (const s of glows) if (s.lamp === i) lit = true;
       if (lit) d -= 0.6; // so two at the same distance don't take turns
-      let k = slots.length;
+      let k = all;
       while (k > 0 && d < far[k - 1]) k--;
-      for (let j = slots.length - 1; j > k; j--) far[j] = far[j - 1], picks[j] = picks[j - 1];
-      if (k < slots.length) far[k] = d, picks[k] = i;
+      for (let j = all - 1; j > k; j--) far[j] = far[j - 1], picks[j] = picks[j - 1];
+      if (k < all) far[k] = d, picks[k] = i;
     }
     return picks;
   }

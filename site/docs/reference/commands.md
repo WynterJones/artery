@@ -22,6 +22,7 @@ Run any tool with `--help` to see all its options.
 | `artery-sdk init` | [Starts a new game](https://artery.wynter.ai/docs/start/new-game/). `--3d` or `--2d` for one you can play right away |
 | `artery-sdk sync` | [Copies in the newest modules and title card art](https://artery.wynter.ai/docs/ship/update-sdk/) |
 | `artery-sdk check` | Fails if a copy is old or edited, or if the game [draws without Artery](https://artery.wynter.ai/docs/start/engines/) |
+| `artery-sdk games` | Lists the games in `games.json`, with the engine and SDK version each one is on |
 
 ## Art
 

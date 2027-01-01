@@ -11,7 +11,8 @@
     ] },
     { "id": "render", "title": "Rendering", "summary": "2D games, 3D shaders, shadows, crowds and HTML panels.", "groups": [
       { "title": "2D games", "articles": ["2d-engine", "2d-stage", "2d-levels", "2d-movement", "2d-light", "2d-effects"] },
-      { "title": "3D scenes", "articles": ["3d-engine", "shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
+      { "title": "3D scenes", "articles": ["3d-engine", "3d-effects", "shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
+      { "title": "Over the picture", "articles": ["health-bars"] },
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }
     ] },
     { "id": "characters", "title": "Characters", "summary": "Load models, skin them and play animation clips.", "groups": [
@@ -19,6 +20,7 @@
       { "title": "Animation", "articles": ["clips", "skinning"] }
     ] },
     { "id": "gameplay", "title": "Gameplay", "summary": "Controls, game feel, saves and multiplayer.", "groups": [
+      { "title": "Whole games", "articles": ["game-shell", "shooter-kit", "platformer-kit"] },
       { "title": "Game feel", "articles": ["juice", "genre-loops", "first-person", "enemies", "2d-enemies"] },
       { "title": "Controls", "articles": ["input", "touch-controls", "tab-guard"] },
       { "title": "Progress", "articles": ["saves", "ranks-and-profiles"] },

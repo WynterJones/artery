@@ -21,14 +21,15 @@ just playtest   # play every branch in a real browser, while it's being served
 
 | File in `site/game/` | What it does |
 | --- | --- |
-| `game.js` | The rules, and nothing else. No screen, so tests can run it |
+| `game.js` | What's different about this game's rules. The rest are Artery's, in `../src/artery-platformer.js` |
 | `level.js` | The levels |
 | `view.js` | What you see, drawn by [Artery's 2D engine](https://artery.wynter.ai/docs/render/2d-engine/): light, shadows, water, weather, particles and the camera |
 | `controls.js` | Keys, controller and touch buttons. Players can change the keys |
 | `sound.js` | Which sound goes with what, and when the music gets tense |
 | `run.js` | Records a run so it can be played back to the same ending |
 | `autoplay.js` | Plays by itself, behind the title and in the tests |
-| `menu.js`, `lettering.js`, `style.css` | The title, pause, settings and ending screens |
+| `main.js`, `hud.js` | Joins the parts up, and draws the hearts, coins and fires |
+| `style.css` | How the title, pause, settings and ending screens look. The screens themselves are in `site/index.html` |
 
 `site/src/` is Artery, plus files its tools write. `just sync-sdk` replaces them, so don't edit them. The engine in there is the only thing that draws this game, and `just verify` fails if that changes. [Here's why](https://artery.wynter.ai/docs/start/engines/). `core/`, `wasm/` and `cli/` hold a small set of rules in Blood. The game doesn't use them until you move something there.
 

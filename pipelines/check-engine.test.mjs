@@ -12,7 +12,7 @@ import { Engine3D, LOOK_3D } from '../sdk/artery-engine3d.js';
 
 const run = promisify(execFile), root = join(import.meta.dirname, '..'), sdk = join(root, 'sdk');
 const box = mkdtempSync(join(tmpdir(), 'artery-engine-')), tool = join(box, 'artery-sdk');
-await run('go', ['build', '-o', tool, './pipelines/sdk-pack/main.go'], { cwd: root });
+await run('go', ['build', '-o', tool, '.'], { cwd: join(root, 'pipelines/sdk-pack') });
 test.after(() => rmSync(box, { recursive: true, force: true }));
 
 const check = async (dir) => {
@@ -65,6 +65,7 @@ for (const [what, text] of Object.entries({
   'Pixi by name': "import { Application } from 'pixi.js'; const app = new Application();",
   'Babylon by name': "import { Engine } from '@babylonjs/core/Engines/engine'; const e = new Engine(canvas);",
   'Kaplay from the web': "import kaplay from 'https://unpkg.com/kaplay@3001/dist/kaplay.mjs'; kaplay();",
+  'Three.js from the web, without saying https': "import * as THREE from '//cdn.jsdelivr.net/npm/three@0.180/build/three.module.js'; new THREE.Scene();",
   'a bundle that is all one line': `const u='//',k="/*";${'let a=1;'.repeat(400)}const r=new WebGLRenderer({canvas});`,
   'a renderer between two strings that look like a comment': "const any = 'image/*'; const r = new WebGLRenderer({}); const all = '*/*';",
 })) {
@@ -130,6 +131,21 @@ test('painting a picture on a canvas is fine, and so is talking about WebGL', as
   assert.ok(ok, said);
 });
 
+test('copies of the SDK published under stamped names are fine, until somebody changes one', async () => {
+  const dir = game('2d'), at = join(dir, 'site/js'), stamp = '-c93a238a95';
+  mkdirSync(at);
+  for (const f of ['artery-2d.js', 'artery-engine2d.js', 'artery-light2d.js']) {
+    const text = readFileSync(join(sdk, f), 'utf8').replace(/(artery-[\w-]+)\.js(?=')/g, `$1${stamp}.js`);
+    writeFileSync(join(at, f.replace('.js', `${stamp}.js`)), text);
+  }
+  const fine = await check(dir);
+  assert.ok(fine.ok, fine.said);
+  appendFileSync(join(at, `artery-engine2d${stamp}.js`), '\nexport const mine = 1;');
+  const not = await check(dir);
+  assert.ok(!not.ok);
+  assert.match(not.said, /ENGINE .*artery-engine2d-c93a238a95\.js draws for itself/);
+});
+
 test('a game with no engine has to pick one before it draws', async () => {
   const { ok, said } = await check(game('none', { 'site/game/draw.js': "const g = canvas.getContext('2d');" }));
   assert.ok(!ok, said);
@@ -167,8 +183,8 @@ test('an engine says so when it gets an option it does not have', () => {
 });
 
 test('both starters take everything they draw with from an engine', () => {
-  for (const [at, name] of [['2d', 'Engine2D'], ['fps', 'Engine3D']]) {
+  for (const [at, name] of [['2d', 'PlatformView'], ['fps', 'ShooterView']]) {
     const view = readFileSync(join(root, 'starters', at, 'site/game/view.js'), 'utf8');
-    assert.match(view, new RegExp(`new ${name}\\(`));
+    assert.match(view, new RegExp(`extends ${name}\\b`));
   }
 });

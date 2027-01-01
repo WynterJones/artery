@@ -141,9 +141,12 @@ export class ArteryStage2D {
     return this.layers.find((l) => l.id === id);
   }
 
-  resize(dpr = 1) {
-    const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+  /** Match the canvas to the room it has on the page. */
+  resize(dpr = 1) { this.fit(this.canvas.clientWidth * dpr, this.canvas.clientHeight * dpr); }
+
+  /** Give the canvas this many pixels, whatever room it has. */
+  fit(width, height) {
+    const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;

@@ -2,10 +2,10 @@
 // Unifies Keyboard/Mouse, Xbox/XInput, PS5 DualSense, and Mobile Touch into one zero-GC polling frame, with one
 // action map per kind of play (`useActions`), rumble, and `[data-artery-glyph]` prompts that follow the device.
 
-import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js?v=fc40967c04';
-import { mountActionDeck, mountTwinStick } from './artery-touch.js?v=fc40967c04';
+import { DEFAULT_ACTIONS, MOVE_KEYS, conflictFor, defaultKeys, glyphFor, keysFor, settleKeys } from './artery-actions.js?v=433bc1dd36';
+import { mountActionDeck, mountTwinStick } from './artery-touch.js?v=433bc1dd36';
 
-export { DEFAULT_ARTERY_KEYMAP } from './artery-actions.js?v=fc40967c04';
+export { DEFAULT_ARTERY_KEYMAP } from './artery-actions.js?v=433bc1dd36';
 
 const TAB_GUARD_STORAGE_KEY = 'artery_tab_guard_v1';
 

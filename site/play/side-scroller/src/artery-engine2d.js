@@ -16,7 +16,8 @@
 //     engine.fx.draw(engine.stage);
 //     engine.end();
 //
-// A game that paints its own 2D canvas skips begin() and end() and calls show(frame) to have it lit.
+// A game that paints its own 2D canvas asks for a fixed `size`, skips begin() and end(), and calls show(frame)
+// to have it lit.
 // Distances are world pixels with y pointing down. The parts are in `stage`, `light`, `fx`, `juice`, `squash`
 // and `lead`, and each has its own notes at the top of its file.
 import { ArteryStage2D } from './artery-2d.js';
@@ -31,6 +32,8 @@ export const LOOK_2D = Object.freeze({
   /** World pixels from top to bottom on a wide screen. A tall phone gets up to `stretch` times as many. */
   height: 180,
   stretch: 2,
+  /** `{ w, h }` for a game painted at one size: that many pixels on the canvas, however big the page shows it. */
+  size: null,
   /** False for smooth pictures, which then get smooth light too. */
   pixel: true,
   clear: Object.freeze([0.02, 0.02, 0.05, 1]),
@@ -63,6 +66,8 @@ export class Engine2D {
     /** Seconds of play. `rate` drops under 1 while a hit holds everything still: give it to your clock. */
     this.time = 0;
     this.rate = 1;
+    /** 2 shows half as much of the place, twice as big. Change it whenever you like. */
+    this.zoom = 1;
     /** What the camera can see, in world pixels. */
     this.frame = { x: 0, y: 0, w: 0, h: 0 };
     this.tiles = null;
@@ -156,10 +161,23 @@ export class Engine2D {
   }
 
   _size() {
-    const { stage, set } = this, shape = stage.canvas.clientHeight / Math.max(1, stage.canvas.clientWidth);
+    const { stage, set, zoom } = this, { size } = set;
+    if (size) {
+      stage.viewH = size.h / zoom;
+      stage.fit(size.w, size.h);
+      return;
+    }
     // A tall phone shows more sky and more ground, with the floor just above the buttons
-    stage.viewH = set.height * Math.max(1, Math.min(set.stretch, shape));
+    const shape = stage.canvas.clientHeight / Math.max(1, stage.canvas.clientWidth);
+    stage.viewH = set.height * Math.max(1, Math.min(set.stretch, shape)) / zoom;
     stage.resize(Math.min(2, globalThis.devicePixelRatio || 1));
+  }
+
+  /** A new fixed size, for a painted game that has one shape for a phone and another for a desk. */
+  resize(w, h) {
+    this.set.size = { w, h };
+    this._size();
+    this._seen();
   }
 
   _seen() {
@@ -185,6 +203,18 @@ export class Engine2D {
 
   /** Where something is between two ticks: `engine.at(foe.x, foe.wasX)`. A long way in one tick is a jump, not a step. */
   at(now, was) { return was === undefined || Math.abs(now - was) > 40 ? now : was + (now - was) * this._alpha; }
+
+  /**
+   * Where a place in the world is on the canvas, for a name or a health bar: `{ x, y, seen }` in CSS pixels from
+   * the corner of the canvas. `z` is only there so the same call works in the 3D engine.
+   */
+  over(x, y, z = 0, out = {}) {
+    const v = this._shown || this.frame, { clientWidth: w, clientHeight: h } = this.canvas;
+    const px = (x - v.x) / v.w, py = (y - v.y) / v.h;
+    out.x = px * w, out.y = py * h;
+    out.seen = px >= 0 && px <= 1 && py >= 0 && py <= 1;
+    return out;
+  }
 
   /** Close the picture in to a circle round a place, 0 to 1. */
   iris(much, x, y) {
