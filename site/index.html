@@ -27,11 +27,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/rabbit/popups.css" />
-  <link rel="stylesheet" href="/assets/artery-fd24680e78.css" />
+  <link rel="stylesheet" href="/assets/artery-f15d1ff8ae.css" />
   <script defer src="https://patterns.wynter.ai/dist/patterns-map.js"></script>
   <script type="module" src="https://patterns.wynter.ai/dist/blood-pattern.js"></script>
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.16.0","url":"https://artery.wynter.ai/","description":"Bloodlang 2D and 3D browser and native game engine with a zero-import WebAssembly core, a WebGL2 2D stage, crowds of up to 256 animated characters, an 8,192-particle fire and smoke solver, HTML panels in the 3D scene, 3-stem adaptive music, room codes, replays, desktop app packaging and 10 post-process shaders with 16x16x16 3D .cube LUTs.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"Artery","applicationCategory":"DeveloperApplication","operatingSystem":"WebAssembly, WebGL2, macOS, Linux","softwareVersion":"0.17.0","url":"https://artery.wynter.ai/","description":"Bloodlang 2D and 3D browser and native game engine with a zero-import WebAssembly core, a WebGL2 2D stage, crowds of up to 256 animated characters, an 8,192-particle fire and smoke solver, HTML panels in the 3D scene, 3-stem adaptive music, room codes, replays, desktop app packaging and 10 post-process shaders with 16x16x16 3D .cube LUTs.","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"Organization","name":"Wynter.ai","url":"https://wynter.ai","founder":{"@type":"Person","name":"Wynter Jones"}}]}</script>
 </head>
 <body class="home">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -70,6 +70,7 @@
           <li><a href="/#games">Games</a></li>
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/studio/">Open 3D Studio</a></li>
+          <li><a href="https://github.com/WynterJones/artery">Get the code</a></li>
       </ul>
     </nav>
   </header>
@@ -90,6 +91,7 @@
           <div class="hero-cta-row">
             <a class="btn btn-primary" data-rabbit-group="button" data-rabbit-accent="1" href="/studio/">Play in Studio &rarr;</a>
             <a class="btn btn-ghost" data-rabbit-group="button" href="/docs/">Engine Docs</a>
+            <a class="btn btn-ghost" data-rabbit-group="button" href="https://github.com/WynterJones/artery">Get the code</a>
           </div>
         </div>
 
@@ -188,8 +190,8 @@
     <section id="games" class="section-band" aria-labelledby="games-h2">
       <div class="wrap">
         <div class="centered-head">
-          <h2 id="games-h2" class="section-title">Four to play now. Two on the&nbsp;way.</h2>
-          <p class="lead">Blackward and GangstaBricks were rebuilt on the two engines. The next two are moving onto them&nbsp;too.</p>
+          <h2 id="games-h2" class="section-title">Five to play now. One on the&nbsp;way.</h2>
+          <p class="lead">Blackward, GangstaBricks and Dead Reckoning were rebuilt on the two engines. League of Light is&nbsp;next.</p>
         </div>
 
         <div class="games-grid play-grid" data-rabbit-surface>
@@ -250,10 +252,21 @@
               </div>
             </div>
           </article>
-        </div>
 
-        <h3 id="soon-h3" class="soon-title">Coming soon</h3>
-        <div class="games-grid soon-grid" data-rabbit-surface>
+          <article class="proof-card" data-rabbit-group="card" data-rabbit-z="6">
+            <a class="proof-thumb" href="https://deadreckoning.wynter.ai/" tabindex="-1" aria-hidden="true"><img src="/img/games/dead-reckoning-720.webp" srcset="/img/games/dead-reckoning-720.webp 720w, /img/games/dead-reckoning.webp 1440w" sizes="(max-width: 900px) 92vw, 570px" alt="" width="720" height="443" loading="lazy" decoding="async" /></a>
+            <div class="proof-body">
+              <div class="game-head-row">
+                <h3>Dead Reckoning</h3>
+                <span class="game-status is-live"><span class="status-dot" aria-hidden="true"></span>Playable</span>
+              </div>
+              <p>Turn-based tactics, on the 2D engine. Plan your turn and shove a wolf off a floating&nbsp;island.</p>
+              <div class="game-actions-row">
+                <a class="btn btn-primary btn-sm" data-rabbit-group="button" data-rabbit-accent="1" href="https://deadreckoning.wynter.ai/">Play Dead Reckoning &rarr;</a>
+              </div>
+            </div>
+          </article>
+
           <article class="proof-card" data-rabbit-group="card" data-rabbit-z="6">
             <button
               type="button"
@@ -267,28 +280,11 @@
               <span class="zoom-pill">View larger</span>
             </button>
             <div class="proof-body">
-              <span class="game-status is-soon">Coming soon</span>
-              <h3>League of Light</h3>
+              <div class="game-head-row">
+                <h3>League of Light</h3>
+                <span class="game-status is-soon">Coming soon</span>
+              </div>
               <p>Spin a slot machine to send marines and tanks across a burning bridge. Heading for the 3D&nbsp;engine.</p>
-            </div>
-          </article>
-
-          <article class="proof-card" data-rabbit-group="card" data-rabbit-z="6">
-            <button
-              type="button"
-              class="proof-thumb-btn" data-rabbit-group="button"
-              data-lightbox-src="/img/games/dead-reckoning.webp"
-              data-lightbox-title="Dead Reckoning: Turn-Based Tactics on a Floating Island"
-              data-lightbox-alt="Dead Reckoning 8x8 floating rainy pine island diorama with a wrecked red sedan casting a 2-lane headlight beam across walkable tiles, wolves, and a charging stag"
-              title="Open the full-size Dead Reckoning picture"
-            >
-              <img src="/img/games/dead-reckoning-720.webp" alt="Dead Reckoning 8x8 floating island diorama with wrecked sedan headlight beam" width="720" height="443" loading="lazy" decoding="async" />
-              <span class="zoom-pill">View larger</span>
-            </button>
-            <div class="proof-body">
-              <span class="game-status is-soon">Coming soon</span>
-              <h3>Dead Reckoning</h3>
-              <p>Plan your turn and shove a wolf off a floating island. Heading for the 2D&nbsp;engine.</p>
             </div>
           </article>
         </div>
@@ -661,8 +657,9 @@ artery sfx 1 dist/cannon-90mm.wav     # Synthesize 16-bit 22,050 Hz procedural .
               <span>From an empty folder to a game people can download</span>
               <button type="button" class="copy-btn" data-rabbit-group="button" data-copy-target="#snip-ship">Copy</button>
             </div>
-            <pre class="code-block"><code id="snip-ship"># 1. Start from a game that already works. --2d is a side-scroller, --fps is first person
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+            <pre class="code-block"><code id="snip-ship"># 1. Start from a game that already works. --2d is a side-scroller, --3d is first person
+git clone --depth 1 https://github.com/WynterJones/artery && cd artery
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game" --2d
 
 # 2. Pack the screens you cut from your concept art, then fail the build if one was skipped
 artery-art pack
@@ -726,6 +723,7 @@ artery-standalone pack --site site --name "My Game" --slug my-game --icon icon-5
       <nav class="footer-links" aria-label="Footer">
         <a href="/studio/">3D Studio</a>
         <a href="/docs/">Docs</a>
+        <a href="https://github.com/WynterJones/artery">GitHub</a>
         <a href="/llms.txt">llms.txt</a>
         <a href="/terms/">Terms</a>
         <a href="/privacy/">Privacy</a>
@@ -733,7 +731,7 @@ artery-standalone pack --site site --name "My Game" --slug my-game --icon icon-5
     </div>
   </footer>
   <script type="module" src="/cels/cels-player.js"></script>
-  <script type="module" src="/assets/pier/bf955ec812/pier-walk.js"></script>
+  <script type="module" src="/assets/pier/9e81f577f5/pier-walk.js"></script>
   <script defer src="/assets/artery-5c9c15d575.js"></script>
 </body>
 </html>

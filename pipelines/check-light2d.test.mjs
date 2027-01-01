@@ -59,13 +59,20 @@ test('a beam lights what it points at and nothing behind it', () => {
 });
 
 test('the rules read brightness from the beam too', () => {
-  const ask = (name, lamps, ...at) => ArteryLight2D.prototype[name].call({ ambient: [0.1, 0.1, 0.1], lamps }, ...at);
+  let tilt = 1;
+  const ask = (name, lamps, ...at) => ArteryLight2D.prototype[name].call({ ambient: [0.1, 0.1, 0.1], lamps, tilt }, ...at);
   const torch = { x: 0, y: 0, radius: 200, power: 1, on: true, angle: 0, spread: 0.5 };
   const bulb = { x: -150, y: 0, radius: 200, power: 0.3, on: true };
   assert.ok(ask('brightnessAt', [torch], 60, 0) > 0.8);
   assert.ok(Math.abs(ask('brightnessAt', [torch], -60, 0) - 0.1) < 1e-9);
   assert.equal(ask('strongestAt', [torch, bulb], 60, 0), torch);
   assert.equal(ask('strongestAt', [torch, bulb], -60, 0), bulb);
+  // On a floor seen at an angle, up the picture is further away than it looks
+  const lamp = { x: 0, y: 0, radius: 200, power: 1, on: true };
+  const flat = ask('brightnessAt', [lamp], 0, 90);
+  tilt = 0.5;
+  assert.ok(ask('brightnessAt', [lamp], 0, 90) < flat - 0.3);
+  assert.equal(ask('brightnessAt', [lamp], 0, 45), ask('brightnessAt', [lamp], 90, 0));
 });
 
 test('flicker repeats, stays positive and averages one', () => {
@@ -101,4 +108,10 @@ test('every mark the stage writes has somewhere to be kept', () => {
   const stage = readFileSync(new URL('../sdk/artery-2d.js', import.meta.url), 'utf8');
   assert.match(stage, /info=vec4\(vLook\.x[^;]*vLook\.y[^;]*vLook\.z/);
   assert.match(light, /this\._scene = own \? null : this\._target\(w, h, \[gl\.RGBA8, gl\.RGBA8\]\)/);
+});
+
+test('a height below the feet is never taken for water, and water never for a height', () => {
+  const stage = readFileSync(new URL('../sdk/artery-2d.js', import.meta.url), 'utf8');
+  assert.match(stage, /vLook\.z>50\. \? vLook\.z-99\. : clamp\(-vLook\.z,0\.,\.498\)/);
+  assert.match(stage, /wet \? 99 \+ wet : stand \? up \/ 255 : 0/);
 });

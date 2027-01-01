@@ -1,7 +1,7 @@
 {
-  "engineVersion": "0.16.0",
+  "engineVersion": "0.17.0",
   "modules": {
-    "artery-2d.js": "d9c9c0ee89ea",
+    "artery-2d.js": "bc23d775df37",
     "artery-actions.js": "f9dc7d9006c2",
     "artery-actors.js": "c50248405aa0",
     "artery-anim.js": "88674aa32000",
@@ -19,7 +19,7 @@
     "artery-cull.js": "2d703e427fd6",
     "artery-dialogue.js": "3555cf0fcfcb",
     "artery-ear.js": "b8dd4e4b63e5",
-    "artery-engine2d.js": "3f232e7c3950",
+    "artery-engine2d.js": "1d2cd493afe9",
     "artery-engine3d.js": "f48aa19b20d3",
     "artery-figure.js": "ad53b786e1ee",
     "artery-foes2d.js": "224d74854806",
@@ -33,10 +33,11 @@
     "artery-html.js": "6aaa5ffd0009",
     "artery-impacts.js": "71a4b584c1a1",
     "artery-input.js": "6d8a78ff4737",
+    "artery-iso2d.js": "a14aadaae23b",
     "artery-juice.js": "aed9c678a853",
     "artery-lettering.js": "de513c394fa3",
-    "artery-light2d-shaders.js": "4a7500f5eedd",
-    "artery-light2d.js": "35d6b746a6e9",
+    "artery-light2d-shaders.js": "43147090ab6e",
+    "artery-light2d.js": "0f951d833081",
     "artery-loader.js": "37254950ef07",
     "artery-loops.js": "d591e41968b6",
     "artery-menus.css": "49cd1e6038b0",
@@ -74,7 +75,7 @@
     "cards/wynter-wide-5d4daa5896.webp": "5d4daa5896d6",
     "glb-rig.js": "7c1aa4f89249",
     "howler.js": "b5962c6ae174",
-    "index.js": "ad0ceec9bc54",
+    "index.js": "e24a389e53f2",
     "vendor/three-LICENSE": "852e0e869916",
     "vendor/three.js": "3e690ac7d180"
   }

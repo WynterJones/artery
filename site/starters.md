@@ -54,8 +54,8 @@ The README says what to change first and which file it's in.
 ## One command
 
 ```sh
-artery-sdk init --3d --dir ./my-game --title "My Game"
-artery-sdk init --2d --dir ./my-game --title "My Game"
+./dist/artery-sdk init --3d --dir ../my-game --title "My Game"
+./dist/artery-sdk init --2d --dir ../my-game --title "My Game"
 ```
 
 `--3d` gives you Ember Keep and `--2d` gives you Night Lamp, with your own name on it. [The guide](https://artery.wynter.ai/docs/start/new-game/) lists what lands in the folder.

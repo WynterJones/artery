@@ -979,7 +979,7 @@ function runBakuSimplify(inGlbPath, outGlbPath, spec) {
   `;
 
   try {
-    const out = execFileSync('/Users/wynterjones/.local/bin/ba', [
+    const out = execFileSync(process.env.ARTERY_BROWSER || 'ba', [
       '--session', session, 'script.run',
       '--json', JSON.stringify({ code: script, root: arteryRoot }),
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -987,7 +987,7 @@ function runBakuSimplify(inGlbPath, outGlbPath, spec) {
     if (parsed.ok === false || parsed.error) throw new Error(JSON.stringify(parsed.error || parsed));
     return parsed.result;
   } finally {
-    try { execFileSync('/Users/wynterjones/.local/bin/ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
+    try { execFileSync(process.env.ARTERY_BROWSER || 'ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
   }
 }
 

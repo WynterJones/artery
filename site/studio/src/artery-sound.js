@@ -8,8 +8,8 @@
 //   sound.across('coin', x, middle, half);                something on a flat screen, left or right of its middle
 //
 // Your game extends this with one method that turns what happened into cues. Files come from `basePath`.
-import { ArteryAudioDirector } from './artery-audio.js?v=433bc1dd36';
-import { ArteryMusicDirector } from './artery-music.js?v=433bc1dd36';
+import { ArteryAudioDirector } from './artery-audio.js?v=451007a2f7';
+import { ArteryMusicDirector } from './artery-music.js?v=451007a2f7';
 
 export class GameSound {
   constructor({ save = null, basePath = './assets/audio', volume = 0.3, press = 'press' } = {}) {

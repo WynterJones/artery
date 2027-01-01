@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -27,6 +28,9 @@ import (
 	"sync"
 	"time"
 )
+
+//go:embed browser.mjs
+var chrome string
 
 type scenario struct {
 	Goal            string
@@ -162,10 +166,16 @@ type session struct {
 // Play the steps in a new tab. An error means the browser didn't run them. Steps that ran and
 // failed come back in the session.
 var play = func(url, view string, steps []string) (*session, error) {
-	args := []string{"check", url, "--browser", "mini", "--view", view, "--timeout", "75s", "--step-timeout", "15s"}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "wynter", append(args, steps...)...)
+	cmd := exec.CommandContext(ctx, "node", append([]string{"--input-type=module", "-e", chrome, url, view}, steps...)...)
+	if away := os.Getenv("ARTERY_CHECK"); away != "" {
+		// Somewhere else to run the same steps, like a faster computer. It gets the same words and prints the same line.
+		args := append(strings.Fields(away), url, "--view", view, "--timeout", "75s", "--step-timeout", "15s")
+		cmd = exec.CommandContext(ctx, args[0], append(args[1:], steps...)...)
+	}
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Stderr = os.Stderr
 	data, err := cmd.Output()
 	var s session

@@ -6,8 +6,8 @@
 //
 // Both give you `input` (the ArteryInput, for menus and key names) and `read()`, which says what's held for the
 // tick about to run. Single presses arrive through `press(name, at)`, with the time they really happened.
-import { keysFor } from './artery-actions.js?v=433bc1dd36';
-import { ArteryInput } from './artery-input.js?v=433bc1dd36';
+import { keysFor } from './artery-actions.js?v=451007a2f7';
+import { ArteryInput } from './artery-input.js?v=451007a2f7';
 
 const MOUSE = 0.0028, CAREFUL = 0.00125; // radians per pixel, and how much slower that gets while you aim
 const FINGER = 2; // a finger has less room than a mouse, so it counts double

@@ -172,6 +172,6 @@ export function menu(html, rel) {
     if (was === html && !was.includes(`<ul class="${cls}">`)) throw new Error(`${rel} has no ${cls} menu`);
   };
   fill('nav-links', MENU);
-  fill('mobile-nav-list', [...MENU, ['/studio/', 'Open 3D Studio']]);
+  fill('mobile-nav-list', [...MENU, ['/studio/', 'Open 3D Studio'], ['https://github.com/WynterJones/artery', 'Get the code']]);
   return html;
 }

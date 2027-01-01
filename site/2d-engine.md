@@ -48,6 +48,9 @@ A short grace after a ledge, a jump that remembers an early press, climbing and 
 ### Weight
 A hit holds everything still for a moment, then shoves the camera. Sprites squash and stretch when they land.
 
+### Maps seen at an angle
+Tactics games and city builders get a flat floor to light. Lamps make ovals on it, and trees throw their shadows along it. [Dead Reckoning](https://deadreckoning.wynter.ai/) is drawn this way.
+
 ## It works with a game you've painted already
 
 Some games draw everything on one canvas. Hand the engine the finished picture and it lights that.

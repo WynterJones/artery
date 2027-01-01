@@ -1,6 +1,6 @@
 ---
 title: SDK modules
-summary: Version 0.16.0, with every file and what it gives you.
+summary: Version 0.17.0, with every file and what it gives you.
 ---
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
@@ -38,6 +38,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](/docs/render/html-panels/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](/docs/gameplay/input/) |
+| `artery-iso2d.js` | `ArteryIso2D`, `ArteryGuide2D` | [Maps seen at an angle](/docs/render/angled-maps/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](/docs/gameplay/juice/) |
 | `artery-lettering.js` | `write`, `logo`, `plate`, `dress` | [Everything round the game](/docs/gameplay/game-shell/) |
 | `artery-light2d-shaders.js` | Shaders, used by `artery-light2d.js` | [2D light](/docs/render/2d-light/) |

@@ -1,6 +1,6 @@
 # SDK modules
 
-Version 0.16.0, with every file and what it gives you.
+Version 0.17.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
@@ -38,6 +38,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
+| `artery-iso2d.js` | `ArteryIso2D`, `ArteryGuide2D` | [Maps seen at an angle](https://artery.wynter.ai/docs/render/angled-maps/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |
 | `artery-lettering.js` | `write`, `logo`, `plate`, `dress` | [Everything round the game](https://artery.wynter.ai/docs/gameplay/game-shell/) |
 | `artery-light2d-shaders.js` | Shaders, used by `artery-light2d.js` | [2D light](https://artery.wynter.ai/docs/render/2d-light/) |

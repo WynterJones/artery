@@ -10,7 +10,7 @@
       { "title": "Fire and smoke", "articles": ["particles", "particle-presets"] }
     ] },
     { "id": "render", "title": "Rendering", "summary": "2D games, 3D shaders, shadows, crowds and HTML panels.", "groups": [
-      { "title": "2D games", "articles": ["2d-engine", "2d-stage", "2d-levels", "2d-movement", "2d-light", "2d-effects"] },
+      { "title": "2D games", "articles": ["2d-engine", "2d-stage", "2d-levels", "angled-maps", "2d-movement", "2d-light", "2d-effects"] },
       { "title": "3D scenes", "articles": ["3d-engine", "3d-effects", "shaders", "lighting", "shadows", "16-bit-look", "crowds"] },
       { "title": "Over the picture", "articles": ["health-bars"] },
       { "title": "HTML in the scene", "articles": ["html-panels", "html-panel-fallback"] }

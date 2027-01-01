@@ -20,12 +20,12 @@
 // to have it lit.
 // Distances are world pixels with y pointing down. The parts are in `stage`, `light`, `fx`, `juice`, `squash`
 // and `lead`, and each has its own notes at the top of its file.
-import { ArteryStage2D } from './artery-2d.js?v=433bc1dd36';
-import { ArteryFx2D, ArterySquash } from './artery-fx2d.js?v=433bc1dd36';
-import { ArteryJuiceDirector } from './artery-juice.js?v=433bc1dd36';
-import { ArteryLight2D } from './artery-light2d.js?v=433bc1dd36';
-import { ArteryCameraLead } from './artery-move2d.js?v=433bc1dd36';
-import { Tile } from './artery-tiles2d.js?v=433bc1dd36';
+import { ArteryStage2D } from './artery-2d.js?v=451007a2f7';
+import { ArteryFx2D, ArterySquash } from './artery-fx2d.js?v=451007a2f7';
+import { ArteryJuiceDirector } from './artery-juice.js?v=451007a2f7';
+import { ArteryLight2D } from './artery-light2d.js?v=451007a2f7';
+import { ArteryCameraLead } from './artery-move2d.js?v=451007a2f7';
+import { Tile } from './artery-tiles2d.js?v=451007a2f7';
 
 /** What a game gets when it doesn't ask for anything else: lit pixel art, seen from the side. */
 export const LOOK_2D = Object.freeze({
@@ -38,6 +38,11 @@ export const LOOK_2D = Object.freeze({
   pixel: true,
   clear: Object.freeze([0.02, 0.02, 0.05, 1]),
   light: Object.freeze({ bloom: 0.45, vignette: 0.34, soft: 4, seep: 9, relief: 0.8 }),
+  /**
+   * 1 looks straight at the wall, or straight down. For a map seen at an angle it's the height of a floor tile
+   * over its width, which `ArteryIso2D.tilt` gives you: lamps and shadows then lie flat on the floor.
+   */
+  tilt: 1,
   /** How far the camera looks ahead of a running hero. null keeps them in the middle, for games seen from above. */
   lead: Object.freeze({ ahead: 34, rise: 22 }),
   ease: 7, // how quickly the camera catches up
@@ -58,7 +63,7 @@ export class Engine2D {
     const set = this.set = { ...LOOK_2D, ...look };
     const stage = this.stage = new ArteryStage2D(canvas, { world: { w: set.height, h: set.height }, viewHeight: set.height, pixelArt: set.pixel, clear: set.clear });
     this.canvas = canvas, this.gl = stage.gl;
-    this.light = stage.light = new ArteryLight2D(stage.gl, { pixel: set.pixel, ...LOOK_2D.light, ...set.light });
+    this.light = stage.light = new ArteryLight2D(stage.gl, { pixel: set.pixel, tilt: set.tilt, ...LOOK_2D.light, ...set.light });
     this.fx = new ArteryFx2D(stage, { size: set.particles });
     this.juice = new ArteryJuiceDirector();
     this.squash = new ArterySquash();
@@ -73,7 +78,7 @@ export class Engine2D {
     this.tiles = null;
     this._alpha = 1;
     this._sky = { tiles: null, view: this.frame };
-    this._o = { x: 0, y: 0, w: 0, h: 0, src: { x: 0, y: 0, w: 0, h: 0 }, depth: 1, alpha: 1, tint: null, flip: false, rot: 0, ox: 0.5, oy: 1, add: false, glow: 0, relief: 1, wet: 0, flash: null };
+    this._o = { x: 0, y: 0, w: 0, h: 0, src: { x: 0, y: 0, w: 0, h: 0 }, depth: 1, alpha: 1, tint: null, flip: false, rot: 0, ox: 0.5, oy: 1, add: false, glow: 0, relief: 1, wet: 0, stand: 0, flash: null };
     this.calm(calm);
   }
 
@@ -230,10 +235,13 @@ export class Engine2D {
 
   end() { this.stage.end(); }
 
-  /** Light a canvas the game painted itself, showing `view` of the world. `over` is a second one that stays bright, for words. */
-  show(painted, view, over = null) {
+  /**
+   * Light a canvas the game painted itself, showing `view` of the world. `over` is a second one that stays bright,
+   * for words. `guide` is an ArteryGuide2D that says which pixels stand up from the floor and which shine.
+   */
+  show(painted, view, over = null, guide = null) {
     this._shown = view;
-    this.light.show(painted, view, over);
+    this.light.show(painted, view, over, guide);
   }
 
   // --- Pictures ---
@@ -243,7 +251,7 @@ export class Engine2D {
 
   /**
    * The same, for a picture that needs more. It hands you the one set of options there is, so change it,
-   * give it to draw(), and don't keep it: depth, alpha, tint, flip, rot, ox, oy, add, glow, relief, wet, flash.
+   * give it to draw(), and don't keep it: depth, alpha, tint, flip, rot, ox, oy, add, glow, relief, wet, stand, flash.
    */
   cell(x, y, w, h, sx = 0, sy = 0, sw = w, sh = h) {
     const o = this._o, s = o.src;
@@ -251,7 +259,7 @@ export class Engine2D {
     s.x = sx; s.y = sy; s.w = sw; s.h = sh;
     o.depth = o.alpha = o.relief = o.oy = 1;
     o.ox = 0.5;
-    o.glow = o.rot = o.wet = o.skew = 0;
+    o.glow = o.rot = o.wet = o.stand = o.skew = 0;
     o.tint = o.flash = null;
     o.flip = o.add = false;
     return o;

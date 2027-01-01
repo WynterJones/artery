@@ -12,9 +12,9 @@
 // The letters in a level: P is where you start, D the door out, B something to light, c a coin, G an enemy, L a
 // lamp on a post, T a torch on the wall, I a bar of the gate, and 1 to 9 the two ends of a lift. Walls, ledges,
 // ladders and spikes are in artery-tiles2d.js.
-import { ArteryCrowd2D, ArteryFoe2D, FoeMood } from './artery-foes2d.js?v=433bc1dd36';
-import { ArteryHero2D, Move } from './artery-move2d.js?v=433bc1dd36';
-import { ArteryTiles2D, Tile, overlaps } from './artery-tiles2d.js?v=433bc1dd36';
+import { ArteryCrowd2D, ArteryFoe2D, FoeMood } from './artery-foes2d.js?v=451007a2f7';
+import { ArteryHero2D, Move } from './artery-move2d.js?v=451007a2f7';
+import { ArteryTiles2D, Tile, overlaps } from './artery-tiles2d.js?v=451007a2f7';
 
 const TICK = 1 / 60;
 export const Phase2D = Object.freeze({ Play: 'play', Slip: 'slip', Door: 'door', Won: 'won', Lost: 'lost' });

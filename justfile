@@ -149,7 +149,7 @@ playtest *args:
 playtest-studio *args:
     go run pipelines/playtest/main.go -scenario pipelines/playtest/studio.json -url "http://localhost:4888/?skipBoot=1" -jobs 3 {{args}}
 
-# Play the 3D and 2D engines' own test rooms on mini. Serve the repo root first: `python3 -m http.server 4911`.
+# Play the 3D and 2D engines' own test rooms. Serve the repo root first: `python3 -m http.server 4911`.
 engines *args:
     go run pipelines/playtest/main.go -scenario pipelines/playtest/engines/playtest.json -url "http://localhost:4911/pipelines/playtest/engines/yard.html" -shorten 0 {{args}}
 

@@ -3,9 +3,9 @@
 // dashes through anyone about to swing.
 //   const bot = platformBot()
 //   bot(game, run.send)      once per tick, before game.step()
-import { FoeMood } from './artery-foes2d.js?v=433bc1dd36';
-import { Move } from './artery-move2d.js?v=433bc1dd36';
-import { Tile } from './artery-tiles2d.js?v=433bc1dd36';
+import { FoeMood } from './artery-foes2d.js?v=451007a2f7';
+import { Move } from './artery-move2d.js?v=451007a2f7';
+import { Tile } from './artery-tiles2d.js?v=451007a2f7';
 
 export class PlatformBot {
   constructor() {

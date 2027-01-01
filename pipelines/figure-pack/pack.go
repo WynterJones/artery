@@ -76,10 +76,10 @@ func (m *Model) packMeshes(w *Writer, rest map[string]any, pieces bool) error {
 		switch {
 		case key == "indices":
 			target = forIndices
-			if a.ComponentType == kindUint32 {
+			if a.ComponentType == kindUint32 && a.Type == "SCALAR" {
 				a, data = shortIndices(a, data)
 			}
-		case strings.HasPrefix(key, "TEXCOORD") && a.ComponentType == kindFloat32:
+		case strings.HasPrefix(key, "TEXCOORD") && a.ComponentType == kindFloat32 && a.Type == "VEC2":
 			a, data = shortUVs(a, data)
 		case key == "COLOR_0" && pieces:
 			a, data = shortColours(a, data)

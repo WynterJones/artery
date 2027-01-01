@@ -9,20 +9,21 @@ uniform vec2 uView; out vec2 vUv; out vec4 vTint; out vec4 vFlash; out vec3 vLoo
 void main(){ vUv=aUv; vTint=aTint; vFlash=aFlash; vLook=aLook;
   gl_Position=vec4(aPos.x/uView.x*2.-1., 1.-aPos.y/uView.y*2., 0., 1.); }`;
 // The second output only lands anywhere while a light is attached. It says how much a pixel shines by
-// itself, how much its own shading should answer to the lamps, and whether it's water.
+// itself, how much its own shading should answer to the lamps, and whether it's water or how high it is off
+// the floor, for lights with a tilt.
 const FRAG = `#version 300 es
 precision mediump float; in vec2 vUv; in vec4 vTint; in vec4 vFlash; in vec3 vLook; uniform sampler2D uTex;
 layout(location=0) out vec4 o; layout(location=1) out vec4 info;
 void main(){ vec4 t=texture(uTex,vUv); o=t*vTint;
   o.rgb=mix(o.rgb, vFlash.rgb*t.a*vTint.a, vFlash.a);
-  info=vec4(vLook.x*max(o.a,max(o.r,max(o.g,o.b))), vLook.y*o.a, vLook.z*o.a, o.a); }`;
+  info=vec4(vLook.x*max(o.a,max(o.r,max(o.g,o.b))), vLook.y*o.a, (vLook.z>50. ? vLook.z-99. : clamp(-vLook.z,0.,.498))*o.a, o.a); }`;
 
 const FLOATS = 15; // x y, u v, r g b a, flash r g b amount, glow relief wet
 const MAX_QUADS = 2048;
 
 const INK = [0.05, 0.03, 0.08, 1];
 // What outline() and castShadow() start from, so a field left by the last image never carries over
-const BARE = { src: null, depth: 1, alpha: 1, tint: null, flip: false, rot: 0, skew: 0, ox: 0.5, oy: 0.5, add: false, glow: 0, relief: 1, wet: 0, flash: null };
+const BARE = { src: null, depth: 1, alpha: 1, tint: null, flip: false, rot: 0, skew: 0, ox: 0.5, oy: 0.5, add: false, glow: 0, relief: 1, wet: 0, stand: 0, flash: null };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -200,10 +201,11 @@ export class ArteryStage2D {
    * `skew` leans the top to the right by that much of its height. `flash` is `[r, g, b, amount]` and
    * paints over the art in one color. `add` adds it to what's behind, for fire and sparks. `glow`
    * keeps it bright in the dark and `relief` is how much its shading answers to a lamp. `wet: 1` makes
-   * it the surface of a pool, when the light has `water.pools`.
+   * it the surface of a pool, when the light has `water.pools`. `stand: 1` says it stands up from the
+   * floor at its pivot, so a light with a `tilt` finds it by its feet.
    */
   image(key, o) {
-    const { x, y, w, h, src, depth = 1, alpha = 1, tint, flash, ox = 0.5, oy = 0.5, glow = 0, relief = 1, wet = 0 } = o;
+    const { x, y, w, h, src, depth = 1, alpha = 1, tint, flash, ox = 0.5, oy = 0.5, glow = 0, relief = 1, wet = 0, stand = 0 } = o;
     const t = this.textures.get(key);
     if (!t || alpha <= 0) return;
     const crisp = this.light?.pixel; // on a pixel grid everything lands on whole pixels
@@ -231,8 +233,9 @@ export class ArteryStage2D {
     for (let c = 0; c < 4; c++) {
       const right = c & 1, low = c >> 1;
       const ly = (low - oy) * h, lx = (right - ox) * w - ly * skew;
+      const up = lx * sin + ly * cos;
       d[i++] = px + ox * w + lx * cos - ly * sin;
-      d[i++] = py + oy * h + lx * sin + ly * cos;
+      d[i++] = py + oy * h + up;
       d[i++] = (o.flip ? !right : right) ? u1 : u0;
       d[i++] = low ? v1 : v0;
       d[i++] = (tint ? tint[0] : 1) * alpha;
@@ -245,7 +248,7 @@ export class ArteryStage2D {
       d[i++] = flash ? flash[3] ?? 1 : 0;
       d[i++] = glow;
       d[i++] = relief;
-      d[i++] = wet;
+      d[i++] = wet ? 99 + wet : stand ? up / 255 : 0; // minus is off the floor, and 99 and up is water
     }
     this.n++;
     this.quads++;
@@ -275,7 +278,7 @@ export class ArteryStage2D {
     e.y = o.y + o.h - e.h;
     e.skew = cast.skew / (cast.squash || 1);
     e.oy = 1;
-    e.relief = 0;
+    e.relief = e.stand = 0;
     this.image(key, e);
   }
 

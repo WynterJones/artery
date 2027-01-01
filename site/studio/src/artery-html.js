@@ -28,9 +28,9 @@ import {
   shouldArteryPanelUpload,
   supportsHtmlInCanvas,
   writeArteryPanelTransform,
-} from './artery-html-core.js?v=433bc1dd36';
+} from './artery-html-core.js?v=451007a2f7';
 
-export * from './artery-html-core.js?v=433bc1dd36';
+export * from './artery-html-core.js?v=451007a2f7';
 
 const S = ARTERY_PANEL_STATE;
 const E = ARTERY_PANEL_EVENT;

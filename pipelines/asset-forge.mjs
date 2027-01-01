@@ -430,7 +430,7 @@ function normalizeAndPreviewInBaku(rawGlbPath, uvTexPath, spec, rotZOverrideDeg 
   `;
 
   try {
-    const out = execFileSync('/Users/wynterjones/.local/bin/ba', [
+    const out = execFileSync(process.env.ARTERY_BROWSER || 'ba', [
       '--session', session, 'script.run',
       '--json', JSON.stringify({ code: script, root: arteryRoot }),
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -438,7 +438,7 @@ function normalizeAndPreviewInBaku(rawGlbPath, uvTexPath, spec, rotZOverrideDeg 
     if (parsed.ok === false || parsed.error) throw new Error(JSON.stringify(parsed.error || parsed));
     return { tmpOutGlb, meta: parsed.result };
   } finally {
-    try { execFileSync('/Users/wynterjones/.local/bin/ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
+    try { execFileSync(process.env.ARTERY_BROWSER || 'ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
   }
 }
 
@@ -468,7 +468,7 @@ export function forgeHardSurfaceTank() {
   const session = `artery_tank_${process.pid}`;
   const script = fs.readFileSync(path.join(__dirname, 'baku-m41-tank.js'), 'utf8');
   try {
-    const out = execFileSync('/Users/wynterjones/.local/bin/ba', [
+    const out = execFileSync(process.env.ARTERY_BROWSER || 'ba', [
       '--session', session, 'script.run',
       '--json', JSON.stringify({ code: script, root: arteryRoot, params: { texDir, outDir: modelsDir } }),
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -478,7 +478,7 @@ export function forgeHardSurfaceTank() {
     console.log(`[FORGED] ${'tank'.padEnd(15)} | tris=${String(r.tris).padStart(5)} | workflow=hard-surface-baku | ${(r.bytes / 1024).toFixed(0)} KB`);
     return r;
   } finally {
-    try { execFileSync('/Users/wynterjones/.local/bin/ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
+    try { execFileSync(process.env.ARTERY_BROWSER || 'ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
   }
 }
 
@@ -486,7 +486,7 @@ export function forgeHardSurfaceSlotMachine() {
   const session = `artery_slot_${process.pid}`;
   const script = fs.readFileSync(path.join(__dirname, 'baku-slot-machine.js'), 'utf8');
   try {
-    const out = execFileSync('/Users/wynterjones/.local/bin/ba', [
+    const out = execFileSync(process.env.ARTERY_BROWSER || 'ba', [
       '--session', session, 'script.run',
       '--json', JSON.stringify({ code: script, root: arteryRoot, params: { texDir, outDir: modelsDir, qaDir } }),
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -497,7 +497,7 @@ export function forgeHardSurfaceSlotMachine() {
     console.log(`[FORGED] ${'slot_machine'.padEnd(15)} | tris=${String(r.tris).padStart(5)} | workflow=hard-surface-baku | ${(bytes / 1024).toFixed(0)} KB`);
     return { ...r, bytes };
   } finally {
-    try { execFileSync('/Users/wynterjones/.local/bin/ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
+    try { execFileSync(process.env.ARTERY_BROWSER || 'ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
   }
 }
 
@@ -505,7 +505,7 @@ export function forgeHardSurfaceWarbridge() {
   const session = `artery_warbridge_${process.pid}`;
   const script = fs.readFileSync(path.join(__dirname, 'baku-warbridge.js'), 'utf8');
   try {
-    const out = execFileSync('/Users/wynterjones/.local/bin/ba', [
+    const out = execFileSync(process.env.ARTERY_BROWSER || 'ba', [
       '--session', session, 'script.run',
       '--json', JSON.stringify({ code: script, root: arteryRoot, params: { texDir, outDir: modelsDir } }),
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -514,7 +514,7 @@ export function forgeHardSurfaceWarbridge() {
     console.log('[FORGED] warbridge       | military_bridge.glb + military_barracks.glb + demon_castle.glb');
     return parsed.result;
   } finally {
-    try { execFileSync('/Users/wynterjones/.local/bin/ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
+    try { execFileSync(process.env.ARTERY_BROWSER || 'ba', ['daemon', 'stop', session], { stdio: 'ignore' }); } catch {}
   }
 }
 

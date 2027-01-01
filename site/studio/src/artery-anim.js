@@ -5,7 +5,7 @@
 //   3. Branchless 16-bone Dual-Quaternion GPU vertex skinning (`uBoneQr[16]`, `uBoneQd[16]`) — volume-preserving elbows/knees,
 //      zero shin/boot polygon tearing, zero candy-wrapper forearm pinching, and 1:1 kinematically welded hand weapons!
 
-import { ARTERY_CLIP_STATES, sampleAuthoredClip, ArteryClipMixer } from './artery-clips.js?v=433bc1dd36';
+import { ARTERY_CLIP_STATES, sampleAuthoredClip, ArteryClipMixer } from './artery-clips.js?v=451007a2f7';
 export { ARTERY_CLIP_STATES, ArteryClipMixer };
 
 export const NUM_ARTERY_BONES = 16;

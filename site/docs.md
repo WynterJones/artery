@@ -8,9 +8,39 @@ Set up Artery, start a game and open Studio.
 
 ## Set up Artery
 
-Build the tools and check that the engine works on your machine.
+Get the code, start a game in one command and build the tools if you want to change them.
 
-You need Blood 0.0.23, Go, Node and `just`. The audio packers also need `ffmpeg`, and the image tools need ImageMagick. Skip those two until you pack assets.
+```sh
+git clone --depth 1 https://github.com/WynterJones/artery
+cd artery
+```
+
+On a Mac with Apple silicon the tools are already built, in `dist/`. Everywhere else, [build them](#build-the-tools) first.
+
+### Start a game
+
+```sh
+./dist/artery-sdk init --3d --dir ../my-game --title "My Game"
+cd ../my-game
+just serve
+```
+
+Open http://localhost:4900 and play it. Use `--2d` for the side-scroller. [Here's what's in the folder](https://artery.wynter.ai/docs/start/new-game/).
+
+Keep your game beside the `artery` folder and its commands find Artery on their own. Anywhere else, set `ARTERY_ROOT` to where Artery is.
+
+### What you need
+
+| To | You need |
+| --- | --- |
+| Start, play and test a game | [just](https://just.systems), Python 3 and Node 22 |
+| [Playtest it in a browser](https://artery.wynter.ai/docs/ship/playtest/) | Chrome |
+| Build the Go tools | Go |
+| Change the engine's Blood core, or write game rules in Blood | [Blood 0.0.23](https://github.com/anomalyco/blood) |
+| Pack sound | `ffmpeg` |
+| Cut and pack art | ImageMagick |
+
+`artery.wasm` is in the repo, so you can make a whole game without Blood.
 
 ### Build the tools
 
@@ -19,7 +49,7 @@ just pipelines   # the Go tools, into dist/
 just build       # the tools, the native CLI, artery.wasm and this site
 ```
 
-`just build` also copies the `artery` command to `~/.local/bin`.
+`just build` needs Blood, and on Linux it needs LLD 23 or newer too. It also copies the `artery` command to `~/.local/bin`.
 
 ### Check it works
 
@@ -27,21 +57,23 @@ just build       # the tools, the native CLI, artery.wasm and this site
 just verify
 ```
 
-This type checks and tests the Blood core, replays two fixed battles, checks the SDK copies, and runs the geometry, HTML panel, art and 2D tests. If it passes, you're ready to [start a game](https://artery.wynter.ai/docs/start/new-game/).
+This type checks and tests the Blood core, replays two fixed battles, checks the SDK copies, and runs the geometry, HTML panel, art and 2D tests. It needs Blood.
 
 ## Start a new game
 
 One command gives you a workspace with the SDK, a build file and an art catalog.
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game"
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game"
 ```
+
+Run it from your copy of Artery. [Set up Artery](https://artery.wynter.ai/docs/start/setup/) shows how to get one.
 
 ### Or start from a game that already works
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --3d
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game" --3d
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game" --2d
 ```
 
 | | `--3d` | `--2d` |
@@ -672,6 +704,7 @@ Draw from back to front. Distances are world pixels, and `y` points down. The he
 | `stretch` | `2` | How many times that a tall phone can see |
 | `pixel` | `true` | `false` for smooth, painted pictures |
 | `lead` | `{ ahead: 34, rise: 22 }` | How far the camera looks ahead. `null` for games seen from above |
+| `tilt` | `1` | How flat the floor is, for [maps seen at an angle](https://artery.wynter.ai/docs/render/angled-maps/) |
 | `light` | Soft glow, dark corners | `bloom`, `vignette`, `soft`, `seep` and `relief`, from [light and shadow](https://artery.wynter.ai/docs/render/2d-light/) |
 | `particles` | `700` | The most there can be at once |
 | `shake` | `24` | World pixels of shake at full strength |
@@ -712,6 +745,8 @@ Some games draw everything on one 2D canvas already. Skip `begin()` and `end()`,
 engine.step(dt);
 engine.show(painted, { x: 0, y: 0, w: 480, h: 270 });
 ```
+
+On a map seen at an angle, hand `show()` [a guide](https://artery.wynter.ai/docs/render/angled-maps/#if-you-paint-your-own-canvas) too, so trees and people are lit from their feet.
 
 ### The parts
 
@@ -868,6 +903,82 @@ Whoever stands on one rides along by `dx` and `dy` each step. Set `on: false` to
 | `slide(body, dx, dy, tiles, solids)` | Moves any body and stops it at walls. Fast ones can't skip through |
 | `overlaps(a, b)` | Whether two bodies touch |
 
+## Maps seen at an angle
+
+An isometric floor for the 2D engine, with lamps and shadows that lie flat on it.
+
+```js
+import { Engine2D } from './artery-engine2d.js';
+import { ArteryIso2D } from './artery-iso2d.js';
+
+const iso = new ArteryIso2D({ tileW: 40, tileH: 20, x: 320, y: 60 });
+const engine = new Engine2D(canvas, { size: { w: 640, h: 360 }, tilt: iso.tilt, lead: null });
+
+engine.enter({ w: 640, h: 360, walls: iso.walls(8, 8, (x, y) => map[y][x].high) });
+const fire = iso.at(3.5, 2.5);
+engine.lamp({ x: fire.x, y: fire.y, radius: iso.reach(3), color: [1, 0.6, 0.3] });
+```
+
+`tilt` is what makes it work. A lamp's light becomes a flat oval on the floor, and shadows run along the floor instead of down the screen.
+
+[Dead Reckoning](https://deadreckoning.wynter.ai) is drawn this way.
+
+### Places on the map
+
+Map places count in tiles. Tile 3, 2 runs from 3 to 4 and from 2 to 3, so its middle is `3.5, 2.5`. `x` goes down to the right, and `y` goes down to the left.
+
+| Call | What it gives you |
+| --- | --- |
+| `at(x, y, up)` | Where a map place is in the picture. `up` lifts it off the floor, in pixels |
+| `cell(px, py)` | The tile under a spot in the picture, for clicks |
+| `spot(px, py)` | The same, without rounding |
+| `reach(tiles)` | A lamp's `radius`, from a distance in tiles |
+| `angle(dx, dy)` | A beam's `angle`, from a direction on the map |
+| `trace(g, x, y, { up, size })` | A tile's outline, added to a canvas path |
+| `walls(w, h, high)` | Every tile that stops light. `high` gives `0` for open, `1` for a full tile, or something between for a tree |
+| `post(x, y, size, list)` | The same for one thing anywhere on the map, like a person between two tiles |
+| `order` | Sorts things back to front: `things.sort(iso.order)` |
+
+`iso.x` and `iso.y` are the map's far corner. Change them when the canvas changes size.
+
+### Things that stand up
+
+A tree is drawn up the screen, but it stands on one spot. Tell the engine, and the whole tree is lit from where its feet are:
+
+```js
+const c = engine.cell(p.x, p.y, 24, 48);
+c.stand = 1;
+engine.draw('tree');
+```
+
+Draw the floor first, then everything that stands, nearest last.
+
+### If you paint your own canvas
+
+Paint a guide next to it. It's a second picture that says what each pixel is, and it takes the same numbers as `drawImage`:
+
+```js
+import { ArteryGuide2D } from './artery-iso2d.js';
+
+const guide = new ArteryGuide2D(640, 360);
+
+// every frame
+guide.clear({ glow: 1 });                       // the sky stays as painted
+guide.floor(ground, 0, 0);                      // flat, and only lit by lamps
+guide.stand(tree, x, y, 47);                    // row 47 of the tree touches the floor
+guide.stand(hero, hx, hy, 30, { glow: 0.5 });   // half lit, so they never vanish
+engine.show(painted, view, words, guide);
+```
+
+`glow` goes from `0` to `1`. At `1` a picture looks exactly as you painted it, and lamps can only make it brighter.
+
+The guide remembers each image's outline. If you paint over an image you've already handed in, call `guide.forget(image)`.
+
+### Two lamp settings that help here
+
+- **`tall`** is how high things are for shadows, in pixels. Raise it for tall trees.
+- **`aura`** is how far things that shine by themselves spill over their edges. Turn it down when small, bright figures need crisp outlines.
+
 ## 2D running and jumping
 
 A hero who runs, jumps, dashes and climbs, a walker for games seen from above, and a camera for both.
@@ -992,6 +1103,8 @@ Pass these when you make it, or set them later.
 | `bloom`, `bloomFrom` | `0.5`, `0.75` | How much bright spots glow, and how bright they have to be |
 | `vignette`, `haze` | `0.25`, `0.05` | Dark corners, and how much the air lights up |
 | `tint`, `saturation`, `contrast` | Neutral | The color grade |
+| `aura` | `0.35` | How far things that shine by themselves spill over their edges |
+| `tilt` | `1` | How flat the floor is, for [maps seen at an angle](https://artery.wynter.ai/docs/render/angled-maps/) |
 
 ### Art that shines
 
@@ -3563,10 +3676,15 @@ Return the report from your game's [playtest hook](https://artery.wynter.ai/docs
 Play a game from a script, compare it with the last good build and get failures in their shortest form.
 
 ```sh
-artery-playtest -scenario playtest.json -url http://localhost:4888/
+just serve      # in one terminal
+just playtest   # in another
 ```
 
-It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so a new game doesn't get its own copy. Games started with `--fps` or `--2d` come with their branches written, and `just playtest` runs them from here.
+It opens a fresh Chrome that you don't see for each branch of your game and plays it. You need Node 22 and Chrome. Games started with `--3d` or `--2d` come with their branches written in `test/playtest.json`. For any other game, write a file like this one and run the player yourself:
+
+```sh
+./dist/artery-playtest -scenario playtest.json -url http://localhost:4888/
+```
 
 ```json
 {
@@ -3588,7 +3706,9 @@ It opens a fresh browser session for each branch of your game and plays it. This
 | `hold KeyW 900` | Holds a key for 900 ms |
 | `down KeyW`, `up KeyW` | Presses or lets go, for two keys at once |
 | `click`, `press`, `wait` | A click, a key press, or a wait for time or an element |
-| `expect` | Fails the branch when it isn't true |
+| `visible`, `text` | Waits until an element or some words show |
+| `goto /page` | Opens another page |
+| `expect` | Fails the branch when it isn't true after 15 seconds |
 | `shot name` | Takes a picture. Each branch needs at least two |
 | `eval @stage.js` | In `setup` only. Runs a file next to the scenario, for helpers too long to read in JSON |
 
@@ -3610,6 +3730,10 @@ Lower is better for every number. They're compared with the last build you accep
 | `-shorten 0` | Skips the search for the shortest failure |
 | `-accept` | Keeps these results as the ones to beat |
 | `-review` | Has an AI reviewer look at the pictures too |
+
+Chrome somewhere unusual? Put its path in `ARTERY_CHROME`. To play on a faster computer, set `ARTERY_CHECK` to a command that takes the address and steps and prints the same JSON line as `pipelines/playtest/browser.mjs`.
+
+An error in the browser's console or a file that won't load fails the branch too.
 
 It can't hear your game or feel its controls. Put it in someone's hands as well.
 
@@ -3791,7 +3915,7 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.16.0, with every file and what it gives you.
+Version 0.17.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
@@ -3829,6 +3953,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-html.js` | `ArteryHtmlPanel` | [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) |
 | `artery-impacts.js` | `impactMarks`, `IMPACT_LOOKS` | [Bullet marks](https://artery.wynter.ai/docs/render/shadows/#bullet-marks) |
 | `artery-input.js` | `ArteryInput`, `ArteryTabGuard` | [Input](https://artery.wynter.ai/docs/gameplay/input/) |
+| `artery-iso2d.js` | `ArteryIso2D`, `ArteryGuide2D` | [Maps seen at an angle](https://artery.wynter.ai/docs/render/angled-maps/) |
 | `artery-juice.js` | `ArteryJuiceDirector` | [Game feel](https://artery.wynter.ai/docs/gameplay/juice/) |
 | `artery-lettering.js` | `write`, `logo`, `plate`, `dress` | [Everything round the game](https://artery.wynter.ai/docs/gameplay/game-shell/) |
 | `artery-light2d-shaders.js` | Shaders, used by `artery-light2d.js` | [2D light](https://artery.wynter.ai/docs/render/2d-light/) |

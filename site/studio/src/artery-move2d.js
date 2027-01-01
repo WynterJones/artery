@@ -3,7 +3,7 @@
 //
 //   const hero = new ArteryHero2D(tiles, { x: 40, y: 160, on: (what) => sounds[what]?.() });
 //   hero.step(1 / 60, { moveX: 1, jump: true, jumpHeld: true });
-import { Tile, body, slide } from './artery-tiles2d.js?v=433bc1dd36';
+import { Tile, body, slide } from './artery-tiles2d.js?v=451007a2f7';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const toward = (v, want, by) => v + clamp(want - v, -by, by);

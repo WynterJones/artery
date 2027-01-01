@@ -326,6 +326,30 @@ func TestBrokenFilesNeverCrashIt(t *testing.T) {
 	}
 }
 
+func TestPicturePlacesOfTheWrongShapeDontCrashIt(t *testing.T) {
+	for _, shape := range []string{"SCALAR", "VEC3", "VEC4"} {
+		for _, key := range []string{"TEXCOORD_0", "COLOR_0", "indices"} {
+			raw := sample(func(w map[string]any) {
+				views, accessors := w["bufferViews"].([]map[string]any), w["accessors"].([]map[string]any)
+				kind := kindFloat32
+				if key == "indices" {
+					kind = kindUint32
+				}
+				views = append(views, map[string]any{"buffer": 0, "byteOffset": 0, "byteLength": 4 * shapeParts[shape]})
+				accessors = append(accessors, map[string]any{"bufferView": len(views) - 1, "componentType": kind, "type": shape, "count": 1})
+				w["bufferViews"], w["accessors"] = views, accessors
+				piece := w["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+				if key == "indices" {
+					piece[key] = len(accessors) - 1
+				} else {
+					piece["attributes"].(map[string]any)[key] = len(accessors) - 1
+				}
+			})
+			pack(raw, Options{Size: 8, Quality: 50})
+		}
+	}
+}
+
 func TestNumbersTooLargeToAddAreRefused(t *testing.T) {
 	for name, change := range map[string]func(w map[string]any){
 		"view":   func(w map[string]any) { w["bufferViews"].([]map[string]any)[0]["byteOffset"] = math.MaxInt64 - 8 },

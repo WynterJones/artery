@@ -29,7 +29,7 @@ Run `artery verify` with the native CLI. The same inputs at 60 Hz produce bit-id
 
 ## What the SDK takes care of
 
-SDK 0.16.0 copies into your game with `artery-sdk init --dir ./my-game --slug my-game --title "My Game"`. Add `--3d` to start with a first-person game that already plays, or `--2d` for a side-scroller.
+SDK 0.17.0 copies into your game with `./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game"`, from [your copy of the code](https://github.com/WynterJones/artery). Add `--3d` to start with a first-person game that already plays, or `--2d` for a side-scroller.
 
 - [Crowds](https://artery.wynter.ai/docs/render/crowds/) of up to 256 animated characters. [Run the 200-character test](https://artery.wynter.ai/studio/?crowd=1).
 - [HTML panels](https://artery.wynter.ai/docs/render/html-panels/) put a real form on a surface in the 3D scene. [Try the terminal](https://artery.wynter.ai/studio/lab/html-panel/). Browsers without HTML-in-Canvas show it flat on top.
@@ -60,13 +60,11 @@ Every new Artery game runs on one of these two.
 - [Night Lamp](https://artery.wynter.ai/play/side-scroller/) runs on the 2D engine. Light the fires across a rainy yard and the cistern under it.
 - [Blackward](https://blackward.wynter.ai/) runs on the 3D engine. It's a first-person police case. Follow the smell down to the cellar at 17 Bell Street.
 - [GangstaBricks](https://gangstabricks.wynter.ai/) runs on the 2D engine. It's a pixel-art street RPG. Run jobs for Sal and take all ten blocks.
+- [Dead Reckoning](https://deadreckoning.wynter.ai/) runs on the 2D engine. It's turn-based tactics. Plan your turn and shove a wolf off a floating island.
 - [Build your own on either one](https://artery.wynter.ai/starters/).
 
 ## Coming soon
 
-These two are moving onto the engines.
-
-- League of Light turns a slot machine into a way to send marines and tanks across a burning bridge. Heading for the 3D engine.
-- Dead Reckoning is turn-based tactics on a floating island. Plan your turn and shove a wolf off the edge. Heading for the 2D engine.
+League of Light turns a slot machine into a way to send marines and tanks across a burning bridge. It's heading for the 3D engine.
 
 Created by [Wynter Jones](https://wynter.ai)

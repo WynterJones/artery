@@ -48,6 +48,8 @@ Pass these when you make it, or set them later.
 | `bloom`, `bloomFrom` | `0.5`, `0.75` | How much bright spots glow, and how bright they have to be |
 | `vignette`, `haze` | `0.25`, `0.05` | Dark corners, and how much the air lights up |
 | `tint`, `saturation`, `contrast` | Neutral | The color grade |
+| `aura` | `0.35` | How far things that shine by themselves spill over their edges |
+| `tilt` | `1` | How flat the floor is, for [maps seen at an angle](https://artery.wynter.ai/docs/render/angled-maps/) |
 
 ## Art that shines
 

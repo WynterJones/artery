@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>2D engine: a map seen at an angle</title>
+<link rel="icon" href="data:,">
+<style>html, body, canvas { margin: 0; width: 100%; height: 100%; display: block; overflow: hidden; background: #000 }</style>
+<canvas id="c" aria-label="A tiled map seen at an angle, with a wall and a lamp"></canvas>
+<script type="module">
+import { Engine2D } from '../../../sdk/artery-engine2d.js';
+import { ArteryIso2D, ArteryGuide2D } from '../../../sdk/artery-iso2d.js';
+
+const painted = Number(new URLSearchParams(location.search).get('painted')), W = 640, H = 400, N = 12;
+const paint = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w, c.height = h; draw(c.getContext('2d')); return c; };
+const iso = new ArteryIso2D({ tileW: 48, tileH: 24, x: 320, y: 56 });
+const wall = (x, y) => (x === 7 && y >= 4 && y <= 7 ? 1 : 0);
+const floor = paint(W, H, (g) => {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    g.fillStyle = (x + y) % 2 ? '#9a8f80' : '#8a8070';
+    g.beginPath();
+    iso.trace(g, x, y);
+    g.fill();
+  }
+});
+const block = paint(48, 64, (g) => {
+  for (const [c, path] of [['#8a90a4', [0, 12, 24, 24, 24, 64, 0, 52]], ['#6a7084', [48, 12, 24, 24, 24, 64, 48, 52]], ['#a8aec0', [24, 0, 48, 12, 24, 24, 0, 12]]]) {
+    g.fillStyle = c;
+    g.beginPath();
+    for (let i = 0; i < path.length; i += 2) g.lineTo(path[i], path[i + 1]);
+    g.fill();
+  }
+});
+const post = paint(16, 48, (g) => { g.fillStyle = '#b0b0b0'; g.fillRect(0, 0, 16, 48); });
+
+const engine = new Engine2D(document.getElementById('c'), { lead: null, tilt: iso.tilt, size: { w: W, h: H }, pixel: false });
+engine.addImage('floor', floor);
+engine.addImage('block', block);
+engine.addImage('post', post);
+engine.addImage('sunk', post);
+engine.enter({ w: W, h: H, walls: iso.walls(N, N, wall), ambient: [0.16, 0.18, 0.28] }, null);
+const at = (x, y) => iso.at(x, y), lampAt = at(5, 6);
+const room = window.ROOM = { engine, iso };
+room.lamp = engine.lamp({ x: lampAt.x, y: lampAt.y, radius: iso.reach(8), color: [1, 0.8, 0.5], power: 1.3, z: 30 });
+
+// One post on the near side of the lamp and one on the far side. Both show us their front.
+const things = [{ image: 'post', x: 3, y: 4 }, { image: 'post', x: 5.5, y: 8 }, { image: 'post', x: 2, y: 9, glow: 1 }, { image: 'sunk', x: 4, y: 5 }];
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (wall(x, y)) things.push({ image: 'block', x: x + 0.5, y: y + 0.5 });
+things.sort(iso.order);
+const art = { block: [block, 24, 52], post: [post, 8, 47], sunk: [post, 8, 12] }; // sunk hangs below the spot it stands on
+// ?painted=2 paints at twice the size of the world it shows, so a pixel of the guide is half a pixel of world
+const zoom = painted || 1, big = (image) => paint(image.width * zoom, image.height * zoom, (g) => { g.scale(zoom, zoom); g.drawImage(image, 0, 0); });
+const sheet = paint(W * zoom, H * zoom, () => {}), g = sheet.getContext('2d'), guide = new ArteryGuide2D(W * zoom, H * zoom), view = { x: 0, y: 0, w: W, h: H };
+g.drawImage(big(floor), 0, 0);
+guide.clear({ glow: 1 });
+guide.floor(big(floor), 0, 0);
+for (const t of things) {
+  const p = at(t.x, t.y), [image, px, feet] = art[t.image];
+  const own = big(image), x = (p.x - px) * zoom, y = (p.y - feet) * zoom;
+  g.drawImage(own, x, y);
+  guide.stand(own, x, y, feet * zoom, { glow: t.glow || 0 });
+}
+let last = 0;
+const frame = (now) => {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  engine.tick(dt, null);
+  engine.step(dt, null);
+  if (painted) engine.show(sheet, view, null, guide);
+  else if (engine.begin()) {
+    engine.put('floor', 0, 0, W, H);
+    for (const t of things) {
+      const p = at(t.x, t.y), [image, px, feet] = art[t.image], o = engine.cell(p.x - px, p.y - feet, image.width, image.height);
+      o.ox = px / image.width;
+      o.oy = feet / image.height;
+      o.stand = 1;
+      o.glow = t.glow || 0;
+      engine.draw(t.image, o);
+    }
+    engine.end();
+  }
+  room.looked?.();
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+
+/** How bright a place on the map is on the screen, 0 to 255, `up` pixels above its floor. */
+room.bright = (x, y, up = 0) => new Promise((done) => {
+  room.looked = () => {
+    room.looked = null;
+    const { gl, stage } = engine, v = painted ? view : { x: stage.camera.x, y: stage.camera.y, w: stage.viewW, h: stage.viewH }, px = new Uint8Array(4 * 16), p = iso.at(x, y, up);
+    gl.readPixels(Math.round((p.x - v.x) / v.w * gl.drawingBufferWidth) - 2, Math.round((1 - (p.y - v.y) / v.h) * gl.drawingBufferHeight) - 2, 4, 4, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    done(px.reduce((a, b, i) => a + (i % 4 < 3 ? b : 0), 0) / 48);
+  };
+});
+room.ready = true;
+</script>
+</html>

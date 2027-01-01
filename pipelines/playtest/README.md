@@ -5,7 +5,7 @@ Run the commands from a game checkout. Set ARTERY_ROOT to your Artery checkout. 
 ## Add the first-person modules
 
 ```sh
-"$ARTERY_ROOT/dist/artery-sdk" sync --sdk "$ARTERY_ROOT/sdk" --target site/bell/sdk --cards site/assets/brand/cards --only artery-fps.js,artery-viewmodel.js,artery-actors.js
+"$ARTERY_ROOT/dist/artery-sdk" sync --sdk "$ARTERY_ROOT/sdk" --target site/src --cards site/assets/brand/cards --only artery-fps.js,artery-viewmodel.js,artery-actors.js
 ```
 
 Use check in place of sync to detect drift in the three files and shared title cards. The same modules ship to Studio. The existing ArteryFpsLoop still runs the bridge wave game.
@@ -13,19 +13,21 @@ Use check in place of sync to detect drift in the three files and shared title c
 - Use locomotion with your level's floor, move and solid functions. The game supplies a player as g.p, runs advance in steps up to 1/60 second and reads eyes for both camera and hit testing. Y is up. Forward at zero yaw is negative Z.
 - Use firearm to create a weapon profile. Keep its initial fields on the simulation object. Call tick, equip, reload and fire from game actions. Feed the same reloadTime and flashTime into pistolRig(T).animate. The reference grip fits a P226. Other frames need grip fitting.
 - Use threats to bind a profile to each actor. An ACTIVE actor with sight begins a WIND phase. The aim locks during the tell. Breaking sight cancels the attack. Supply seek, warn and release to control level navigation, sound and damage. Preserve aim and timing in replay frames.
-- Pass your game's Three.js namespace into biped, costume and stageLights. The biped faces local +Z. Batch pigment and metal finish by joint, attach a prop to handR, and sample the authored action with normalized phase and recovery. throwOrigin uses the same release pose without a renderer. See Blackward's site/bell/order.js for the wardrobe and scripts/bell-rig-test.mjs for attachment checks.
+- Pass your game's Three.js namespace into biped, costume and stageLights. The biped faces local +Z. Batch pigment and metal finish by joint, attach a prop to handR, and sample the authored action with normalized phase and recovery. throwOrigin uses the same release pose without a renderer.
 
 ## Play a browser scenario
 
 ```sh
-go run "$ARTERY_ROOT/pipelines/playtest/main.go" -scenario scripts/bell-playtest.json -url 'http://localhost:8549/?skipBoot=1' -view 375x812
+go run "$ARTERY_ROOT/pipelines/playtest/main.go" -scenario test/playtest.json -url 'http://localhost:4900/?skipBoot=1' -view 375x812
 ```
 
-Use a trusted local JSON file. Setup, sequence, live and the named choices are arrays of wynter check steps. Only the game author supplies executable steps.
+The steps run in the Chrome on this computer, through browser.mjs, which needs Node 22. ARTERY_CHROME names a different Chrome. ARTERY_CHECK names a command to run the steps somewhere else.
 
-- Every run plays the sequence and every choice, each in a fresh mini Chrome tab that repeats setup. `-jobs` sets how many play at once, 2 by default. `-only NAME` plays one, and the report then lists the rest as untested.
+Use a trusted local JSON file. Setup, sequence, live and the named choices are arrays of steps. Only the game author supplies executable steps.
+
+- Every run plays the sequence and every choice, each in a fresh Chrome that repeats setup. `-jobs` sets how many play at once, 2 by default. `-only NAME` plays one, and the report then lists the rest as untested.
 - `live` is one uninterrupted run with real keys and clicks. It can't use eval, and it plays alone at the end so its frame times count.
-- `hold KeyW 900`, `down KeyW` and `up KeyW` press keys for as long as you say. Everything else is a wynter check step.
+- `hold KeyW 900`, `down KeyW` and `up KeyW` press keys for as long as you say. The other steps are click, press, wait, visible, text, goto, expect, eval and shot.
 - Each run needs at least two distinct captures with unique shot names. Add assertions that establish the outcome before taking the last frame.
 
 ### What it checks

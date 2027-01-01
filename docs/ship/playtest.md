@@ -3,10 +3,15 @@ title: Playtest every branch
 summary: Play a game from a script, compare it with the last good build and get failures in their shortest form.
 ---
 ```sh
-artery-playtest -scenario playtest.json -url http://localhost:4888/
+just serve      # in one terminal
+just playtest   # in another
 ```
 
-It opens a fresh browser session for each branch of your game and plays it. This one runs from the Artery repo and needs our browser runner, so a new game doesn't get its own copy. Games started with `--fps` or `--2d` come with their branches written, and `just playtest` runs them from here.
+It opens a fresh Chrome that you don't see for each branch of your game and plays it. You need Node 22 and Chrome. Games started with `--3d` or `--2d` come with their branches written in `test/playtest.json`. For any other game, write a file like this one and run the player yourself:
+
+```sh
+./dist/artery-playtest -scenario playtest.json -url http://localhost:4888/
+```
 
 ```json
 {
@@ -28,7 +33,9 @@ It opens a fresh browser session for each branch of your game and plays it. This
 | `hold KeyW 900` | Holds a key for 900 ms |
 | `down KeyW`, `up KeyW` | Presses or lets go, for two keys at once |
 | `click`, `press`, `wait` | A click, a key press, or a wait for time or an element |
-| `expect` | Fails the branch when it isn't true |
+| `visible`, `text` | Waits until an element or some words show |
+| `goto /page` | Opens another page |
+| `expect` | Fails the branch when it isn't true after 15 seconds |
 | `shot name` | Takes a picture. Each branch needs at least two |
 | `eval @stage.js` | In `setup` only. Runs a file next to the scenario, for helpers too long to read in JSON |
 
@@ -50,5 +57,9 @@ Lower is better for every number. They're compared with the last build you accep
 | `-shorten 0` | Skips the search for the shortest failure |
 | `-accept` | Keeps these results as the ones to beat |
 | `-review` | Has an AI reviewer look at the pictures too |
+
+Chrome somewhere unusual? Put its path in `ARTERY_CHROME`. To play on a faster computer, set `ARTERY_CHECK` to a command that takes the address and steps and prints the same JSON line as `pipelines/playtest/browser.mjs`.
+
+An error in the browser's console or a file that won't load fails the branch too.
 
 It can't hear your game or feel its controls. Put it in someone's hands as well.

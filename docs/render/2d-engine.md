@@ -38,6 +38,7 @@ Draw from back to front. Distances are world pixels, and `y` points down. The he
 | `stretch` | `2` | How many times that a tall phone can see |
 | `pixel` | `true` | `false` for smooth, painted pictures |
 | `lead` | `{ ahead: 34, rise: 22 }` | How far the camera looks ahead. `null` for games seen from above |
+| `tilt` | `1` | How flat the floor is, for [maps seen at an angle](/docs/render/angled-maps/) |
 | `light` | Soft glow, dark corners | `bloom`, `vignette`, `soft`, `seep` and `relief`, from [light and shadow](/docs/render/2d-light/) |
 | `particles` | `700` | The most there can be at once |
 | `shake` | `24` | World pixels of shake at full strength |
@@ -78,6 +79,8 @@ Some games draw everything on one 2D canvas already. Skip `begin()` and `end()`,
 engine.step(dt);
 engine.show(painted, { x: 0, y: 0, w: 480, h: 270 });
 ```
+
+On a map seen at an angle, hand `show()` [a guide](/docs/render/angled-maps/#if-you-paint-your-own-canvas) too, so trees and people are lit from their feet.
 
 ## The parts
 

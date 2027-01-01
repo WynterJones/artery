@@ -7,6 +7,8 @@
 //
 // A game that paints its own canvas calls light.show(canvas, view) instead.
 // Positions are world pixels with y pointing down, the same as the stage.
+// For a floor seen at an angle, like an isometric map, set `tilt`. Lamps and shadows then lie flat on it,
+// and artery-iso2d.js turns tiles into places.
 import { BLUR, BRIGHT, COMPOSE, GLOW_FRAG, GLOW_VERT, SCREEN, SHADE_FRAG, SHADE_VERT } from './artery-light2d-shaders.js';
 
 const RAYS = 1024; // how many directions each lamp looks in
@@ -27,10 +29,10 @@ export function flickerAt(time, amount, seed = 0) {
 }
 
 /** How much of a lamp's beam falls on a spot, 0 to 1. A lamp with no beam lights every side. Same shape as the picture. */
-export function beamAt(lamp, x, y) {
+export function beamAt(lamp, x, y, tilt = 1) {
   const spread = lamp.spread ?? Math.PI;
   if (spread >= Math.PI) return 1;
-  const dx = x - lamp.x, dy = y - lamp.y, far = Math.hypot(dx, dy), low = Math.cos(spread), angle = lamp.angle || 0;
+  const dx = x - lamp.x, dy = (y - lamp.y) / tilt, far = Math.hypot(dx, dy), low = Math.cos(spread), angle = lamp.angle || 0;
   const facing = (dx * Math.cos(angle) + dy * Math.sin(angle)) / Math.max(far, 0.001);
   const t = clamp((facing - low) / (mix(low, 1, 0.4) - low), 0, 1), close = clamp(1 - far / 10, 0, 1);
   return Math.max(t * t * (3 - 2 * t), close * close * (3 - 2 * close) * 0.6);
@@ -73,14 +75,14 @@ export function skyAt(hour, out = [0, 0, 0]) {
 
 /**
  * Write the walls near a lamp into `out` as seen from it, and return how many. Everything is
- * divided by the radius, so 1 is as far as the lamp reaches.
+ * divided by the radius, so 1 is as far as the lamp reaches. `tilt` lays a slanted floor flat first.
  */
-export function wallsNear(lamp, walls, row, out, at) {
+export function wallsNear(lamp, walls, row, out, at, tilt = 1) {
   const { x, y, radius: r } = lamp;
   const room = Math.floor(out.length / WALL_FLOATS);
   let n = at;
   for (let i = 0; i + 3 < walls.length && n < room; i += 4) {
-    const ax = walls[i] - x, ay = walls[i + 1] - y, bx = walls[i + 2] - x, by = walls[i + 3] - y;
+    const ax = walls[i] - x, ay = (walls[i + 1] - y) / tilt, bx = walls[i + 2] - x, by = (walls[i + 3] - y) / tilt;
     if ((ax > r && bx > r) || (ax < -r && bx < -r) || (ay > r && by > r) || (ay < -r && by < -r)) continue;
     const ex = bx - ax, ey = by - ay, len = ex * ex + ey * ey;
     if (!len) continue;
@@ -109,9 +111,12 @@ export class ArteryLight2D {
     this.relief = opts.relief ?? 0.6; // how much painted shading answers to a lamp
     this.soft = opts.soft ?? 5; // size of a flame in world pixels. Bigger means softer shadows
     this.seep = opts.seep ?? 7; // how far light gets into a wall, so its face shows
+    this.tilt = opts.tilt ?? 1; // how tall a circle on the floor looks next to its width. 0.5 for an isometric map
+    this.tall = opts.tall ?? 64; // the tallest thing standing on a tilted floor, in world pixels, up to 127
     this.bands = opts.bands ?? 0; // steps of brightness, for a dithered pixel look. 0 is smooth
     this.bloom = opts.bloom ?? 0.5;
     this.bloomFrom = opts.bloomFrom ?? 0.75;
+    this.aura = opts.aura ?? 0.35; // how much of what glows by itself spills over its edges
     this.vignette = opts.vignette ?? 0.25;
     this.saturation = opts.saturation ?? 1;
     this.contrast = opts.contrast ?? 1;
@@ -131,7 +136,7 @@ export class ArteryLight2D {
     this._wallData = new Float32Array((opts.walls ?? 4096) * WALL_FLOATS);
     this._box = new Float32Array(16);
     this._picked = new Array(this.maxLamps).fill(null);
-    this._own = { scene: null, info: null, up: true, over: null };
+    this._own = { scene: null, info: null, over: null, step: 1 };
     this._sparks = Array.from({ length: SPARKS }, () => ({ x: 0, y: 0, radius: 0, color: [1, 1, 1], base: 0, power: 0, left: 0, span: 1, shadows: false, z: 36, on: false }));
     this._spark = 0;
     this._flash = [1, 1, 1, 0];
@@ -139,7 +144,7 @@ export class ArteryLight2D {
     this._shock = { x: 0, y: 0, t: 1, size: 0, power: 0 };
     this._wipe = { kind: 0, t: 0, x: 0.5, y: 0.5, color: [0, 0, 0] };
     this._water = [0, 0, 0, 0];
-    this._size = { w: 0, h: 0, viewW: 0, viewH: 0 };
+    this._size = { w: 0, h: 0, viewW: 0, viewH: 0, step: 1 };
     this._seed = 0;
     this._setup();
   }
@@ -225,8 +230,8 @@ export class ArteryLight2D {
     let sum = (this.ambient[0] + this.ambient[1] + this.ambient[2]) / 3;
     for (const l of this.lamps) {
       if (!l.on) continue;
-      const q = Math.hypot(x - l.x, y - l.y) / l.radius;
-      if (q < 1) sum += (1 - q * q) ** 2 * l.power * beamAt(l, x, y);
+      const q = Math.hypot(x - l.x, (y - l.y) / this.tilt) / l.radius;
+      if (q < 1) sum += (1 - q * q) ** 2 * l.power * beamAt(l, x, y, this.tilt);
     }
     return Math.min(1, sum);
   }
@@ -236,8 +241,8 @@ export class ArteryLight2D {
     let best = null, most = 0;
     for (const l of this.lamps) {
       if (!l.on) continue;
-      const q = Math.hypot(x - l.x, y - l.y) / l.radius;
-      const much = q < 1 ? (1 - q) * l.power * beamAt(l, x, y) : 0;
+      const q = Math.hypot(x - l.x, (y - l.y) / this.tilt) / l.radius;
+      const much = q < 1 ? (1 - q) * l.power * beamAt(l, x, y, this.tilt) : 0;
       if (much > most) {
         most = much;
         best = l;
@@ -249,8 +254,9 @@ export class ArteryLight2D {
   /**
    * Light a canvas the game painted itself. `view` is the part of the world it shows, and `over`
    * is an optional second canvas for text and markers, which stay as bright as you drew them.
+   * `guide` is an optional third, from ArteryGuide2D, saying which pixels stand up and which glow.
    */
-  show(frame, view, over = null) {
+  show(frame, view, over = null, guide = null) {
     const gl = this.gl;
     if (gl.isContextLost()) return;
     this.open(view.w, view.h, gl.drawingBufferWidth, gl.drawingBufferHeight, frame);
@@ -258,7 +264,10 @@ export class ArteryLight2D {
     if (over) this._upload(this._over, over);
     const own = this._own;
     own.scene = this._frame;
-    own.info = this._plain;
+    if (guide) this._upload(this._marks, guide.canvas || guide);
+    own.info = guide ? this._marks : this._plain;
+    // A guide counts height in its own pixels, which aren't the world's when the view is zoomed
+    own.step = guide ? view.h / (guide.canvas || guide).height : 1;
     own.over = over;
     this.close(view.x, view.y, own);
   }
@@ -303,17 +312,19 @@ export class ArteryLight2D {
     const viewW = from ? s.viewW : this.drawW, viewH = from ? s.viewH : this.drawH;
     const scene = from ? from.scene : this._scene.color, info = from ? from.info : this._scene.info;
     if (from) s.trimW = s.trimH = 1;
+    s.step = from ? from.step : 1;
     const count = this._gather(x, y, viewW, viewH);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     this._drawShadows();
-    this._drawLamps(count, viewW, viewH, scene, info, from?.up);
+    this._drawLamps(count, viewW, viewH, scene, info, from);
 
     const half = this._halo, bright = this._bright, blur = this._blur;
     if (this.bloom > 0) {
       this._use(bright, half[0].fbo, half[0].w, half[0].h);
       this._look(bright, scene, info, from);
       gl.uniform1f(bright.uFrom, this.bloomFrom);
+      gl.uniform1f(bright.uAura, this.aura);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       for (let i = 0; i < 4; i++) {
         const to = half[(i + 1) % 2], src = half[i % 2];
@@ -371,7 +382,8 @@ export class ArteryLight2D {
     this._bind(0, scene, prog.uScene);
     this._bind(1, info, prog.uInfo);
     this._bind(2, this._glow.color, prog.uGlow);
-    gl.uniform1f(prog.uUp, from?.up ? 1 : 0);
+    gl.uniform1f(prog.uUp, from ? 1 : 0);
+    gl.uniform1f(prog.uBare, info === this._plain ? 1 : 0);
     gl.uniform3f(prog.uAmbient, this.ambient[0], this.ambient[1], this.ambient[2]);
     gl.uniform2f(prog.uSize, s.w, s.h);
     gl.uniform2f(prog.uTrim, s.trimW, s.trimH);
@@ -384,7 +396,8 @@ export class ArteryLight2D {
   // Keep a lamp if it's on screen. When the list is full it takes the weakest one's place.
   _offer(l, n, camX, camY, viewW, viewH) {
     if (!l.on || l.power <= 0 || l.radius <= 0) return n;
-    if (l.x + l.radius < camX || l.x - l.radius > camX + viewW || l.y + l.radius < camY || l.y - l.radius > camY + viewH) return n;
+    const deep = l.radius * this.tilt;
+    if (l.x + l.radius < camX || l.x - l.radius > camX + viewW || l.y + deep < camY || l.y - deep - this._rise > camY + viewH) return n;
     const picked = this._picked;
     if (n < this.maxLamps) {
       picked[n] = l;
@@ -431,7 +444,7 @@ export class ArteryLight2D {
   }
 
   _wallsFor(l, row, at) {
-    let n = wallsNear(l, this._walls, row, this._wallData, at);
+    let n = wallsNear(l, this._walls, row, this._wallData, at, this.tilt);
     const b = this._box;
     for (const s of this.solids) {
       if (s.on === false) continue;
@@ -440,7 +453,7 @@ export class ArteryLight2D {
       b[4] = r; b[5] = s.y; b[6] = r; b[7] = u;
       b[8] = r; b[9] = u; b[10] = s.x; b[11] = u;
       b[12] = s.x; b[13] = u; b[14] = s.x; b[15] = s.y;
-      n = wallsNear(l, b, row, this._wallData, n);
+      n = wallsNear(l, b, row, this._wallData, n, this.tilt);
     }
     return n;
   }
@@ -464,7 +477,12 @@ export class ArteryLight2D {
     gl.disable(gl.DEPTH_TEST);
   }
 
-  _drawLamps(count, viewW, viewH, scene, info, up) {
+  /** How far up the picture a lamp on the floor can reach. Only a tilted floor has things standing on it. */
+  get _rise() {
+    return this.tilt < 1 ? Math.min(127 * this._size.step, this.tall) : 0;
+  }
+
+  _drawLamps(count, viewW, viewH, scene, info, from) {
     const gl = this.gl, p = this._glowProg;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._glow.fbo);
     gl.viewport(0, 0, this._glow.w, this._glow.h);
@@ -479,7 +497,11 @@ export class ArteryLight2D {
     this._bind(2, this._rows.depth, p.uRowsTex);
     gl.uniform2f(p.uView, viewW, viewH);
     gl.uniform2f(p.uTexel, 1 / this._size.w, 1 / this._size.h);
-    gl.uniform1f(p.uUp, up ? 1 : 0);
+    gl.uniform1f(p.uUp, from ? 1 : 0);
+    gl.uniform1f(p.uBare, info === this._plain ? 1 : 0);
+    gl.uniform1f(p.uTilt, this.tilt);
+    gl.uniform1f(p.uTall, this._rise);
+    gl.uniform1f(p.uStep, this._size.step);
     gl.uniform1f(p.uRows, this.maxShadows);
     gl.uniform1f(p.uGain, this._float ? 1 : 0.5);
     gl.uniform1f(p.uRelief, this.relief);
@@ -560,6 +582,7 @@ export class ArteryLight2D {
     this._none = dot(0, 0, 0, 0);
     this._frame = this._texture(gl.LINEAR);
     this._over = this._texture(gl.LINEAR);
+    this._marks = this._texture(gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -629,7 +652,7 @@ export class ArteryLight2D {
     this._drop(this._glow);
     this._halo?.forEach((t) => this._drop(t));
     gl.deleteFramebuffer(this._rows.fbo);
-    for (const t of [this._rows.depth, this._plain, this._none, this._frame, this._over]) gl.deleteTexture(t);
+    for (const t of [this._rows.depth, this._plain, this._none, this._frame, this._over, this._marks]) gl.deleteTexture(t);
     for (const p of [this._shade, this._glowProg, this._bright, this._blur, this._compose]) gl.deleteProgram(p.id);
     for (const b of [this._wallBuf, this._lampBuf]) gl.deleteBuffer(b);
     for (const v of [this._wallVao, this._lampVao, this._empty]) gl.deleteVertexArray(v);

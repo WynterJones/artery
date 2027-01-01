@@ -3,14 +3,16 @@ title: Start a new game
 summary: One command gives you a workspace with the SDK, a build file and an art catalog.
 ---
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game"
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game"
 ```
+
+Run it from your copy of Artery. [Set up Artery](/docs/start/setup/) shows how to get one.
 
 ## Or start from a game that already works
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --3d
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --2d
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game" --3d
+./dist/artery-sdk init --dir ../my-game --slug my-game --title "My Game" --2d
 ```
 
 | | `--3d` | `--2d` |

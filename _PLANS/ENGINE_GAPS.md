@@ -1,6 +1,6 @@
 # What the two engines still need
 
-Checked on 2027-01-01 against SDK 0.16.0. `just games` shows which engine and version each game is on.
+Checked on 2027-01-01 against SDK 0.17.0. `just games` shows which engine and version each game is on.
 
 ## The goal
 
@@ -12,10 +12,15 @@ Every game draws with `Engine3D` or `Engine2D`, so one fix in `sdk/` reaches all
 | --- | --- | --- | --- |
 | Blackward (Bell Street) | 3D | On the engine since 0.16.0 | Nothing. Its archive page stays on its own old renderer on purpose |
 | GangstaBricks | 2D | On the engine since 0.16.0 | Nothing. It paints its stage itself and the engine lights it |
-| Dead Reckoning | 2D | Not yet | An isometric floor with flat lamps |
+| Dead Reckoning | 2D | On the engine since 0.17.0 | Nothing. It paints its stage itself and the engine lights it |
 | League of Light | 3D | Not yet | Its 16-bone characters, and a battle camera |
 
-Suggested order: Dead Reckoning, then League of Light.
+Next: League of Light.
+
+## Built in 0.17.0
+
+- Maps seen at an angle (`artery-iso2d.js`), with flat lamps and shadows that lie on the floor (`tilt` in `Engine2D`).
+- A second drawing that tells the lights where things stand (`ArteryGuide2D`), for games that paint their own stage.
 
 ## Built in 0.16.0
 
@@ -27,9 +32,8 @@ Suggested order: Dead Reckoning, then League of Light.
 
 ## Blocks a rebuild
 
-1. `sdk/artery-iso2d.js` with an isometric floor and flat lamps. Medium. Dead Reckoning.
-2. Code-animated 16-bone characters in Three.js, or new figures made with `artery-figure`. Large. League of Light.
-3. A battle camera that frames two sides and moves between turns, on top of `watch()`. Small. League of Light.
+1. Code-animated 16-bone characters in Three.js, or new figures made with `artery-figure`. Large. League of Light.
+2. A battle camera that frames two sides and moves between turns, on top of `watch()`. Small. League of Light.
 
 ## Lets games drift apart again
 

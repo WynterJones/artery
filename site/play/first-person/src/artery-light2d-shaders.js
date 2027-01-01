@@ -49,13 +49,17 @@ layout(location=0) in vec4 aLamp;
 layout(location=1) in vec4 aColor;
 layout(location=2) in vec4 aCone;
 uniform vec2 uView;
+uniform float uTilt;
+uniform float uTall;
 flat out vec4 vLamp;
 flat out vec4 vColor;
 flat out vec4 vCone;
 out vec2 vAt;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
-  vAt = aLamp.xy + corner * aLamp.z;
+  vAt = aLamp.xy + corner * aLamp.z * vec2(1., uTilt);
+  // Something tall can be lit by its feet and stick out of the top of the pool
+  if (corner.y < 0.) vAt.y -= uTall;
   vLamp = aLamp;
   vColor = aColor;
   vCone = aCone;
@@ -76,16 +80,27 @@ uniform vec2 uView;
 uniform vec2 uTexel;
 uniform vec2 uSoft;
 uniform float uUp;
+uniform float uBare;
 uniform float uRows;
 uniform float uGain;
 uniform float uRelief;
+uniform float uTilt;
+uniform float uTall;
+uniform float uStep;
 out vec4 o;
 const float TAU = 6.28318530718;
 float shade(vec2 uv) { return dot(textureLod(uScene, uv, 0.).rgb, vec3(.3, .55, .15)); }
 void main() {
+  vec2 uv = vAt / uView;
+  float down = uTexel.y;
+  if (uUp < .5) { uv.y = 1. - uv.y; down = -down; }
+  vec3 info = uBare > .5 ? vec3(0., 1., 0.) : textureLod(uInfo, uv, 0.).rgb;
   vec2 d = vAt - vLamp.xy;
+  // On a floor seen at an angle, a standing thing is lit where its feet are, not where its head is drawn
+  float high = uTall > 0. && info.b < .499 ? floor(info.b * 255. + .5) * uStep : 0.;
+  d.y = (d.y + high) / uTilt;
   float far = length(d);
-  float q = far / vLamp.z;
+  float q = length(vec2(far, max(0., high - vLamp.w))) / vLamp.z;
   if (q >= 1.) discard;
   float fall = (1. - q * q) * (1. - q * q) / (1. + 3. * q * q);
   if (vCone.z > -1.5) {
@@ -119,10 +134,7 @@ void main() {
     }
   }
   if (seen < .004) discard;
-  vec2 uv = vAt / uView;
-  float down = uTexel.y;
-  if (uUp < .5) { uv.y = 1. - uv.y; down = -down; }
-  float relief = uRelief * textureLod(uInfo, uUp > .5 ? vec2(.5) : uv, 0.).g;
+  float relief = uRelief * info.g;
   float lean = 1.;
   if (relief > .01) {
     // Bright paint is taken as raised, so an edge facing the lamp catches more of it
@@ -132,6 +144,8 @@ void main() {
     vec3 to = normalize(vec3(-d, max(vLamp.w, 1.)));
     lean = mix(1., clamp(dot(face, to) / max(to.z, .25), 0., 2.2), relief);
   }
+  // We see the near side of whatever stands there, so a lamp behind it leaves that side dim
+  if (high > .5) lean *= mix(1., .3, smoothstep(-.1, .8, d.y / max(far, 12.)));
   o = vec4(vColor.rgb * fall * seen * lean * uGain, 1.);
 }`;
 
@@ -156,6 +170,7 @@ uniform vec3 uAmbient;
 uniform vec2 uSize;
 uniform vec2 uTrim;
 uniform float uUp;
+uniform float uBare;
 uniform float uGain;
 uniform float uBands;
 uniform float uHaze;
@@ -178,7 +193,7 @@ vec4 lit(vec2 p) {
   vec2 g = crisp(vec2(p.x * uTrim.x, 1. - p.y * uTrim.y));
   vec2 s = uUp > .5 ? crisp(p) : g;
   vec4 c = texture(uScene, s);
-  float own = texture(uInfo, uUp > .5 ? vec2(.5) : s).r;
+  float own = uBare > .5 ? 0. : texture(uInfo, s).r;
   vec3 glow = texture(uGlow, g).rgb * uGain;
   vec3 light = uAmbient + glow;
   if (uBands > 0.) {
@@ -191,9 +206,10 @@ vec4 lit(vec2 p) {
 
 export const BRIGHT = `${LIT}
 uniform float uFrom;
+uniform float uAura;
 void main() {
   vec4 c = lit(vP);
-  o = vec4(max(c.rgb - uFrom, 0.) + c.rgb * c.a * .35, 1.);
+  o = vec4(max(c.rgb - uFrom, 0.) + c.rgb * c.a * uAura, 1.);
 }`;
 
 export const BLUR = `#version 300 es
