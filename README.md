@@ -1,91 +1,142 @@
-# Artery
-
 <p align="center">
-  <img src="studio/assets/brand/artery-logo-transparent.png" alt="Artery" width="380">
+  <a href="https://artery.wynter.ai"><img src=".github/readme/banner.webp" width="100%" alt="Artery. Make 2D and 3D games that run in a browser. A knight, a pixel art hero, a detective on a map and a hooded butcher, from four games made with it."></a>
 </p>
 
-**Artery** is a Bloodlang 2D and 3D browser & native game engine, look-dev shader/asset pipeline workbench, and multi-slice game framework.
+<p align="center">
+  <a href="#start-a-game"><b>Start a game</b></a> &nbsp;·&nbsp;
+  <a href="https://artery.wynter.ai/docs/"><b>Docs</b></a> &nbsp;·&nbsp;
+  <a href="https://artery.wynter.ai/3d-engine/"><b>3D demo</b></a> &nbsp;·&nbsp;
+  <a href="https://artery.wynter.ai/2d-engine/"><b>2D demo</b></a> &nbsp;·&nbsp;
+  <a href="https://artery.wynter.ai"><b>Site</b></a>
+</p>
 
-Simulation, fixed-point math, generational arenas, BVH raycasting, 2D-to-3D polygon extrusion, an **8,192-particle zero-GC curl-vortex fire/smoke/sparks solver**, 16×16×16 `.cube` 3D color-grading LUT generation, and 22,050 Hz procedural PCM audio synthesis all compile to a **zero-import `106 KB` WebAssembly module (`artery.wasm`)** and a **native CLI (`artery`)** with bit-identical simulation checksums.
+Artery is a game engine for the browser. One command gives you a game you can already play, with menus, saves, sound, enemies, touch buttons and tests that finish it on their own. Then you change it into yours.
 
-## Architecture & Six Engine Pipelines
+These four run on it. Click one to play.
 
-| Crate / Module | Responsibility |
-| --- | --- |
-| `core/` (`artery_core`) | Q16.16 deterministic math & trig LUT (`math.blood`), generational `HandlePool` (`arena.blood`), triangle/AABB `BVH` raycasting & Earcut 2D→3D polygon mesh extrusion (`spatial.blood`), **8,192-particle zero-GC curl-vortex & O(N) 16-bin radix depth solver (`particles.blood`)**, 16×16×16 `.cube` 3D LUTs & 22.05 kHz procedural PCM/WAV SFX synthesizer (`lut_sfx.blood`), **branching dialogue state machine & 5-archetype character codec voice-blip PCM synthesizer (`dialogue.blood`)**, and multi-slice 60 Hz game host (`slices.blood`). |
-| `wasm/` (`artery_wasm`) | Zero-import flat C/WASM ABI (`wasm32-unknown-unknown`, `IMPORTS: []`) driving WebGL2 and WebAudio via preallocated `Float32Array` snapshots with zero per-frame GC (`~0.30 ms` for 4,000+ particles). |
-| `cli/` (`artery`) | Native Blood systems CLI (`artery status`, `artery verify`, `artery lut`, `artery sfx`, `artery new`). |
-| `pipelines/` | **Game Polish Stack:** (1) `artery-tex-prep` (Go Voronoi edge-bleed UV albedo + multi-scale Sobel normal map + exact silhouette `bbox`), (2) `artery-sculpt-3d` (Go zero-API anatomical medial-axis SDF 3D sculptor for beasts, casters & 3D dorsal-winged bosses) + `model-ps2.mjs` (Replicate Trellis / Hunyuan3D + headless Blender 5.3 `baku` PS2 decimation & QA preview), (3) `baku-warbridge.js` (monumental `72m × 20.4m` 4-lane war bridge & recessed-tunnel fortresses with zero open-air pop-in), (4) `sdk/artery-anim.js` (9-rig GPU procedural skeletal animation + 24-facet textured 3D cylindrical casino drums), (5) `artery-ui-pack --audit` (emblem and texture atlas packer, plus a check that keeps web-page chrome out of game screens), (6) **`artery-dialogue-pack` + `sdk/artery-dialogue.js` (1-request WebP portrait strip packer, static DAG dialogue graph & console copy budget verifier, dual-portrait CRT codec choices, and non-blocking tactical radio barks)**, (7) `artery-sfx-pack` + `artery-vo-pack` + `sdk/artery-audio.js` (warm-EQ Howler spatial WebAudio foley + ElevenLabs acted character voiceovers), and (8) `artery-figure` + `sdk/artery-figure.js` (one picture to a 65-bone character with moves and hit times for Three.js games, built with [Bloodlathe](https://github.com/Sstobo/bloodlathe)). |
-| `studio/` | Browser WebGL2 look-dev workbench (**Artery Studio**) with live FPS / `1% low` / particle-count / draw-call / triangle HUD, 10 Shader + Blood 3D LUT presets (`A/B Wipe` + `Like`/`Skip`), 5 Lighting Rigs, **8 Fire/Smoke/Particle FX presets & 6K stress benchmark** (GPU-baked 4-channel FBM+Worley+Normal atlas, soft-depth fade, premultiplied blackbody fire → 3D-lit smoke, and velocity-stretched ballistic sparks in 1 instanced draw call), 360° 3D Model + Wireframe Turntable, Blood PCM Soundboard, and Vertical Slice switching. |
+<table>
+  <tr>
+    <td width="50%"><a href="https://artery.wynter.ai/play/first-person/"><img src=".github/readme/ember-keep.webp" width="100%" alt="Shooting at a knight in a torchlit keep"></a><br><b>Ember Keep</b>, the first-person starter</td>
+    <td width="50%"><a href="https://artery.wynter.ai/play/side-scroller/"><img src=".github/readme/night-lamp.webp" width="100%" alt="A pixel art hero running through rain and lighting fires"></a><br><b>Night Lamp</b>, the side-scrolling starter</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://deadreckoning.wynter.ai"><img src=".github/readme/dead-reckoning.webp" width="100%" alt="A turn-based fight on a floating map under red lightning"></a><br><b>Dead Reckoning</b>, turn-based horror on a map</td>
+    <td width="50%"><a href="https://blackward.wynter.ai"><img src=".github/readme/blackward.webp" width="100%" alt="A hooded butcher walking toward the player in a candlelit cellar"></a><br><b>Blackward</b>, a detective shooter</td>
+  </tr>
+</table>
 
-## Playable Vertical Slices Included
-
-1. **`01 · Sector 04 Overpass` (`overpass_rts`)** — Command & Conquer combined-arms lane micro: `1 M41 Bulldog Light Tank` + `3 SCAR-H Armored Marines` (with AN/PEQ red targeting lasers) vs `4 Molten-Axe Hellbrutes` across a burning military overpass (`1/2/3` squad select, drag box-select, right-click kite/focus, `Q` HE airstrike).
-2. **`02 · Iron Canyon Blitz` (`canyon_blitz`)** — Direct 3rd-person PS2 armored tank action inside a basalt canyon extruded at boot by `artery.wasm` (`WASD` throttle/steer, `Shift` turbine nitro drift, `360°` mouse-aimed 90mm cannon, `Q` artillery salvo).
-3. **`03 · Obsidian Rift`** — Action RPG: 3-hit combo, dodge and nova.
-4. **`04 · Bridge Breach`** — First-person shooter: mouse look, right click to aim, reload and grenades.
-5. **`05 · Gorge Runner`** — Side-scroller: run, jump, shoot and slam.
-
-## Concept Art to Game Screen
-
-Paint the whole screen first, then build it from layers cut out of the painting.
-
-```bash
-artery-art init                                             # start the game's art catalog
-artery-art concept raid "bag the evidence" --shot live.png  # paint the screen over a real screenshot
-artery-art layers                                           # split it into aligned layers with Nano Banana 3
-artery-art cut                                              # lift parts out of those layers, or repaint them
-artery-art pack                                             # transparent WebP kit + CSS + JS map
-artery-art compare raid live.png                            # concept beside the running game
-artery-art check                                            # build gate
-```
-
-The full loop is in [`_PLANS/CONCEPT_TO_SCREEN.md`](_PLANS/CONCEPT_TO_SCREEN.md). `artery-sdk init` adds it to every new game.
-
-## Two Engines
-
-Every new game draws with one of these, and `artery-sdk check` refuses any other renderer.
-
-- **3D:** `sdk/artery-engine3d.js`, built on Three.js. [Try it live](https://artery.wynter.ai/3d-engine/) or read [the guide](docs/render/3d-engine.md).
-- **2D:** `sdk/artery-engine2d.js`. [Try it live](https://artery.wynter.ai/2d-engine/) or read [the guide](docs/render/2d-engine.md).
-
-[`docs/start/engines.md`](docs/start/engines.md) helps you pick. [`_PLANS/ENGINE_GAPS.md`](_PLANS/ENGINE_GAPS.md) lists what the engines still need before the last two older games move onto them.
-
-## 2D Games
-
-`sdk/artery-2d.js` plays a packed scene with parallax, sprites, a camera and platforms. `demos/pier-walk` is the full example and runs on the homepage.
-
-## Start from a game that works
+## Start a game
 
 ```sh
-artery-sdk init --dir ./my-game --slug my-game --title "My Game" --3d   # or --2d
+git clone --depth 1 https://github.com/WynterJones/artery
+cd artery
+./dist/artery-sdk init --3d --dir ../my-game --title "My Game"
+cd ../my-game
+just serve
 ```
 
-`--3d` gives you a first-person game with guards, a pistol, a flashlight and lanterns that cast shadows. `--2d` gives you a side-scroller with lamps, shadows, water, weather and guards. Both have menus, saves, sound, touch buttons and tests that play them to the end.
+Open http://localhost:4900 and play it. Use `--2d` for the side-scroller.
 
-## Docs
+You'll need [just](https://just.systems), Python 3 and Node 22. The tools in `dist/` are built for Macs with Apple silicon. On anything else, install Go and run `just pipelines` first. [Setup has the rest](https://artery.wynter.ai/docs/start/setup/).
 
-The docs at [artery.wynter.ai/docs](https://artery.wynter.ai/docs/) are the markdown files in `docs/`. `docs/nav.json` sets their categories and order. Edit an article, run `just site`, then `just verify`, which fails when a WASM export, SDK file or tool isn't covered or a link is broken.
+## How it fits together
 
-## Quick Start
+<p align="center"><img src=".github/readme/how-it-fits.webp" width="100%" alt="Four games sit on top of the game shell. Under that are Engine3D and Engine2D, and under both is the Blood core. One sync updates all the games."></p>
 
-```bash
-# Run Blood typecheck, static lint, unit tests, and native <-> WASM checksum verification
-just verify
+| Part | What it does |
+| --- | --- |
+| **Your game** | The rules, art and story. It's plain JavaScript with no build step. |
+| **Game shell** | Menus, settings, saves, controls, touch buttons, sound, music, enemies, replays and test players. |
+| **Two engines** | `Engine3D` and `Engine2D` do all the drawing, so no game brings its own renderer. |
+| **The Blood core** | Exact maths, levels, line of sight, meshes, particles and sound effects. It's written in [Blood](https://github.com/anomalyco/blood) and ships as one 109 KB WebAssembly file. |
 
-# Rebuild native `artery` CLI and `studio/assets/artery.wasm`
-just build
+A better shadow or a fixed bug goes into Artery once. Each game picks it up with `just sync-sdk`, and `artery-sdk check` stops a game from drifting off with a renderer of its own.
 
-# Launch Artery Studio locally on http://localhost:4888
-just studio
+## Two engines
+
+<p align="center"><img src=".github/readme/engines.webp" width="100%" alt="Engine3D does first person, third person and fixed cameras, with lamps, shadows, bullet marks and animated characters. Engine2D does side-scrollers, maps and painted scenes, with lamps, shadows, weather, water and tile levels."></p>
+
+Both have a live demo you can poke at: [3D](https://artery.wynter.ai/3d-engine/) and [2D](https://artery.wynter.ai/2d-engine/). A small 3D game looks like this:
+
+```js
+import { Engine3D } from './src/artery-engine3d.js';
+
+const engine = new Engine3D(canvas, {
+  lamps: [{ x: 2, y: 2.4, z: -5 }],
+  fog: 0.06,
+});
+engine.space = space;                  // your level, so the camera stays out of walls
+engine.add(level);
+engine.add(guard, { moving: true });
+
+function frame(dt, alpha) {
+  engine.step(dt);
+  engine.eyes(player, alpha);          // or chase() and watch()
+  engine.draw();
+}
 ```
 
-## CLI Commands
+[Pick an engine](https://artery.wynter.ai/docs/start/engines/) · [3D guide](https://artery.wynter.ai/docs/render/3d-engine/) · [2D guide](https://artery.wynter.ai/docs/render/2d-engine/)
 
-```bash
-artery status                         # Show engine crates, 5 pipelines, and slices
-artery verify                         # Verify deterministic RTS & Blitz state hashes, BVH, LUT & WAV
-artery lut 0 dist/ps2-golden.cube     # Export a 16x16x16 3D .cube color-grading LUT
-artery sfx 1 dist/cannon-90mm.wav     # Synthesize a 16-bit 22.05 kHz procedural .wav game SFX
-artery new mech-bridge "Mech Bridge"  # Scaffold a new vertical slice manifest
+## Light, enemies and maps
+
+<p align="center"><img src=".github/readme/light-enemies-maps.webp" width="100%" alt="A knight casting a shadow under a lantern, guards with cones of light showing what they see, and a battle map seen at an angle"></p>
+
+- **[Light and shadow](https://artery.wynter.ai/features/light-and-shadow/):** lamps, torches and beams cast shadows from walls and characters, in 3D and in 2D.
+- **[Enemies](https://artery.wynter.ai/features/enemy-ai/):** they see, hear, search, take turns attacking, run for cover and lose their nerve.
+- **[Angled maps](https://artery.wynter.ai/docs/render/angled-maps/):** tilted floors with lamps, standing walls and health bars.
+
+## One picture to a 3D character
+
+<p align="center"><img src=".github/readme/picture-to-character.webp" width="100%" alt="A painting of a castle guard, the same guard as a 3D character in a stone hall, and the guard blown to bits"></p>
+
+```sh
+./dist/artery-figure setup   # once, to download Bloodlathe
+./dist/artery-figure make -name guard -picture guard.png -out ../my-game/site/models/guard.glb
 ```
+
+You pick the moves, and `-build fat`, `thin` or `stocky` sets the body. It runs [Bloodlathe](https://github.com/Sstobo/bloodlathe) on your Mac and draws with your own ChatGPT plan, so your picture goes to OpenAI. A marine, a guard and a knight come ready-made.
+
+[Make a character](https://artery.wynter.ai/docs/art/make-characters/) · [Blow one apart](https://artery.wynter.ai/docs/characters/bursts/)
+
+## One painting to a game screen
+
+<p align="center"><img src=".github/readme/painting-to-game.webp" width="100%" alt="Blackward's title screen as a painting, split into layers, and running in the game"></p>
+
+Paint the whole screen, split it into layers, cut out the parts and pack them for the game. `artery-art compare` puts the painting beside the running game, so you can see what drifted. [Here's the full loop](https://artery.wynter.ai/docs/art/art-to-game/).
+
+## Tests that play your game
+
+<p align="center"><img src="site/img/engine/playtest.webp" width="100%" alt="Nine moments from one test of Ember Keep, from the title screen to the ending"></p>
+
+`just playtest` opens Chrome, plays every branch of your game at desktop and phone size, and fails if anything breaks. The rules run in fixed steps, so the same input always gives the same game. A bug you record once will replay exactly.
+
+[Playtests](https://artery.wynter.ai/docs/ship/playtest/) · [Replays](https://artery.wynter.ai/docs/gameplay/replays/)
+
+## What's in here
+
+| Folder | What it holds |
+| --- | --- |
+| `sdk/` | The JavaScript a game uses, including both engines |
+| `starters/` | The two games that `init` copies |
+| `core/`, `wasm/`, `cli/` | The Blood core, its WebAssembly build and the `artery` command |
+| `pipelines/` | The Go tools for art, characters, levels, sound and playtests |
+| `studio/` | [Artery Studio](https://artery.wynter.ai/studio/), for trying looks, effects and older demos |
+| `docs/`, `pages/`, `site/` | The docs, and the website they're built into |
+
+Working on Artery itself? `just build` makes everything and `just verify` checks it. Both need Blood 0.0.23.
+
+## What it can't do yet
+
+- **Physics:** characters, bullets and broken pieces collide with the level, but there are no stacking crates or ropes.
+- **3D characters in 2D games:** they only work in `Engine3D`.
+- **Real devices:** it's been tested at phone sizes in a browser, not on a phone or with a real controller.
+- **A visual editor:** levels are text and data files.
+
+It's young and it changes fast. [The gap list](_PLANS/ENGINE_GAPS.md) says what's next.
+
+## Credits
+
+Artery is made by [Wynter Jones](https://wynter.ai). It ships with [Three.js](https://threejs.org) and [Howler](https://howlerjs.com), both under the MIT licence. [Bloodlathe](https://github.com/Sstobo/bloodlathe) makes the 3D characters, with moves from [Quaternius](https://quaternius.com). Much of the art and sound in the games was made with AI tools.
+
+There's no licence on Artery yet. You're welcome to read it, fork it on GitHub and try it. Please ask before you release something made with it.

@@ -481,12 +481,28 @@ func splitList(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })
 }
 
+const usage = `artery-sdk starts a game and keeps it on the current engine.
+
+  init --3d --dir ../my-game --title "My Game"   a playable first-person game
+  init --2d --dir ../my-game --title "My Game"   a playable side-scroller
+  init --dir ../my-game --title "My Game"        an empty game
+  sync --target ../my-game/site/src              copy the newest engine into a game
+  check --target ../my-game/site/src             is it current, and on one of the two engines?
+  games                                          every game's engine and version
+
+artery-sdk <command> -h lists every flag.
+`
+
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "Usage: artery-sdk <sync | check | init | games> [flags]")
+		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
 	sub := os.Args[1]
+	if sub == "help" || sub == "-h" || sub == "--help" {
+		fmt.Print(usage)
+		return
+	}
 	flags := flag.NewFlagSet(sub, flag.ExitOnError)
 	sdkDir := flags.String("sdk", findSdk(), "Path to artery/sdk directory")
 	var targets multiFlag
@@ -540,7 +556,7 @@ func main() {
 		}
 		err = cmdGames(*sdkDir, *list)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (expected sync, check, init or games)\n", sub)
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", sub, usage)
 		os.Exit(2)
 	}
 	if err != nil {
