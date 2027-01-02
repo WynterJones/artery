@@ -114,6 +114,8 @@ export class Engine3D {
     this.space = null;
     /** Where lamps are chosen from: `{ x, z }`. null is where the camera is, or whoever chase() follows. */
     this.focus = null;
+    /** Vertical lens shift in NDC (-0.35..0.45). Positive lifts the scene up above a bottom HUD bar. */
+    this.shift = 0;
     this.renderer = new T.WebGLRenderer({ canvas, context: gl });
     this.renderer.autoClear = false;
     if (set.film) this.renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -207,9 +209,33 @@ export class Engine3D {
     this.scene.add(sun, sun.target);
   }
 
+  /** Change the sun's colour, brightness, direction or shadow reach while the game is running. */
+  sunlight({ color, power, from, reach } = {}) {
+    if (!this.sun) return;
+    if (color !== undefined) this.sun.color.set(color);
+    if (power !== undefined) this.sun.intensity = power;
+    const cam = this.sun.shadow.camera;
+    if (reach !== undefined) {
+      cam.left = cam.bottom = -reach, cam.right = cam.top = reach;
+      cam.far = reach * 4;
+      cam.updateProjectionMatrix();
+      this.sun.shadow.normalBias = reach / 500;
+      this.sunStep = (reach * 2) / this.sun.shadow.mapSize.x;
+    }
+    if (from || reach !== undefined) {
+      const r = cam.right;
+      if (from) this.sunWay.set(from.x, from.y, from.z);
+      this.sunWay.normalize().multiplyScalar(r * 2);
+      this.sunTurn.setFromRotationMatrix(new T.Matrix4().lookAt(this.sunWay, new T.Vector3(), UP));
+      this.sunBack.copy(this.sunTurn).invert();
+    }
+  }
+
   #shine() {
-    // A bit in front of you, because what's behind doesn't need a shadow
-    const at = this.#at.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(this.#way), this.sun.shadow.camera.right * 0.6);
+    // Center on focus when given (battle cameras), otherwise just ahead of you
+    const at = this.focus
+      ? this.#at.set(this.focus.x, this.focus.y ?? 0, this.focus.z)
+      : this.#at.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(this.#way), this.sun.shadow.camera.right * 0.6);
     at.applyQuaternion(this.sunBack);
     at.x = Math.round(at.x / this.sunStep) * this.sunStep, at.y = Math.round(at.y / this.sunStep) * this.sunStep;
     at.applyQuaternion(this.sunTurn);
@@ -341,6 +367,12 @@ export class Engine3D {
 
   // --- Where you're looking from ---
 
+  /** Shift the picture up or down to leave room for HUD bars at the top and bottom, in CSS pixels. */
+  inset(top = 0, bottom = 0) {
+    const h = this.canvas.clientHeight || innerHeight;
+    this.shift = h > 120 ? Math.max(-0.35, Math.min(0.45, (bottom - top) / h)) : 0;
+  }
+
   /** Put the camera somewhere. `zoom` is degrees to take off the view, `roll` tips your head. */
   look(x, y, z, yaw, pitch, roll = 0, zoom = 0) {
     const { camera, aspect, set: { view } } = this;
@@ -349,6 +381,10 @@ export class Engine3D {
     camera.fov = Math.max(view.least, Math.min(view.most, (2 * Math.atan(view.across / aspect)) / DEG)) - zoom;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    if (this.shift) {
+      camera.projectionMatrix.elements[9] = -this.shift;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     camera.updateMatrixWorld();
     this.#near = camera.position;
     this.halfView = Math.atan(Math.tan((camera.fov * DEG) / 2) * aspect);

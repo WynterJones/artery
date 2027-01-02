@@ -10,7 +10,7 @@
 // Every bone in the file moves, fingers included. Figures from one file share its mesh and textures.
 // `readFigure` and `Motion` don't touch Three.js or the page, so tests can run them in Node.
 
-import { dressGlb, fetchGlb, glbAbove, glbMeshes, glbMoves, openGlb } from './artery-glb.js?v=451007a2f7';
+import { dressGlb, fetchGlb, glbAbove, glbMeshes, glbMoves, openGlb } from './artery-glb.js?v=ec38af387e';
 
 // The bones an upper-body move takes over, and everything that hangs from them
 const WAIST = /^(spine|mixamorig:?spine|chest|torso)/i;

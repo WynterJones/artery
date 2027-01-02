@@ -139,4 +139,4 @@ It's young and it changes fast. [The gap list](_PLANS/ENGINE_GAPS.md) says what'
 
 Artery is made by [Wynter Jones](https://wynter.ai). It ships with [Three.js](https://threejs.org) and [Howler](https://howlerjs.com), both under the MIT licence. [Bloodlathe](https://github.com/Sstobo/bloodlathe) makes the 3D characters, with moves from [Quaternius](https://quaternius.com). Much of the art and sound in the games was made with AI tools.
 
-There's no licence on Artery yet. You're welcome to read it, fork it on GitHub and try it. Please ask before you release something made with it.
+Artery's code is under the [MIT licence](LICENSE). You're welcome to use it, change it and ship games made with it.

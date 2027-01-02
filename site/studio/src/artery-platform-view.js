@@ -9,11 +9,11 @@
 //
 // Pictures it looks for, by name: `flames` (4 across, 12 by 16), `coin` (6 across, 9 by 9), `lantern` (7 by 9),
 // `marks` (? and !, 9 by 11), `lift` (32 by 12), `spot` (4 by 4, white), `pieces` and one sheet of rock for each look.
-import { Engine2D } from './artery-engine2d.js?v=451007a2f7';
-import { FoeMood } from './artery-foes2d.js?v=451007a2f7';
-import { Move } from './artery-move2d.js?v=451007a2f7';
-import { Phase2D } from './artery-platformer.js?v=451007a2f7';
-import { Tile } from './artery-tiles2d.js?v=451007a2f7';
+import { Engine2D } from './artery-engine2d.js?v=ec38af387e';
+import { FoeMood } from './artery-foes2d.js?v=ec38af387e';
+import { Move } from './artery-move2d.js?v=ec38af387e';
+import { Phase2D } from './artery-platformer.js?v=ec38af387e';
+import { Tile } from './artery-tiles2d.js?v=ec38af387e';
 
 /** Everything you can set here. Anything in LOOK_2D works too, like `height` or `particles`. */
 export const PLATFORM_LOOK = Object.freeze({

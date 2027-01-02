@@ -192,7 +192,7 @@ artery new <slug> "Slice Title"       # Scaffold a new vertical slice manifest u
 ### Reference
 
 - [Every command](https://artery.wynter.ai/docs/reference/commands.md): What each tool does and where to read more.
-- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.17.0, with every file and what it gives you.
+- [SDK modules](https://artery.wynter.ai/docs/reference/sdk-modules.md): Version 0.18.0, with every file and what it gives you.
 - [Common questions](https://artery.wynter.ai/docs/reference/faq.md): Short answers, with a link to the long one.
 <!-- /docs -->
 

@@ -17,14 +17,14 @@
 // screens from artery-menus.js, called title, pause, won and lost. These are filled in when they're there:
 // #name the title, #continue and #best on it, #score on the ending, #sign one line over the game, #pause a
 // button, #touch the thumb controls. Anything marked `data-playing` only shows while you play.
-import { ArteryBootLoader } from './artery-loader.js?v=451007a2f7';
-import { ArteryFixedClock } from './artery-clock.js?v=451007a2f7';
-import { ArteryFrameHealth } from './artery-perf.js?v=451007a2f7';
-import { ArterySaveManager } from './artery-save.js?v=451007a2f7';
-import { GameSound } from './artery-sound.js?v=451007a2f7';
-import { dress, label } from './artery-lettering.js?v=451007a2f7';
-import { Menus } from './artery-menus.js?v=451007a2f7';
-import { onPress } from './artery-touch.js?v=451007a2f7';
+import { ArteryBootLoader } from './artery-loader.js?v=ec38af387e';
+import { ArteryFixedClock } from './artery-clock.js?v=ec38af387e';
+import { ArteryFrameHealth } from './artery-perf.js?v=ec38af387e';
+import { ArterySaveManager } from './artery-save.js?v=ec38af387e';
+import { GameSound } from './artery-sound.js?v=ec38af387e';
+import { dress, label } from './artery-lettering.js?v=ec38af387e';
+import { Menus } from './artery-menus.js?v=ec38af387e';
+import { onPress } from './artery-touch.js?v=ec38af387e';
 
 export const Mode = Object.freeze({ Title: 'title', Play: 'play', Pause: 'pause', Over: 'over' });
 

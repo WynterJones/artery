@@ -42,7 +42,7 @@ export function impactMarks(T, scene, { marks = 40, bits = 60, looks = {}, lift 
     const m = new T.InstancedMesh(geometry, paint, count);
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     m.frustumCulled = false;
-    m.setColorAt(0, new T.Color());
+    if (count > 0) m.setColorAt(0, new T.Color());
     m.count = 0;
     scene.add(m);
     return m;

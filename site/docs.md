@@ -1307,15 +1307,21 @@ Set `engine.hurt = 1` when the player's hit, and the view shakes and settles.
 ### The rest
 
 - **`place(object, x, z, yaw)`** stands something on the floor.
+- **`inset(top, bottom)`** shifts the picture vertically to leave room for HUD bars at the top or bottom of the screen, keeping `over()`, `pick()` and `ground()` lined up.
+- **`sunlight({ color, power, from, reach })`** changes the sun's colour, strength or direction while the game is running.
 - **`add(object, { moving, casts })`** puts something in the picture with shadows. `remove(object)` takes it out.
 - **`shade(material)`** lets a material that turns up later take shadows too.
 - **`reset()`** clears the marks and sparks for a new run.
 - **`warm(frame)`** calls your frame once with everything drawn, seen or not. Do it while you're loading, so the first look around a corner doesn't stutter.
 - **`calm(true)`** takes out dust, flicker and shake, for people who've asked for less motion.
-- **`front`** is a function that's called last, for hands or a weapon with its own camera.
+- **`front`** is a function that's called last, for hands, soft particles or a weapon with its own camera.
 - **`lens`** is an effect over the finished picture: `{ open(engine), close(engine), resize(width, height) }`. It gets the light before it's been adjusted for a screen, so end your shader with Three.js's `tonemapping_fragment` and `colorspace_fragment`.
 
-[Sparks, smoke, beams and loaded models](https://artery.wynter.ai/docs/render/3d-effects/), [characters](https://artery.wynter.ai/docs/characters/figures/) and [bodies that come apart](https://artery.wynter.ai/docs/characters/bursts/) are separate files, so a game only downloads what it uses.
+### Battle cameras
+
+For lane battlers and turn-based fights, `BattleCamera` in `artery-battlecam.js` sits on top of `watch()`. Call `frame(allies, foes)` to keep both sides in view, `turn(actor, target)` to swing onto whoever is acting or speaking, or `track(units, dt)` to follow a live clash, then `cam.apply(engine, dt)` each frame.
+
+[Sparks, smoke, beams and loaded models](https://artery.wynter.ai/docs/render/3d-effects/), [characters](https://artery.wynter.ai/docs/characters/figures/), [16-bone procedural rigs](https://artery.wynter.ai/docs/characters/skinning/) and [bodies that come apart](https://artery.wynter.ai/docs/characters/bursts/) are separate files, so a game only downloads what it uses.
 
 ## 3D effects
 
@@ -1928,6 +1934,26 @@ Every character uses the same 16 bones, so one shader draws all of them.
 | 7 to 10 | Left upper arm and forearm, right upper arm and forearm |
 | 11 to 14 | Wings, tail or robe |
 | 15 | Weapon |
+
+### In `Engine3D`
+
+Use `loadRig3D` or `createRig3D` from `artery-rig3d.js` to draw 16-bone characters directly in Three.js with animated sun and lamp shadows.
+
+```js
+import { loadRig3D } from './src/artery-rig3d.js';
+import { MARINE_RIFLE_REST } from './src/artery-anim.js';
+
+const marine = await loadRig3D('./assets/models/marine.glb', {
+  rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine',
+  weapon: { url: './assets/models/assault_rifle.glb', rest: MARINE_RIFLE_REST },
+});
+const actor = marine.make();
+engine.add(actor.root, { moving: true });
+actor.pose(unit, engine.time);
+actor.place(unit.x, unit.y, unit.z, unit.yaw);
+```
+
+Pass `dress(group, skin)` to supply your own material or cel shader, or hook any Three.js material directly with `attachRigSkin`.
 
 ### In your vertex shader
 
@@ -3915,7 +3941,7 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.17.0, with every file and what it gives you.
+Version 0.18.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
@@ -3928,6 +3954,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-app.js` | `ArteryApp`, `clockOf` | [Everything round the game](https://artery.wynter.ai/docs/gameplay/game-shell/) |
 | `artery-audio.js` | `ArteryAudioDirector` | [Sound effects](https://artery.wynter.ai/docs/audio/sound-effects/) |
 | `artery-bars.js` | `ArteryBars`, `BAR_TONES` | [Names and health bars](https://artery.wynter.ai/docs/render/health-bars/) |
+| `artery-battlecam.js` | `BattleCamera` | [The 3D engine](https://artery.wynter.ai/docs/render/3d-engine/) |
 | `artery-boot-cards.js` | `ArteryBootCards`, `ARTERY_TITLE_CARDS` | [Title cards](https://artery.wynter.ai/docs/ship/boot-cards/) |
 | `artery-bot.js` | `shooterBot`, `nearestFoe` | [First-person games](https://artery.wynter.ai/docs/gameplay/shooter-kit/) |
 | `artery-bot2d.js` | `PlatformBot`, `platformBot` | [Side-scrollers](https://artery.wynter.ai/docs/gameplay/platformer-kit/) |
@@ -3971,6 +3998,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-platform-view.js` | `PlatformView`, `PLATFORM_LOOK` | [Side-scrollers](https://artery.wynter.ai/docs/gameplay/platformer-kit/) |
 | `artery-platformer.js` | `Platformer`, `PLATFORM` | [Side-scrollers](https://artery.wynter.ai/docs/gameplay/platformer-kit/) |
 | `artery-replay.js` | `ArteryReplayRecorder` | [Replays](https://artery.wynter.ai/docs/gameplay/replays/) |
+| `artery-rig3d.js` | `loadRig3D`, `createRig3D`, `buildRigGeometry`, `attachRigSkin` | [Skinning](https://artery.wynter.ai/docs/characters/skinning/) |
 | `artery-routes.js` | Route search, used by `artery-space.js` | [Walls, sight and shots](https://artery.wynter.ai/docs/core/level-space/) |
 | `artery-run.js` | `recorded` | [Everything round the game](https://artery.wynter.ai/docs/gameplay/game-shell/) |
 | `artery-save.js` | `ArterySaveManager`, `SaveStatus` | [Saves](https://artery.wynter.ai/docs/gameplay/saves/) |

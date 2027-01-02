@@ -41,8 +41,9 @@ export function shadowKit(T, renderer) {
       o.layers.disable(moving ? STILL : MOVING);
       o.layers.enable(moving ? MOVING : STILL);
       if (known.has(o)) return;
-      const depth = o.material.alphaTest ? new T.MeshBasicMaterial({ ...plain, map: o.material.map, alphaTest: o.material.alphaTest }) : solid;
-      const c = { mesh: o, depth, own: null };
+      const custom = o.userData?.arteryShadowDepth || null;
+      const depth = custom || (o.material.alphaTest ? new T.MeshBasicMaterial({ ...plain, map: o.material.map, alphaTest: o.material.alphaTest }) : solid);
+      const c = { mesh: o, depth, own: null, owned: !custom && depth !== solid };
       known.set(o, c);
       casters.push(c);
     });
@@ -56,7 +57,7 @@ export function shadowKit(T, renderer) {
       if (!c) return;
       o.layers.disable(STILL);
       o.layers.disable(MOVING);
-      if (c.depth !== solid) c.depth.dispose();
+      if (c.owned) c.depth.dispose();
       known.delete(o);
       casters.splice(casters.indexOf(c), 1);
     });
@@ -210,7 +211,7 @@ if(directLight.visible)directLight.color*=${name}Shade(shadeAt,shadeFace);
     const before = renderer.getRenderTarget(), clears = renderer.autoClear, sky = scene.background, own = renderer.shadowMap?.enabled;
     for (const c of casters) {
       c.own = c.mesh.material;
-      if (c.depth !== solid && c.depth.map !== c.own.map) c.depth.map = c.own.map;
+      if (c.owned && c.depth.map !== c.own.map) c.depth.map = c.own.map;
       c.mesh.material = c.depth;
     }
     try {
@@ -249,7 +250,7 @@ if(directLight.visible)directLight.color*=${name}Shade(shadeAt,shadeFace);
 
   function dispose() {
     for (const l of lamps) { l.front.dispose(); l.walls?.dispose(); }
-    for (const c of casters) if (c.depth !== solid) c.depth.dispose();
+    for (const c of casters) if (c.owned) c.depth.dispose();
     solid.dispose();
     copy.dispose();
     quad.geometry.dispose();

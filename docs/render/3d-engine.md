@@ -81,12 +81,18 @@ Set `engine.hurt = 1` when the player's hit, and the view shakes and settles.
 ## The rest
 
 - **`place(object, x, z, yaw)`** stands something on the floor.
+- **`inset(top, bottom)`** shifts the picture vertically to leave room for HUD bars at the top or bottom of the screen, keeping `over()`, `pick()` and `ground()` lined up.
+- **`sunlight({ color, power, from, reach })`** changes the sun's colour, strength or direction while the game is running.
 - **`add(object, { moving, casts })`** puts something in the picture with shadows. `remove(object)` takes it out.
 - **`shade(material)`** lets a material that turns up later take shadows too.
 - **`reset()`** clears the marks and sparks for a new run.
 - **`warm(frame)`** calls your frame once with everything drawn, seen or not. Do it while you're loading, so the first look around a corner doesn't stutter.
 - **`calm(true)`** takes out dust, flicker and shake, for people who've asked for less motion.
-- **`front`** is a function that's called last, for hands or a weapon with its own camera.
+- **`front`** is a function that's called last, for hands, soft particles or a weapon with its own camera.
 - **`lens`** is an effect over the finished picture: `{ open(engine), close(engine), resize(width, height) }`. It gets the light before it's been adjusted for a screen, so end your shader with Three.js's `tonemapping_fragment` and `colorspace_fragment`.
 
-[Sparks, smoke, beams and loaded models](/docs/render/3d-effects/), [characters](/docs/characters/figures/) and [bodies that come apart](/docs/characters/bursts/) are separate files, so a game only downloads what it uses.
+## Battle cameras
+
+For lane battlers and turn-based fights, `BattleCamera` in `artery-battlecam.js` sits on top of `watch()`. Call `frame(allies, foes)` to keep both sides in view, `turn(actor, target)` to swing onto whoever is acting or speaking, or `track(units, dt)` to follow a live clash, then `cam.apply(engine, dt)` each frame.
+
+[Sparks, smoke, beams and loaded models](/docs/render/3d-effects/), [characters](/docs/characters/figures/), [16-bone procedural rigs](/docs/characters/skinning/) and [bodies that come apart](/docs/characters/bursts/) are separate files, so a game only downloads what it uses.

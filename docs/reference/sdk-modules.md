@@ -1,6 +1,6 @@
 ---
 title: SDK modules
-summary: Version 0.17.0, with every file and what it gives you.
+summary: Version 0.18.0, with every file and what it gives you.
 ---
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 
@@ -13,6 +13,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-app.js` | `ArteryApp`, `clockOf` | [Everything round the game](/docs/gameplay/game-shell/) |
 | `artery-audio.js` | `ArteryAudioDirector` | [Sound effects](/docs/audio/sound-effects/) |
 | `artery-bars.js` | `ArteryBars`, `BAR_TONES` | [Names and health bars](/docs/render/health-bars/) |
+| `artery-battlecam.js` | `BattleCamera` | [The 3D engine](/docs/render/3d-engine/) |
 | `artery-boot-cards.js` | `ArteryBootCards`, `ARTERY_TITLE_CARDS` | [Title cards](/docs/ship/boot-cards/) |
 | `artery-bot.js` | `shooterBot`, `nearestFoe` | [First-person games](/docs/gameplay/shooter-kit/) |
 | `artery-bot2d.js` | `PlatformBot`, `platformBot` | [Side-scrollers](/docs/gameplay/platformer-kit/) |
@@ -56,6 +57,7 @@ Import just the file you need. `index.js` exports everything except the 3D engin
 | `artery-platform-view.js` | `PlatformView`, `PLATFORM_LOOK` | [Side-scrollers](/docs/gameplay/platformer-kit/) |
 | `artery-platformer.js` | `Platformer`, `PLATFORM` | [Side-scrollers](/docs/gameplay/platformer-kit/) |
 | `artery-replay.js` | `ArteryReplayRecorder` | [Replays](/docs/gameplay/replays/) |
+| `artery-rig3d.js` | `loadRig3D`, `createRig3D`, `buildRigGeometry`, `attachRigSkin` | [Skinning](/docs/characters/skinning/) |
 | `artery-routes.js` | Route search, used by `artery-space.js` | [Walls, sight and shots](/docs/core/level-space/) |
 | `artery-run.js` | `recorded` | [Everything round the game](/docs/gameplay/game-shell/) |
 | `artery-save.js` | `ArterySaveManager`, `SaveStatus` | [Saves](/docs/gameplay/saves/) |

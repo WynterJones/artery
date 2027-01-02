@@ -4,7 +4,7 @@
 //   2. `renderQrSvg(url, sizePx)`: a scannable QR code as SVG, with nothing to install.
 // Replays live in `artery-replay.js` and are still exported from here.
 
-export { ArteryReplayRecorder } from './artery-replay.js?v=451007a2f7';
+export { ArteryReplayRecorder } from './artery-replay.js?v=ec38af387e';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

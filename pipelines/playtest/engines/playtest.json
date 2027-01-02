@@ -102,6 +102,20 @@
       "expect Math.abs(await ROOM.bright(3, 4, 20) - 135) < 14",
       "expect Math.abs(await ROOM.bright(5.5, 8, 20) - 74) < 8",
       "expect await ROOM.bright(4, 5, -25) > 170"
+    ],
+    "a battle with 16-bone rigs": [
+      "goto /pipelines/playtest/engines/battle.html",
+      "expect BATTLE.ready",
+      "wait 350",
+      "expect BATTLE.marine.uniforms.uRigType.value > 0 && BATTLE.brute.uniforms.uRigType.value > 0",
+      "shot battle-wide",
+      "eval BATTLE.focus('foe')",
+      "wait 700",
+      "expect BATTLE.cam.panX > 1.5",
+      "shot battle-turn",
+      "eval BATTLE.focus('wide')",
+      "wait 700",
+      "expect Math.abs(BATTLE.cam.panX) < 1.5"
     ]
   }
 }

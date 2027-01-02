@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D engine check: 16-bone rigs and a battle camera</title>
+<!-- Checks artery-rig3d.js (16-bone Dual-Quaternion characters casting animated shadows) and
+     artery-battlecam.js (framing two sides and swinging between turns on top of Engine3D.watch()). -->
+<style>html, body, canvas { margin: 0; width: 100%; height: 100%; display: block; overflow: hidden; background: #000 }</style>
+<canvas id="c" aria-label="A marine and a hellbrute facing off on a lit arena"></canvas>
+<script type="module">
+import { Engine3D, T } from '../../../sdk/artery-engine3d.js';
+import { BattleCamera } from '../../../sdk/artery-battlecam.js';
+import { loadRig3D } from '../../../sdk/artery-rig3d.js';
+import { MARINE_RIFLE_REST, HELLBRUTE_AXE_REST } from '../../../sdk/artery-anim.js';
+
+const engine = new Engine3D(document.getElementById('c'), {
+  lines: 0, near: 0.3, far: 180, fog: 0.008, background: 0x263242, lit: 0, torch: null, dust: 0, sparks: 0,
+  sky: { top: 0x9ab8dc, ground: 0x463a34, power: 1.2 },
+  sun: { color: 0xffeacc, power: 2.8, from: { x: -8, y: 12, z: 7 }, reach: 18 },
+});
+
+const floor = new T.Mesh(new T.PlaneGeometry(50, 20).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x7b7d82, roughness: 0.92 }));
+engine.add(floor, { casts: false });
+
+const [marineRig, bruteRig] = await Promise.all([
+  loadRig3D('../../../studio/assets/models/marine.glb', {
+    rotateZtoX: true, skipPrefixes: ['weapon__'], rigId: 'marine',
+    weapon: { url: '../../../studio/assets/models/assault_rifle.glb', rest: MARINE_RIFLE_REST },
+  }),
+  loadRig3D('../../../studio/assets/models/hellbrute.glb', {
+    rotateZtoX: true, rigId: 'hellbrute',
+    weapon: { url: '../../../studio/assets/models/hell_cleaver.glb', rest: HELLBRUTE_AXE_REST },
+  }),
+]);
+
+const ally = { id: 1, team: 0, kind: 0, alive: true, x: -4.5, y: 0, z: 0, yaw: 0, animState: 2, animT: 0, recoil: 0 };
+const foe  = { id: 2, team: 1, kind: 2, alive: true, x:  4.5, y: 0, z: 0, yaw: Math.PI, animState: 2, animT: 0, recoil: 0 };
+
+const marine = marineRig.make();
+const brute = bruteRig.make();
+engine.add(marine.root, { moving: true });
+engine.add(brute.root, { moving: true });
+
+const cam = new BattleCamera({ baseDist: 16, portraitDist: 20, minDist: 10, maxDist: 28, pitch: 0.36 });
+cam.frame([ally], [foe], { snap: true });
+
+const battle = window.BATTLE = {
+  engine, cam, ally, foe, marine, brute,
+  focus(who) {
+    if (who === 'ally') cam.turn(ally, null, { dist: 7.5, snap: false });
+    else if (who === 'foe') cam.turn(foe, null, { dist: 8.5, snap: false });
+    else cam.release();
+  },
+  ready: false,
+};
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  engine.step(dt);
+  ally.animT = (engine.time * 0.9) % 1;
+  foe.animT = (engine.time * 0.7) % 1;
+  marine.pose(ally, engine.time);
+  marine.place(ally.x, ally.y, ally.z, ally.yaw);
+  brute.pose(foe, engine.time);
+  brute.place(foe.x, foe.y, foe.z, foe.yaw);
+  cam.frame([ally], [foe]);
+  cam.apply(engine, dt);
+  engine.draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+battle.ready = true;
+</script>
+</html>

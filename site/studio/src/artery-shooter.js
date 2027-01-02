@@ -8,9 +8,9 @@
 // Call step() 60 times a second. on(what, x, z, who) hears everything that happens: 'step' 'fire' 'out' 'in'
 // 'hit' 'miss' 'down' 'warn' 'shot' 'swing' 'hurt' 'heal' 'door' 'locked' 'lamp' 'checkpoint' 'retry' 'won' 'lost'.
 // It's the same every time for the same seed and the same buttons, which is what replays rest on.
-import { ArterySpace } from './artery-space.js?v=451007a2f7';
-import { FoeState, firearm, locomotion, threats } from './artery-fps.js?v=451007a2f7';
-import { ArterySquad, Mood } from './artery-mind.js?v=451007a2f7';
+import { ArterySpace } from './artery-space.js?v=ec38af387e';
+import { FoeState, firearm, locomotion, threats } from './artery-fps.js?v=ec38af387e';
+import { ArterySquad, Mood } from './artery-mind.js?v=ec38af387e';
 
 export const STEP = 1 / 60;
 export const Phase = Object.freeze({ Play: 'play', Won: 'won', Lost: 'lost' });

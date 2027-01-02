@@ -8,8 +8,8 @@
 // A file with moves in it plays them like a figure does: `chest.play('Open')`, then `chest.step(dt)` each frame.
 // Parts can be reached by the names they have in the file: `gun.parts.slide.position.z = 0.02`.
 // People made by `artery-figure` have a skeleton, and load with `loadFigure` (artery-figure.js).
-import { dressGlb, fetchGlb, fraction, glbAbove, glbMeshes, glbMoves, openGlb } from './artery-glb.js?v=451007a2f7';
-import { Motion } from './artery-figure.js?v=451007a2f7';
+import { dressGlb, fetchGlb, fraction, glbAbove, glbMeshes, glbMoves, openGlb } from './artery-glb.js?v=ec38af387e';
+import { Motion } from './artery-figure.js?v=ec38af387e';
 
 // A 4 by 4 matrix, column by column, from a move, a turn and a scale
 function matrix([x, y, z], [a, b, c, d], [sx, sy, sz]) {

@@ -9,7 +9,7 @@
 // Positions are world pixels with y pointing down, the same as the stage.
 // For a floor seen at an angle, like an isometric map, set `tilt`. Lamps and shadows then lie flat on it,
 // and artery-iso2d.js turns tiles into places.
-import { BLUR, BRIGHT, COMPOSE, GLOW_FRAG, GLOW_VERT, SCREEN, SHADE_FRAG, SHADE_VERT } from './artery-light2d-shaders.js?v=451007a2f7';
+import { BLUR, BRIGHT, COMPOSE, GLOW_FRAG, GLOW_VERT, SCREEN, SHADE_FRAG, SHADE_VERT } from './artery-light2d-shaders.js?v=ec38af387e';
 
 const RAYS = 1024; // how many directions each lamp looks in
 const LAMP_FLOATS = 12;
