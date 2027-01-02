@@ -1,11 +1,13 @@
 # Artery — DESIGN.md
 
 ## Job and visual direction
-Artery ships two dark-obsidian hardware surfaces on `https://artery.wynter.ai`:
+Artery ships two dark surfaces on `https://artery.wynter.ai`. The site is oxblood, and Studio is obsidian so it stays neutral behind a game:
 1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Run the 106 KB core on the homepage, explore its particle solver, shader wipe and four-lane radar, then play a vertical slice in Studio. Keep the model pipeline, zero-import WASM ABI, `<wynter-ecosystem theme="dark">` and single-row `Created by Wynter Jones` footer.
 2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players experiment live with playable Bloodlang+WebGL2 vertical slices in the main 3D viewport while tweaking **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Look-Dev Hangar Model Turntables**, **Blood Procedural SFX**, **Console Codec Dialogues**, and **Vertical Slices** in a collapsible `360px` right-hand Studio Workbench.
 
-Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `#10141A` alternating bands, `#151A22` elevated cards) paired with **Artery Crimson (`#EF4444`)** unified wordmark accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** tactile primary actions, live telemetry, and solid active selection fills.
+**Site:** oxblood, built around the armoured heart. `#1A0507` canvas, `#27090D` alternating bands, `#300E12` cards, warm white ink. **Lime (`#A3E635`) is only for what you press next**, matching the d-pad on the heart: primary buttons, focus rings, the `$` prompt, Copied and Playable. **Red is everything else that's lit:** links, the current page, selected switches, Trigger Salvo. No cool greys.
+
+**Studio:** industrial obsidian monitor (`#0A0C0E` canvas, `#10141A` bands, `#151A22` cards) with **Artery Crimson (`#EF4444`)** accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** primary actions, live telemetry and solid active fills.
 
 ## Existing design system
 - **Pulled & restyled Snow foundations:** `snow:kpi-telemetry-strip` (live FPS, frame-time `ms`, `1% low`, sparkline, draw calls, triangles) and `snow:structured-detail-panel` (collapsible right-hand Pipeline Inspector drawer with `<dl>` asset specs and tactile rating actions).
@@ -17,8 +19,9 @@ Visual reference: industrial dark-obsidian hardware monitor (`#0A0C0E` canvas, `
 Every screen, HUD, popup and results view in an Artery game is painted before it's coded, then rebuilt from layers cut out of that painting. Follow [the loop](_PLANS/CONCEPT_TO_SCREEN.md) and keep `artery-art check` in the game's build. Words, numbers, focus and hit areas always stay live.
 
 ## States and layout
-- **Homepage:** Keep the angled sticker and one dominant Studio action. Align the promise beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
-- **Docs (`/docs/`):** One article per page, grouped by category and subcategory. The sidebar is one `<details>` per category with the current one open, wrapping links, the current article filled lime and its sections nested under it. It's a 272px sticky column with its own scroll above `1080px`, and a popover behind a **Browse docs** button below that with `>= 44px` rows. Articles are written in `docs/` and built by `scripts/build-docs.mjs`. Never edit `site/docs/` by hand.
+- **Homepage hero:** The painted heart beats in the bottom right corner and smokes from its three pipes, with the words on the left. `site/src/artery-heart.js` drives both. No generic shader or pattern goes behind the words, and smoke thins out before it reaches them. Hovering the main button speeds the heart up, and pressing the hero or Trigger Salvo makes it roar. It has a 44px pause button that only shows while it can move, stops when it's off screen or the tab is hidden, stays a still painting with `prefers-reduced-motion`, and keeps beating without smoke when WebGL2 is missing or slow. At `900px` and below the words go above the heart. The painting is cropped at its right edge, so the heart always touches the right side of the screen.
+- **Live core (`/#live-core`):** Keep the angled sticker and one dominant Studio action. The hero holds the promise. Below it, one short line sits beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
+- **Docs (`/docs/`):** One article per page, grouped by category and subcategory. The sidebar is one `<details>` per category with the current one open, wrapping links, the current article filled red and its sections nested under it. It's a 272px sticky column with its own scroll above `1080px`, and a popover behind a **Browse docs** button below that with `>= 44px` rows. Articles are written in `docs/` and built by `scripts/build-docs.mjs`. Never edit `site/docs/` by hand.
 - **Art to Game (`/#art-to-game`):** One pier scene shown three ways with the same three-button control as the hero: the painting, its layers spread in perspective, and the playable 2D game. It rests on the game. The scene stops drawing when nothing moves or it leaves the screen. Arrow keys and Space work once it has focus, and the on-screen buttons stay `>= 44px`. Without WebGL2 the painting stays up and the controls hide. A row of three BLACKWARD images shows the same steps in 3D.
 - **Engines (`/#engines`):** One card per engine with its own live picture, then nine one-line links to the feature pages. A feature a player or maker would notice gets a page in `pages/features/` and a link here.
 - **Games (`/#games`):** A game gets a Play button only when it draws with one of the two engines. Everything else is a **Coming soon** card with its picture, one line, the engine it's moving to and no links to play or download.
@@ -46,7 +49,10 @@ target hero_cta .hero-cta-row .btn-primary
 expect hero_cta.count == 1
 expect hero_cta.height >= 44px
 
-target stage_preview #stage-img
+target heart_art .hero .heart-art
+expect heart_art.count == 1
+
+target stage_preview #live-core #stage-img
 expect stage_preview.count == 1
 
 target engine_cards #engines .engine-grid .proof-card

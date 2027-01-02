@@ -65,7 +65,7 @@
 
 .demo-stage {
   position: relative;
-  background: #050607;
+  background: #0a0203;
 }
 
 /* At least 16 by 10, and taller when the buttons beside it need the room. */
@@ -114,7 +114,7 @@
   align-items: center;
   gap: 8px 14px;
   padding: 48px 20px 20px;
-  background: linear-gradient(transparent, rgb(5 6 7 / 0.88));
+  background: linear-gradient(transparent, rgb(10 2 3 / 0.88));
   color: var(--ink);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
@@ -174,9 +174,9 @@
 }
 
 .demo-controls .btn[aria-pressed="true"] {
-  background: var(--cta);
-  border-color: var(--cta);
-  color: var(--cta-ink);
+  background: linear-gradient(var(--active-hi), var(--active-lo));
+  border-color: var(--active-line);
+  color: #fff;
 }
 
 .demo-say {

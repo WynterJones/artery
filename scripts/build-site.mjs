@@ -43,9 +43,13 @@ const cssBuf = Buffer.concat(['artery-docs.css', 'artery.css', 'artery-home.css'
 const jsBuf = fs.readFileSync(path.join(siteDir, 'src', 'artery.js'));
 const cssHash = sha10(cssBuf);
 const jsHash = sha10(jsBuf);
+// Only the homepage loads the beating heart.
+const heartBuf = fs.readFileSync(path.join(siteDir, 'src', 'artery-heart.js'));
+const heartHash = sha10(heartBuf);
 
 const cssName = `artery-${cssHash}.css`;
 const jsName = `artery-${jsHash}.js`;
+const heartName = `artery-heart-${heartHash}.js`;
 
 fs.mkdirSync(assetsDir, { recursive: true });
 
@@ -93,13 +97,14 @@ for (const p of PLAY) {
 }
 
 for (const existing of fs.readdirSync(assetsDir)) {
-  if (/^artery-[0-9a-f]+\.(css|js)$/.test(existing) && existing !== cssName && existing !== jsName) {
+  if (/^artery-(heart-)?[0-9a-f]+\.(css|js)$/.test(existing) && ![cssName, jsName, heartName].includes(existing)) {
     fs.rmSync(path.join(assetsDir, existing), { force: true });
   }
 }
 
 fs.writeFileSync(path.join(assetsDir, cssName), cssBuf);
 fs.writeFileSync(path.join(assetsDir, jsName), jsBuf);
+fs.writeFileSync(path.join(assetsDir, heartName), heartBuf);
 
 const htmlRelPaths = [
   'index.html',
@@ -117,6 +122,7 @@ for (const rel of htmlRelPaths) {
     .replace(/__DEMO__/g, demoHash)
     .replace(/__ARTERY_CSS__|\/assets\/artery-[0-9a-f]+\.css/g, `/assets/${cssName}`)
     .replace(/\/assets\/pier\/[0-9a-f]+\/pier-walk\.js/g, `/assets/pier/${pierHash}/pier-walk.js`)
+    .replace(/\/assets\/artery-heart-(__HEART__|[0-9a-f]+)\.js/g, `/assets/${heartName}`)
     .replace(/__ARTERY_JS__|\/assets\/artery-[0-9a-f]+\.js/g, `/assets/${jsName}`);
   fs.writeFileSync(full, html);
 }

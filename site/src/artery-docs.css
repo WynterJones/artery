@@ -7,8 +7,8 @@
 .sub-hero {
   padding: 42px 0 34px;
   background:
-    radial-gradient(640px 280px at 84% 10%, rgba(163, 230, 53, 0.07), transparent 72%),
-    radial-gradient(540px 260px at 14% 18%, rgba(239, 68, 68, 0.09), transparent 70%),
+    radial-gradient(640px 280px at 84% 10%, rgba(210, 24, 28, 0.2), transparent 72%),
+    radial-gradient(540px 260px at 14% 18%, rgba(150, 12, 16, 0.26), transparent 70%),
     var(--band);
   border-bottom: 1px solid var(--line);
 }
@@ -32,7 +32,7 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: var(--radius-sm);
-  background: rgba(12, 16, 21, 0.85);
+  background: rgba(21, 6, 7, 0.85);
   border: 1px solid var(--line-strong);
   font-size: 0.8125rem;
   color: var(--muted);
@@ -42,7 +42,7 @@
 
 .docs-meta-pill strong {
   font-family: var(--font-display);
-  color: var(--cta);
+  color: var(--link);
 }
 
 .prose-section {
@@ -114,8 +114,8 @@
 }
 
 .docs-nav a[aria-current="page"] {
-  background: var(--cta);
-  color: var(--cta-ink);
+  background: var(--active-lo);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -516,7 +516,7 @@
   }
 
   .docs-nav::backdrop {
-    background: rgba(5, 7, 9, 0.7);
+    background: rgba(8, 1, 2, 0.72);
   }
 
   .docs-nav a,

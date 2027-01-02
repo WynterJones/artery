@@ -1,24 +1,27 @@
-/* Artery (https://artery.wynter.ai) — Industrial Obsidian + Artery Crimson + Phosphor Lime
+/* Artery (https://artery.wynter.ai) — Oxblood + Artery Crimson, with Phosphor Lime on the things you press
  * Tokens derived via SalesFunnels brand_theme OKLCH engine (seed: artery-wynter-ai, 4.5:1+ WCAG AA/AAA).
  */
 :root {
-  --surface: #0a0c0e;
-  --band: #10141a;
-  --card: #151a22;
-  --card-elev: #1b222c;
-  --field: #0c1015;
-  --ink: #f8fafc;
-  --muted: #cbd5e1;
-  --subtle: #94a3b8;
+  --surface: #1a0507;
+  --band: #27090d;
+  --card: #300e12;
+  --card-elev: #3c151a;
+  --field: #1f0709;
+  --ink: #fdf5f4;
+  --muted: #dfc8c5;
+  --subtle: #bd9d99;
   --accent: #ef4444;
   --accent-deep: #b91c1c;
+  --active-hi: #d83232;
+  --active-lo: #a51717;
+  --active-line: #ff7a72;
   --cta: #a3e635;
   --cta-bright: #b9f34c;
   --cta-deep: #84cc16;
   --cta-ink: #070a0c;
-  --link: #bef264;
-  --line: rgba(226, 232, 240, 0.14);
-  --line-strong: rgba(226, 232, 240, 0.26);
+  --link: #ff9f95;
+  --line: rgba(255, 190, 182, 0.15);
+  --line-strong: rgba(255, 190, 182, 0.29);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -65,7 +68,7 @@ a {
 }
 
 a:hover {
-  color: #d9f99d;
+  color: #ffd0ca;
 }
 
 code,
@@ -80,8 +83,8 @@ dd code {
   padding: 1px 6px;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.075);
-  border: 1px solid rgba(226, 232, 240, 0.16);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 190, 182, 0.17);
+  color: #f3dfdc;
   font-size: 0.825em;
   line-height: 1.35;
   white-space: nowrap;
@@ -205,8 +208,8 @@ p {
 .copy-btn,
 .tab-btn,
 .menu-btn {
-  background-color: #1c232d;
-  background-image: linear-gradient(180deg, #232b37 0%, #171d26 100%);
+  background-color: #2c1215;
+  background-image: linear-gradient(180deg, #38171b 0%, #230c0f 100%);
   color: var(--ink);
   border: 1px solid var(--line-strong);
   box-shadow:
@@ -240,13 +243,13 @@ p {
 /* Solid Active States (Zero bottom/left accent border bars) */
 .tab-btn[aria-selected="true"],
 .nav-links a[aria-current] {
-  background-color: var(--cta);
-  background-image: linear-gradient(180deg, var(--cta-bright) 0%, var(--cta-deep) 100%);
-  color: var(--cta-ink);
-  border-color: #d9f99d;
+  background-color: var(--active-lo);
+  background-image: linear-gradient(180deg, var(--active-hi) 0%, var(--active-lo) 100%);
+  color: #fff;
+  border-color: var(--active-line);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -2px 0 rgba(20, 44, 4, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(50, 2, 4, 0.5);
 }
 
 /* Sticky Top Header with Overhanging Slanted Artery Sticker Logo */
@@ -254,7 +257,7 @@ p {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(10, 12, 14, 0.9);
+  background: rgba(26, 5, 7, 0.9);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
 }
@@ -370,8 +373,8 @@ p {
 }
 
 .mobile-nav-list a[aria-current] {
-  background: var(--cta);
-  color: var(--cta-ink);
+  background: var(--active-lo);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -476,7 +479,7 @@ p {
   margin: 0;
   padding: 18px;
   background: var(--field);
-  color: #e2e8f0;
+  color: #f3dfdc;
   font-size: 0.84rem;
   line-height: 1.56;
   overflow-x: auto;
@@ -490,7 +493,7 @@ p {
 
 .site-footer {
   border-top: 1px solid var(--line);
-  background: #080a0c;
+  background: #0b0203;
   padding: 18px 0;
   font-size: 0.875rem;
   color: var(--muted);
@@ -576,4 +579,14 @@ p {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The shared apps panel reads these, so it sits in the same oxblood as the page. */
+wynter-ecosystem {
+  --wynter-bg: var(--band);
+  --wynter-surface: var(--card);
+  --wynter-surface-hover: var(--card-elev);
+  --wynter-border: var(--line);
+  --wynter-text: var(--ink);
+  --wynter-muted: var(--muted);
 }
