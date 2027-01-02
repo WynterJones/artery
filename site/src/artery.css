@@ -1,15 +1,15 @@
-/* Artery (https://artery.wynter.ai) — Oxblood + Artery Crimson, with Phosphor Lime on the things you press
+/* Artery (https://artery.wynter.ai) — black, with Artery Crimson as the accent and Phosphor Lime on the things you press
  * Tokens derived via SalesFunnels brand_theme OKLCH engine (seed: artery-wynter-ai, 4.5:1+ WCAG AA/AAA).
  */
 :root {
-  --surface: #1a0507;
-  --band: #27090d;
-  --card: #300e12;
-  --card-elev: #3c151a;
-  --field: #1f0709;
-  --ink: #fdf5f4;
-  --muted: #dfc8c5;
-  --subtle: #bd9d99;
+  --surface: #070708;
+  --band: #0b0b0d;
+  --card: #121214;
+  --card-elev: #1b1b1e;
+  --field: #050506;
+  --ink: #f7f6f6;
+  --muted: #b9b6b8;
+  --subtle: #949194;
   --accent: #ef4444;
   --accent-deep: #b91c1c;
   --active-hi: #d83232;
@@ -19,9 +19,11 @@
   --cta-bright: #b9f34c;
   --cta-deep: #84cc16;
   --cta-ink: #070a0c;
-  --link: #ff9f95;
-  --line: rgba(255, 190, 182, 0.15);
-  --line-strong: rgba(255, 190, 182, 0.29);
+  --link: #ff7d74;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --edge: #b3262a;
+  --edge-glow: 0 0 0 1px rgba(239, 68, 68, 0.22), 0 10px 34px -8px rgba(220, 30, 34, 0.42);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -83,8 +85,8 @@ dd code {
   padding: 1px 6px;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.075);
-  border: 1px solid rgba(255, 190, 182, 0.17);
-  color: #f3dfdc;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #e9e6e7;
   font-size: 0.825em;
   line-height: 1.35;
   white-space: nowrap;
@@ -208,8 +210,8 @@ p {
 .copy-btn,
 .tab-btn,
 .menu-btn {
-  background-color: #2c1215;
-  background-image: linear-gradient(180deg, #38171b 0%, #230c0f 100%);
+  background-color: #19191c;
+  background-image: linear-gradient(180deg, #232327 0%, #131316 100%);
   color: var(--ink);
   border: 1px solid var(--line-strong);
   box-shadow:
@@ -257,7 +259,7 @@ p {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(26, 5, 7, 0.9);
+  background: rgba(7, 7, 8, 0.86);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
 }
@@ -427,7 +429,7 @@ p {
   border-radius: var(--radius-lg);
   background: var(--card);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.5);
   min-width: 0;
 }
 
@@ -479,7 +481,7 @@ p {
   margin: 0;
   padding: 18px;
   background: var(--field);
-  color: #f3dfdc;
+  color: #e9e6e7;
   font-size: 0.84rem;
   line-height: 1.56;
   overflow-x: auto;
@@ -487,13 +489,132 @@ p {
 
 /* Ecosystem & Single-Row Created by Wynter Jones Footer */
 .ecosystem-band {
-  border-top: 1px solid var(--line);
+  padding: clamp(40px, 5vw, 72px) max(18px, calc((100% - 1200px) / 2));
   background: var(--surface);
+}
+
+/* Sections meet on a flat line, and the heart's beat shows in the middle of it. */
+.section-band,
+.ecosystem-band {
+  position: relative;
+}
+
+.section-band::after,
+.ecosystem-band::after {
+  content: "";
+  position: absolute;
+  top: -19px;
+  left: 50%;
+  width: min(440px, 74vw);
+  height: 36px;
+  translate: -50%;
+  pointer-events: none;
+  background: url("/img/brand/pulse.svg") 50% / 440px 36px no-repeat;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 30% 70%, transparent) 50% / 100% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 30% 70%, transparent) 50% / 100% 100% no-repeat;
+}
+
+/* It draws itself out from the middle as the section scrolls in. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.section-band, .ecosystem-band)::after {
+      animation: pulse-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 32%;
+    }
+  }
+}
+
+@keyframes pulse-in {
+  from { -webkit-mask-size: 0 100%; mask-size: 0 100%; }
+  to { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+}
+
+/* Painted scenery. The detail sits at the edges, so the middle stays dark for words and cards. */
+.has-scene,
+.tex-plate,
+.tex-sinew {
+  position: relative;
+  isolation: isolate;
+}
+
+.scene-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: lighten; /* the painting's black becomes the section's black */
+}
+
+.scene-art img {
+  display: block;
+  width: 100%;
+  max-inline-size: none;
+  height: auto;
+  -webkit-mask-image: linear-gradient(#000 58%, transparent);
+  mask-image: linear-gradient(#000 58%, transparent);
+}
+
+/* The steps have no card behind them, so these frames fade before they get there. */
+#art-to-game .scene-art img {
+  -webkit-mask-image: linear-gradient(#000 40%, transparent 66%);
+  mask-image: linear-gradient(#000 40%, transparent 66%);
+}
+
+.section-band.has-scene {
+  padding-top: clamp(84px, 7.5vw, 132px);
+}
+
+/* The city stands on the floor of the band, with the footer as its ground. */
+.ecosystem-band.has-scene {
+  padding-bottom: clamp(72px, 8vw, 128px);
+}
+
+.ecosystem-band .scene-art img {
+  position: absolute;
+  bottom: 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 34%);
+  mask-image: linear-gradient(transparent, #000 34%);
+}
+
+/* Textures show at the sides and fade out behind the content. */
+:is(.tex-plate, .tex-sinew)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  /* Where the content column starts, so small words never sit on the strong part. */
+  --quiet: calc(max(0px, 50% - 610px) + 24px);
+  background: url("/img/scenes/tex-plate.webp") 50% 0 / 560px;
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(90deg, #000, rgb(0 0 0 / 0.2) var(--quiet) calc(100% - var(--quiet)), #000);
+  mask-image: linear-gradient(90deg, #000, rgb(0 0 0 / 0.2) var(--quiet) calc(100% - var(--quiet)), #000);
+}
+
+.tex-sinew::before {
+  background-image: url("/img/scenes/tex-sinew.webp");
+}
+
+@media (max-width: 700px) {
+  .section-band.has-scene {
+    padding-top: 41vw;
+  }
+
+  .ecosystem-band.has-scene {
+    padding-bottom: 32vw;
+  }
+
+  :is(.tex-plate, .tex-sinew)::before {
+    background-size: 380px;
+    opacity: 0.3;
+  }
 }
 
 .site-footer {
   border-top: 1px solid var(--line);
-  background: #0b0203;
+  background: #040405;
   padding: 18px 0;
   font-size: 0.875rem;
   color: var(--muted);
@@ -581,7 +702,7 @@ p {
   }
 }
 
-/* The shared apps panel reads these, so it sits in the same oxblood as the page. */
+/* The shared apps panel reads these, so it sits in the same black as the page. */
 wynter-ecosystem {
   --wynter-bg: var(--band);
   --wynter-surface: var(--card);

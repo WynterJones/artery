@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Turn a picture into an animated 3D character | Artery</title>
   <meta name="description" content="One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/features/picture-to-3d-character/" />
   <link rel="alternate" type="text/markdown" href="/features/picture-to-3d-character.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Turn one picture into an animated 3D character","description":"One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page.","url":"https://artery.wynter.ai/features/picture-to-3d-character/","image":"https://artery.wynter.ai/img/engine/3d-character-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"3D characters from one picture","item":"https://artery.wynter.ai/features/picture-to-3d-character/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What kind of picture works?","acceptedAnswer":{"@type":"Answer","text":"The whole body from the front, arms a little away from it, on a plain background, with nothing in the hands. Loose cloth like a robe doesn't come out well."}},{"@type":"Question","name":"Where does my picture go?","acceptedAnswer":{"@type":"Answer","text":"To OpenAI. ChatGPT paints the other sides, and that counts toward your own plan's image limit."}},{"@type":"Question","name":"What is Bloodlathe?","acceptedAnswer":{"@type":"Answer","text":"A modelling tool by Sstobo on GitHub, under the MIT licence. Artery runs one fixed version of it, because it's new and still changing. The loader, the moves, the body shapes and the packing are Artery's."}},{"@type":"Question","name":"Can it make animals?","acceptedAnswer":{"@type":"Answer","text":"Bloodlathe has settings for them. We've only made people so far."}},{"@type":"Question","name":"What does it run on?","acceptedAnswer":{"@type":"Answer","text":"A Mac with Apple silicon. The finished character runs in any browser with WebGL2."}}]}]}</script>
 </head>
@@ -74,7 +74,7 @@
 
   <main id="main">
 <div class="kit">
-<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate has-demo" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">3D characters from one picture</li></ol></nav><h1 id="kit-h1" class="hero-title">Turn one picture into an animated 3D character</h1><p class="lead">Paint someone once, from the front. You get back a model with bones, fingers and the moves you asked for. The guard below started as the painting under it.</p>
 <div class="hero-cta-row"><a class="btn btn-primary" href="/docs/art/make-characters/">See how it's done</a><a class="btn btn-ghost" href="/play/first-person/">Play Ember Keep</a></div></div>
 <div class="demo" data-demo="engine3d" data-state="idle" data-preset="camera:watch">
@@ -108,12 +108,16 @@ guard.play('Walk_Loop');</code></pre></div><div class="kit-side"><pre class="cod
 <section class="section-band kit-plain" aria-labelledby="moves-that-know-when-they-land"><div class="wrap"><div class="kit-words"><h2 id="moves-that-know-when-they-land" class="section-title">Moves that know when they land</h2><p>A jog melts into a walk. A guard can shoot from the waist up while the legs keep jogging. Each sword swing carries the moment it connects, so the hit lands with the blade at any frame rate.</p>
 <p>Twenty guards cost about a third of a millisecond to move, on an M-series Mac.</p></div></div></section>
 <section class="section-band alt kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>What kind of picture works?</summary><p>The whole body from the front, arms a little away from it, on a plain background, with nothing in the hands. Loose cloth like a robe doesn't come out well.</p></details><details><summary>Where does my picture go?</summary><p>To OpenAI. ChatGPT paints the other sides, and that counts toward your own plan's image limit.</p></details><details><summary>What is Bloodlathe?</summary><p>A modelling tool by <a href="https://github.com/Sstobo/bloodlathe">Sstobo on GitHub</a>, under the MIT licence. Artery runs one fixed version of it, because it's new and still changing. The loader, the moves, the body shapes and the packing are Artery's.</p></details><details><summary>Can it make animals?</summary><p>Bloodlathe has settings for them. We've only made people so far.</p></details><details><summary>What does it run on?</summary><p>A Mac with Apple silicon. The finished character runs in any browser with WebGL2.</p></details></div></div></section>
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/break-characters-apart/"><strong>Characters that come apart</strong><span>A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li></ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/break-characters-apart/"><strong>Characters that come apart</strong><span>A big hit throws a 3D character's pieces across the room, with blood, sparks or neither. Optional for each game. Try it on the page.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li></ul></div></section>
 </div>
 <script type="module" src="/assets/demo/25f675a690/frame.js"></script>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>

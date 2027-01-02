@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Game saves and replays for browser games | Artery</title>
   <meta name="description" content="Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/features/saves-and-replays/" />
   <link rel="alternate" type="text/markdown" href="/features/saves-and-replays.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Saves that tell the truth, replays that match","description":"Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.","url":"https://artery.wynter.ai/features/saves-and-replays/","image":"https://artery.wynter.ai/og.png","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Saves and replays","item":"https://artery.wynter.ai/features/saves-and-replays/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Where are saves kept?","acceptedAnswer":{"@type":"Answer","text":"In the player's browser. Clearing site data deletes them, so offer the export. In the Mac app they're a file on disk."}},{"@type":"Question","name":"Do old replays keep working?","acceptedAnswer":{"@type":"Answer","text":"Only on the build they came from. Each one carries its version, so the game can say it's too old and not play it back wrong."}}]}]}</script>
 </head>
@@ -74,7 +74,7 @@
 
   <main id="main">
 <div class="kit">
-<section class="kit-hero" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Saves and replays</li></ol></nav><h1 id="kit-h1" class="hero-title">Saves that tell the truth, replays that match</h1><p class="lead">A saved icon that lies costs somebody an evening. Artery tells your game once the browser has stored the save, and keeps the one before it in case the newest is damaged.</p>
 <div class="hero-cta-row"><a class="btn btn-primary" href="/docs/gameplay/saves/">Read about saves</a><a class="btn btn-ghost" href="/docs/gameplay/replays/">Read about replays</a></div></div>
 </div></section>
@@ -93,11 +93,15 @@ const token = replay.stopRecording(tick, engine.checksum());</code></pre></div><
 <section class="section-band alt kit-plain" aria-labelledby="why-that-s-useful"><div class="wrap"><div class="kit-words"><h2 id="why-that-s-useful" class="section-title">Why that's useful</h2></div><div class="kit-cards"><article class="card"><h3>Bug reports</h3><p>A player can send the match so far and keep playing. You watch the same mistake as often as you need.</p></article><article class="card"><h3>Beating a friend's run</h3><p>Same level, same seed, same enemies. Only the player's different.</p></article><article class="card"><h3>Testing a change</h3><p>Run yesterday's match through today's build. If it ends somewhere else, something changed.</p>
 <p>It works because the rules run on <a href="/docs/core/fixed-step/">a fixed clock</a>, 60 steps a second, on every computer.</p></article></div></div></section>
 <section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Where are saves kept?</summary><p>In the player's browser. Clearing site data deletes them, so offer the export. In the Mac app they're a file on disk.</p></details><details><summary>Do old replays keep working?</summary><p>Only on the build they came from. Each one carries its version, so the game can say it's too old and not play it back wrong.</p></details></div></div></section>
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/automated-playtests/"><strong>Tests that play your game</strong><span>Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/automated-playtests/"><strong>Tests that play your game</strong><span>Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.</span></a></li><li><a href="/features/enemy-ai/"><strong>Enemies that think</strong><span>Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
 </div>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>

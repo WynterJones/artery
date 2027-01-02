@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The 16-bit look | Artery Docs</title>
   <meta name="description" content="Chunky pixels that don't shimmer when a 3D camera turns." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/docs/render/16-bit-look/" />
   <link rel="alternate" type="text/markdown" href="/docs/render/16-bit-look.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"The 16-bit look","description":"Chunky pixels that don't shimmer when a 3D camera turns.","url":"https://artery.wynter.ai/docs/render/16-bit-look/","author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://artery.wynter.ai/docs/"},{"@type":"ListItem","position":2,"name":"Rendering","item":"https://artery.wynter.ai/docs/render/"},{"@type":"ListItem","position":3,"name":"The 16-bit look","item":"https://artery.wynter.ai/docs/render/16-bit-look/"}]}]}</script>
 </head>
@@ -104,7 +104,11 @@ vec3 col = arterySnesBgr555(texture(uScene, uv).rgb, pix);</code></pre>
     </div>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>

@@ -128,12 +128,12 @@ function body(p, pages) {
     return `<li><a href="${to.url}"><strong>${esc(to.name)}</strong><span>${esc(to.summary)}</span></a></li>`;
   }).join('');
   return `<div class="kit">
-<section class="kit-hero${p.demo ? ' has-demo' : ''}" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate${p.demo ? ' has-demo' : ''}" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top">${above}<h1 id="kit-h1" class="hero-title">${esc(p.h1)}</h1><p class="lead">${esc(p.lead)}</p>
 <div class="hero-cta-row">${link(p.primary, 'btn-primary')}${p.second ? link(p.second, 'btn-ghost') : ''}</div></div>
 ${show}${facts}</div></section>
 ${sections}
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list">${next}</ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list">${next}</ul></div></section>
 </div>${p.demo ? '\n<script type="module" src="/assets/demo/__DEMO__/frame.js"></script>' : ''}`;
 }
 

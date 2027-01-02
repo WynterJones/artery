@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Enemy AI that sees, hears and gives up | Artery</title>
   <meta name="description" content="Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/features/enemy-ai/" />
   <link rel="alternate" type="text/markdown" href="/features/enemy-ai.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Enemies that see, hear and lose their nerve","description":"Game enemy AI for the browser. They notice, search, take cover, take turns and give up. Try to sneak past three of them on the page.","url":"https://artery.wynter.ai/features/enemy-ai/","image":"https://artery.wynter.ai/img/engine/enemy-ai-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://artery.wynter.ai/features/"},{"@type":"ListItem","position":3,"name":"Enemies that think","item":"https://artery.wynter.ai/features/enemy-ai/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does it use a language model?","acceptedAnswer":{"@type":"Answer","text":"No. It's ordinary game code that runs in the player's browser, with nothing sent anywhere."}},{"@type":"Question","name":"Does it work in 2D?","acceptedAnswer":{"@type":"Answer","text":"This one's for games with a floor plan, in 3D or seen from above. Side-scrollers have their own simpler guards, who notice, chase and warn before they strike."}},{"@type":"Question","name":"How do they find their way?","acceptedAnswer":{"@type":"Answer","text":"They read the same level your walls come from, so there's no second map to draw or keep up to date."}}]}]}</script>
 </head>
@@ -74,7 +74,7 @@
 
   <main id="main">
 <div class="kit">
-<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate has-demo" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top"><nav class="docs-crumbs" aria-label="Breadcrumb"><ol><li><a href="/features/">Features</a></li><li aria-current="page">Enemies that think</li></ol></nav><h1 id="kit-h1" class="hero-title">Enemies that see, hear and lose their nerve</h1><p class="lead">Three guards, one door. The light in front of each one is what they can see. Get past them in the dark, or clap and watch who comes.</p>
 <div class="hero-cta-row"><a class="btn btn-primary" href="/play/first-person/">Meet them in first person</a><a class="btn btn-ghost" href="/docs/gameplay/enemies/">Read the guide</a></div></div>
 <div class="demo" data-demo="minds" data-state="idle">
@@ -101,12 +101,16 @@ squad.step(1 / 60, player);</code></pre></div></div></section>
 <section class="section-band alt kit-plain" aria-labelledby="the-same-fight-every-time-you-need-it"><div class="wrap"><div class="kit-words"><h2 id="the-same-fight-every-time-you-need-it" class="section-title">The same fight, every time you need it</h2><p>The guards never look at a clock or roll real dice. The same seed and the same button presses always play out the same way.</p>
 <p>So a <a href="/features/saves-and-replays/">replay</a> really is the match you played, and a <a href="/features/automated-playtests/">playtest</a> can walk into the same ambush a hundred times. Give each new attempt a fresh seed, and players can't learn it by heart.</p></div></div></section>
 <section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Does it use a language model?</summary><p>No. It's ordinary game code that runs in the player's browser, with nothing sent anywhere.</p></details><details><summary>Does it work in 2D?</summary><p>This one's for games with a floor plan, in 3D or seen from above. Side-scrollers have <a href="/docs/gameplay/2d-enemies/">their own simpler guards</a>, who notice, chase and warn before they strike.</p></details><details><summary>How do they find their way?</summary><p>They read the same level your walls come from, so there's no second map to draw or keep up to date.</p></details></div></div></section>
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/automated-playtests/"><strong>Tests that play your game</strong><span>Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.</span></a></li><li><a href="/features/saves-and-replays/"><strong>Saves and replays</strong><span>Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li></ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/features/automated-playtests/"><strong>Tests that play your game</strong><span>Write down what a player does. Artery plays every branch in a real browser, takes pictures and finds the shortest way to break it.</span></a></li><li><a href="/features/saves-and-replays/"><strong>Saves and replays</strong><span>Browser game saves that only say saved when they are, and replays that fit a whole match into a line of text and end the same way every time.</span></a></li><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li></ul></div></section>
 </div>
 <script type="module" src="/assets/demo/25f675a690/frame.js"></script>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>
