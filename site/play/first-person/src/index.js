@@ -1,7 +1,7 @@
-// @artery/sdk v0.18.0 — Unified Browser & Standalone Console Runtime Barrel (`sdk/index.js`)
+// @artery/sdk v0.19.0 — Unified Browser & Standalone Console Runtime Barrel (`sdk/index.js`)
 // Synchronized across Artery Studio & shipping games via `artery-sdk sync` (`sdk-lock.json` SHA-256 verified).
 
-export const ARTERY_SDK_VERSION = '0.18.0';
+export const ARTERY_SDK_VERSION = '0.19.0';
 
 export * from './artery-boot-cards.js';
 export * from './artery-loader.js';

@@ -10,7 +10,7 @@
 // Metres, +Y up, yaw zero faces -Z like artery-fps.js. It never reads a clock or Math.random, so the
 // same seed and the same input play the same fight.
 
-import { ArteryPursuer, Pursuit } from './artery-space.js?v=ec38af387e';
+import { ArteryPursuer, Pursuit } from './artery-space.js?v=b5b7ea07f8';
 
 export const Mood = Object.freeze({
   CALM: 'calm', // hasn't noticed anything

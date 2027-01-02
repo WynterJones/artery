@@ -126,6 +126,7 @@ export class ArteryStage2D {
 
   async load(key, url) {
     const img = new Image();
+    img.crossOrigin = 'anonymous'; // a sandboxed frame has no origin of its own
     img.src = url;
     await img.decode();
     return this.addImage(key, img);

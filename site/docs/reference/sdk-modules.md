@@ -1,6 +1,6 @@
 # SDK modules
 
-Version 0.18.0, with every file and what it gives you.
+Version 0.19.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 

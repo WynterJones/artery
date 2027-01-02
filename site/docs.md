@@ -1823,13 +1823,13 @@ const groups = await loadRiggedGlb('./assets/models/marine.glb', {
 });
 ```
 
-You get a list of mesh groups with positions, normals, UVs, joints and weights, ready to upload.
+You get a list of mesh groups with positions, normals, UVs, joints and weights, ready to upload. Each group also has `baseCol`, `metallic`, `roughness` and `emissive` from its material. `metallic` and `roughness` are `null` when the file doesn't say.
 
 | Option | What it does |
 | --- | --- |
 | `rotateZtoX` | Turns a model that faces +Z to face +X, which is forward in Artery |
 | `skipPrefixes` | Leaves out parts whose name starts with these |
-| `rigId` | Works out skin weights for a model that has none |
+| `rigId` | Works out skin weights for a model that has none. It's a name from `RIG_SPECS`, such as `marine`, `foxKnight`, `slimeKing`, or `tank` and `kart` for vehicles |
 
 ### Models that already have a skeleton
 
@@ -3941,7 +3941,7 @@ Run any tool with `--help` to see all its options.
 
 ## SDK modules
 
-Version 0.18.0, with every file and what it gives you.
+Version 0.19.0, with every file and what it gives you.
 
 Import just the file you need. `index.js` exports everything except the 3D engine and the files that draw with it, ready-made characters, the 16-bit shader and Howler, but it also loads everything.
 

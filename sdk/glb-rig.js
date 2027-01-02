@@ -127,13 +127,19 @@ export function parseGlbBuffer(buf, opts = {}) {
         if (a.POSITION === undefined) continue;
         const matDef = (prim.material !== undefined && gltf.materials) ? gltf.materials[prim.material] : null;
         const matName = (matDef && matDef.name) ? matDef.name : 'mat_steel';
-        const baseCol = (matDef && matDef.pbrMetallicRoughness && matDef.pbrMetallicRoughness.baseColorFactor)
-          ? matDef.pbrMetallicRoughness.baseColorFactor : [0.75, 0.75, 0.75, 1];
+        const pbr = matDef?.pbrMetallicRoughness;
+        const baseCol = pbr?.baseColorFactor || [0.75, 0.75, 0.75, 1];
+        const { metallicFactor: metallic = null, roughnessFactor: roughness = null } = pbr || {};
+        const glow = matDef?.emissiveFactor || [0, 0, 0], glowMax = Math.max(...glow);
+        const glowPower = matDef?.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+        const emissive = glowMax > 0.02 ? Math.min(3.5, glowMax * glowPower) : matName.startsWith('mat_glow') ? 2.4 : 0;
+        // A lamp is often saved with only its glow, so that's its color too
+        const color = glowMax > 0.02 && baseCol[0] === 0.75 && baseCol[1] === 0.75 ? [...glow, 1] : baseCol;
         const hasNativeWeights = a.JOINTS_0 !== undefined && a.WEIGHTS_0 !== undefined;
         const key = `${bone}|${matName}|${hasNativeWeights ? 'sk' : 'raw'}`;
         if (!groups.has(key)) {
           groups.set(key, {
-            bone, mat: matName, baseCol,
+            bone, mat: matName, baseCol: color, metallic, roughness, emissive,
             pos: [], norm: [], uv: [],
             rawJoints: hasNativeWeights ? [] : null,
             rawWeights: hasNativeWeights ? [] : null,
@@ -241,6 +247,9 @@ export function parseGlbBuffer(buf, opts = {}) {
       bone: g.bone,
       mat: g.mat,
       baseCol: g.baseCol,
+      metallic: g.metallic,
+      roughness: g.roughness,
+      emissive: g.emissive,
       positions: new Float32Array(g.pos),
       normals: new Float32Array(g.norm),
       uvs: new Float32Array(g.uv),
@@ -334,12 +343,17 @@ class MinHeap {
  *   - Low-hanging A-pose hands/claws and wide outer boots/wings separate 100% by surface topology (0 cross-limb tearing)
  */
 export function assignTopologicalSkinWeights(groups, rigId) {
-  // Mechanical hard-surface vehicle fast path (M41 Bulldog Tank: Hull=0, Turret=1, 90mm Cannon Barrel=2)
-  if (rigId === 'tank') {
+  // Mechanical hard-surface vehicle fast path (M41 Bulldog Tank: Hull=0, Turret=1, 90mm Cannon Barrel=2. A kart is all Hull)
+  if (rigId === 'tank' || rigId === 'kart') {
     for (const g of groups) {
       const vc = g.vertexCount;
       const joints = new Uint16Array(vc * 4);
       const weights = new Float32Array(vc * 4);
+      if (rigId === 'kart') {
+        for (let i = 0; i < vc; i++) weights[i * 4] = 1;
+        Object.assign(g, { joints, weights });
+        continue;
+      }
       if (g.bone === 'hull' || g.bone === 'turret' || g.bone === 'barrel') {
         const jid = g.bone === 'barrel' ? 2 : (g.bone === 'turret' ? 1 : 0);
         for (let i = 0; i < vc; i++) {

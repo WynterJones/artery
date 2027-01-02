@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boneSlots, namedArteryBone } from '../sdk/artery-clips.js'
-import { parseGlbBuffer } from '../sdk/glb-rig.js'
+import { assignTopologicalSkinWeights, parseGlbBuffer } from '../sdk/glb-rig.js'
+import { RIG_SPECS, evalArteryCharacterDQs } from '../sdk/artery-anim.js'
 
 const tree = (spec) => {
   const nodes = []
@@ -77,4 +78,41 @@ test('a triangle skinned to a fingertip moves with that hand', () => {
   }, bin))
   assert.equal(groups.hasNativeSkin, true)
   assert.equal(groups[0].joints[0], slot.hand_r)
+})
+
+test('a model keeps how metal, rough and bright its materials are', () => {
+  const bin = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
+  const read = (material) => parseGlbBuffer(glb({
+    asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name: 'lamp', mesh: 0 }], materials: [material],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+    buffers: [{ byteLength: 36 }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+  }, bin))[0]
+  const plain = read({ name: 'steel', pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1], metallicFactor: 0.9, roughnessFactor: 0.2 } })
+  assert.deepEqual([plain.metallic, plain.roughness, plain.emissive, ...plain.baseCol], [0.9, 0.2, 0, 1, 0, 0, 1])
+  const lamp = read({ name: 'bulb', emissiveFactor: [1, 0.5, 0], extensions: { KHR_materials_emissive_strength: { emissiveStrength: 2 } } })
+  assert.equal(lamp.emissive, 2)
+  assert.deepEqual(lamp.baseCol, [1, 0.5, 0, 1], 'a part saved with only its glow is that color')
+  assert.equal(read({ name: 'x' }).metallic, null, 'and a file that says nothing leaves it to the game')
+})
+
+test('a kart is one solid body', () => {
+  const g = { vertexCount: 2, positions: new Float32Array([0, 0, 0, 2, 2, 0]) }
+  assignTopologicalSkinWeights([g], 'kart')
+  assert.deepEqual([...g.joints], [0, 0, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual([...g.weights], [1, 0, 0, 0, 1, 0, 0, 0])
+})
+
+test('the small heroes, the slime and the kart all move', () => {
+  const poseOf = (kind, rigSpecKey, time) => {
+    const qr = new Float32Array(64), qd = new Float32Array(64)
+    return [evalArteryCharacterDQs({ id: 1, kind, rigSpecKey, state: 1, animTime: time, animPhase: time * 9 }, time, qr, qd), qr, qd]
+  }
+  for (const [kind, type, key] of [[6, 9, 'foxKnight'], [6, 9, 'golemGuardian'], [7, 10, 'slimeKing'], [8, 11]]) {
+    if (key) assert.ok(RIG_SPECS[key], key)
+    const [a, qr, qd] = poseOf(kind, key, 0.1), [, qr2, qd2] = poseOf(kind, key, 0.35)
+    assert.equal(a, type)
+    assert.ok([...qr, ...qd].every(Number.isFinite))
+    assert.notDeepEqual([...qr, ...qd], [...qr2, ...qd2], `kind ${kind} stands still`)
+  }
 })

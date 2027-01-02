@@ -1,10 +1,10 @@
 {
-  "engineVersion": "0.18.0",
+  "engineVersion": "0.19.0",
   "modules": {
-    "artery-2d.js": "bc23d775df37",
+    "artery-2d.js": "7829dc035f8a",
     "artery-actions.js": "f9dc7d9006c2",
     "artery-actors.js": "c50248405aa0",
-    "artery-anim.js": "88674aa32000",
+    "artery-anim.js": "22b9c20ec8c4",
     "artery-app.js": "85ab988f95df",
     "artery-audio.js": "80a334a95fc3",
     "artery-bars.js": "ca9879894068",
@@ -75,9 +75,9 @@
     "cards/wynter-mark-ba80bc671e.webp": "ba80bc671ee7",
     "cards/wynter-tall-44b396f885.webp": "44b396f88514",
     "cards/wynter-wide-5d4daa5896.webp": "5d4daa5896d6",
-    "glb-rig.js": "7c1aa4f89249",
+    "glb-rig.js": "01ff520d3da4",
     "howler.js": "b5962c6ae174",
-    "index.js": "0074b2bbe45f",
+    "index.js": "c7afbedc17be",
     "vendor/three-LICENSE": "852e0e869916",
     "vendor/three.js": "3e690ac7d180"
   }

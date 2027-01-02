@@ -2,8 +2,8 @@
 // whatever it can finish, a person can. You only say where to go next:
 //   const bot = shooterBot((game) => game.key ? { x: 0, z: 4 } : { x: KEY.x, z: KEY.z + 1.2, press: KEY })
 //   bot(game, run.send)      once per tick, before game.step()
-import { FoeState } from './artery-fps.js?v=ec38af387e';
-import { STEP, angle, bearing } from './artery-shooter.js?v=ec38af387e';
+import { FoeState } from './artery-fps.js?v=b5b7ea07f8';
+import { STEP, angle, bearing } from './artery-shooter.js?v=b5b7ea07f8';
 
 const TURN = 5.5 * STEP; // how fast it can turn its head, per tick
 const toward = (from, to, most) => from + Math.max(-most, Math.min(most, angle(to - from)));

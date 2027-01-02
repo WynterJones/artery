@@ -5,7 +5,7 @@
 //   3. Branchless 16-bone Dual-Quaternion GPU vertex skinning (`uBoneQr[16]`, `uBoneQd[16]`) — volume-preserving elbows/knees,
 //      zero shin/boot polygon tearing, zero candy-wrapper forearm pinching, and 1:1 kinematically welded hand weapons!
 
-import { ARTERY_CLIP_STATES, sampleAuthoredClip, ArteryClipMixer } from './artery-clips.js?v=ec38af387e';
+import { ARTERY_CLIP_STATES, sampleAuthoredClip, ArteryClipMixer } from './artery-clips.js?v=b5b7ea07f8';
 export { ARTERY_CLIP_STATES, ArteryClipMixer };
 
 export const NUM_ARTERY_BONES = 16;
@@ -211,6 +211,60 @@ export const RIG_SPECS = {
       { id: BONE_TIP_R,   segA: [-0.64,2.24,  1.24],  segB: [-0.74,2.12,  1.80],  seedRadius: 0.26, filter: (x,y,z) => z >  1.16 && x < -0.35 && y >= 1.56, forbid: (x,y,z) => y < 1.28 || (x > 0.04 && Math.abs(z) < 1.15) },
     ],
   },
+};
+
+function makeStylizedBipedRigSpec(h = 1.72, widthScale = 1.0) {
+  const s = h / 1.90;
+  const w = s * widthScale;
+  return {
+    sigma: 0.14 * s,
+    pivots: {
+      [BONE_PELVIS]:  [0.00, 0.46 * h,  0.00],
+      [BONE_SPINE]:   [0.00, 0.56 * h,  0.00],
+      [BONE_HEAD]:    [0.01, 0.78 * h,  0.00],
+      [BONE_THIGH_L]: [0.00, 0.44 * h, -0.15 * w],
+      [BONE_SHIN_L]:  [0.01, 0.24 * h, -0.16 * w],
+      [BONE_THIGH_R]: [0.00, 0.44 * h,  0.15 * w],
+      [BONE_SHIN_R]:  [0.01, 0.24 * h,  0.16 * w],
+      [BONE_ARM_L]:   [0.00, 0.71 * h, -0.22 * w],
+      [BONE_FORE_L]:  [0.02, 0.58 * h, -0.40 * w],
+      [BONE_ARM_R]:   [0.00, 0.71 * h,  0.22 * w],
+      [BONE_FORE_R]:  [0.02, 0.58 * h,  0.40 * w],
+    },
+    bones: [
+      { id: BONE_PELVIS,  segA: [0.00, 0.42 * h, 0.00],      segB: [0.00, 0.52 * h, 0.00],      seedRadius: 0.30 * w, filter: (x,y,z) => y >= 0.39 * h && y <= 0.54 * h && Math.abs(z) < 0.24 * w },
+      { id: BONE_SPINE,   segA: [0.00, 0.54 * h, 0.00],      segB: [0.00, 0.75 * h, 0.00],      seedRadius: 0.32 * w, filter: (x,y,z) => y >  0.54 * h && y <= 0.77 * h && Math.abs(z) < 0.25 * w },
+      { id: BONE_HEAD,    segA: [0.01, 0.78 * h, 0.00],      segB: [0.02, 0.98 * h, 0.00],      seedRadius: 0.34 * w, filter: (x,y,z) => y >  0.77 * h && Math.abs(z) < 0.38 * w },
+      { id: BONE_THIGH_L, segA: [0.00, 0.42 * h, -0.15 * w], segB: [0.01, 0.25 * h, -0.16 * w], seedRadius: 0.13 * w, filter: (x,y,z) => z < -0.02 && Math.abs(z) < 0.38 * w && y >= 0.24 * h && y <= 0.44 * h },
+      { id: BONE_SHIN_L,  segA: [0.01, 0.22 * h, -0.16 * w], segB: [0.02, 0.03 * h, -0.17 * w], seedRadius: 0.15 * w, filter: (x,y,z) => z < -0.02 && Math.abs(z) < 0.40 * w && y <  0.24 * h },
+      { id: BONE_THIGH_R, segA: [0.00, 0.42 * h,  0.15 * w], segB: [0.01, 0.25 * h,  0.16 * w], seedRadius: 0.13 * w, filter: (x,y,z) => z >  0.02 && Math.abs(z) < 0.38 * w && y >= 0.24 * h && y <= 0.44 * h },
+      { id: BONE_SHIN_R,  segA: [0.01, 0.22 * h,  0.16 * w], segB: [0.02, 0.03 * h,  0.17 * w], seedRadius: 0.15 * w, filter: (x,y,z) => z >  0.02 && Math.abs(z) < 0.40 * w && y <  0.24 * h },
+      { id: BONE_ARM_L,   segA: [0.00, 0.70 * h, -0.24 * w], segB: [0.02, 0.58 * h, -0.40 * w], seedRadius: 0.12 * w, filter: (x,y,z) => z < -0.22 * w && y > 0.52 * h && y < 0.78 * h },
+      { id: BONE_FORE_L,  segA: [0.02, 0.56 * h, -0.42 * w], segB: [0.04, 0.44 * h, -0.58 * w], seedRadius: 0.13 * w, filter: (x,y,z) => z < -0.36 * w && y > 0.34 * h && y <= 0.58 * h },
+      { id: BONE_ARM_R,   segA: [0.00, 0.70 * h,  0.24 * w], segB: [0.02, 0.58 * h,  0.40 * w], seedRadius: 0.12 * w, filter: (x,y,z) => z >  0.22 * w && y > 0.52 * h && y < 0.78 * h },
+      { id: BONE_FORE_R,  segA: [0.02, 0.56 * h,  0.42 * w], segB: [0.04, 0.44 * h,  0.58 * w], seedRadius: 0.13 * w, filter: (x,y,z) => z >  0.36 * w && y > 0.34 * h && y <= 0.58 * h },
+    ],
+  };
+}
+
+RIG_SPECS.foxKnight     = makeStylizedBipedRigSpec(1.72, 1.05);
+RIG_SPECS.astroBot      = makeStylizedBipedRigSpec(1.65, 1.05);
+RIG_SPECS.cozyWitch     = makeStylizedBipedRigSpec(1.88, 1.08);
+RIG_SPECS.pandaMonk     = makeStylizedBipedRigSpec(1.78, 1.15);
+RIG_SPECS.mushroomImp   = makeStylizedBipedRigSpec(1.32, 1.18);
+RIG_SPECS.golemGuardian = makeStylizedBipedRigSpec(2.85, 1.28);
+RIG_SPECS.slimeKing = {
+  sigma: 0.18,
+  pivots: {
+    [BONE_PELVIS]: [0.0, 0.28, 0.0],
+    [BONE_SPINE]:  [0.0, 0.62, 0.0],
+    [BONE_HEAD]:   [0.0, 1.06, 0.0],
+  },
+  bones: [
+    { id: BONE_PELVIS, segA: [0.0, 0.08, 0.0], segB: [0.0, 0.42, 0.0], seedRadius: 0.55, filter: (x,y,z) => y <= 0.46 },
+    { id: BONE_SPINE,  segA: [0.0, 0.48, 0.0], segB: [0.0, 0.96, 0.0], seedRadius: 0.52, filter: (x,y,z) => y > 0.46 && y <= 1.02 },
+    { id: BONE_HEAD,   segA: [0.0, 1.04, 0.0], segB: [0.0, 1.36, 0.0], seedRadius: 0.36, filter: (x,y,z) => y > 1.02 },
+  ],
 };
 
 // Branchless 4-Bone Dual-Quaternion Vertex Skinning GLSL!
@@ -608,6 +662,87 @@ export function evalArteryCharacterDQsRaw(unit, timeSec, outQr, outQd) {
   const phase = timeSec * arteryAnimFreqForKind(kind) + (unit.id || 0) * 1.9;
   const clipKey = clipKeyForState(state);
   const clipPose = clipKey ? sampleAuthoredClip(clipKey, timeSec + (unit.id || 0) * 0.23) : null;
+
+  // ==========================================================================
+  // KIND 6: CUTE / FANTASY UNARMED HEROIC BIPED (Fox Knight, Astro-Bot, Star Witch, Panda, Sporeling, Golem)
+  // ==========================================================================
+  if (kind === 6) {
+    const specKey = unit.rigSpecKey && RIG_SPECS[unit.rigSpecKey] ? unit.rigSpecKey : 'foxKnight';
+    const pivs = RIG_SPECS[specKey].pivots;
+    const isRunning = state === 1;
+    const bounce = isRunning ? (-Math.cos(phase * 2.0) * 0.048 + 0.015) : (Math.sin(phase * 0.55) * 0.018);
+    const pelvisPitch = isRunning ? -0.07 : 0.0;
+    const pelvisRoll = isRunning ? Math.cos(phase) * 0.045 : 0.0;
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pelvisPitch, 0, pelvisRoll);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, bounce, 0);
+    evalBipedLegsHierarchy(pivs, state, animT, phase, 0.58, 0.84, 0.18, clipPose);
+
+    const torsoLean = (isRunning ? -0.14 : 0.02 * Math.sin(phase * 0.55)) + flinch * 0.22;
+    const torsoTwist = isRunning ? (-Math.sin(phase) * 0.15) : (Math.sin(phase * 0.45) * 0.05);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, torsoLean, torsoTwist, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC);
+
+    const headPitch = -torsoLean * 0.5 + Math.sin(phase * (isRunning ? 2.0 : 0.7)) * 0.045 + flinch * 0.18;
+    const headTwist = -torsoTwist * 0.5 + (state === 0 ? Math.sin(phase * 0.35) * 0.08 : 0);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, headPitch, headTwist, 0);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC);
+
+    // Joyful opposite-phase Nintendo arm swing when running, expressive wave/attack when state === 2
+    let armSwingL = isRunning ? (-Math.sin(phase) * 0.56) : (0.08 + Math.sin(phase * 0.55) * 0.06);
+    let armSwingR = isRunning ? ( Math.sin(phase) * 0.56) : (0.08 - Math.sin(phase * 0.55) * 0.06);
+    let elbowL = isRunning ? (0.32 + Math.max(0, -Math.sin(phase)) * 0.22) : 0.18;
+    let elbowR = isRunning ? (0.32 + Math.max(0,  Math.sin(phase)) * 0.22) : 0.18;
+    if (state === 2) {
+      armSwingR = 1.05 + Math.sin(phase * 1.4) * 0.25;
+      elbowR = 0.38;
+    }
+    qFromZPitchYTwistXRoll(_qTmpC, 0, armSwingL, 0.10, 0);
+    setChildBone(BONE_ARM_L, BONE_SPINE, pivs[BONE_ARM_L], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, elbowL, 0.06, 0);
+    setChildBone(BONE_FORE_L, BONE_ARM_L, pivs[BONE_FORE_L], pivs[BONE_ARM_L], _qTmpC);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, armSwingR, -0.10, 0);
+    setChildBone(BONE_ARM_R, BONE_SPINE, pivs[BONE_ARM_R], pivs[BONE_SPINE], _qTmpC);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, elbowR, -0.06, 0);
+    setChildBone(BONE_FORE_R, BONE_ARM_R, pivs[BONE_FORE_R], pivs[BONE_ARM_R], _qTmpC);
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 9;
+  }
+
+  // ==========================================================================
+  // KIND 7: BOUNCY ROYAL JELLY SLIME (Hop + Crown Jiggle)
+  // ==========================================================================
+  if (kind === 7) {
+    const pivs = RIG_SPECS.slimeKing.pivots;
+    const hopSin = Math.sin(phase * (state === 1 ? 1.15 : 0.65));
+    const hopY = Math.max(0, hopSin) * (state === 1 ? 0.26 : 0.09);
+    const tilt = (state === 1 ? -0.10 * Math.cos(phase * 1.15) : 0) + flinch * 0.24;
+    qFromZPitchYTwistXRoll(_qTmpC, 0, tilt, 0, Math.sin(phase * 0.6) * 0.06);
+    setRootBone(BONE_PELVIS, pivs[BONE_PELVIS], _qTmpC, 0, hopY, 0);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, tilt * 0.6, Math.sin(phase * 0.5) * 0.08, 0);
+    setChildBone(BONE_SPINE, BONE_PELVIS, pivs[BONE_SPINE], pivs[BONE_PELVIS], _qTmpC, 0, hopSin * 0.04, 0);
+
+    qFromZPitchYTwistXRoll(_qTmpC, 0, -tilt * 0.5, 0, Math.cos(phase * 1.15) * 0.09);
+    setChildBone(BONE_HEAD, BONE_SPINE, pivs[BONE_HEAD], pivs[BONE_SPINE], _qTmpC, 0, Math.max(0, hopSin) * 0.05, 0);
+
+    packDualQuaternions(pivs, outQr, outQd);
+    return 10;
+  }
+
+  // ==========================================================================
+  // KIND 8: TURBO ARCADE RALLY KART (Engine Suspension + Turn Banking)
+  // ==========================================================================
+  if (kind === 8) {
+    const suspY = (state === 1 ? Math.sin(phase * 2.2) * 0.018 : Math.sin(phase) * 0.006);
+    const pitch = recoil * 0.09 + (state === 1 ? 0.025 : 0);
+    qFromZPitchYTwistXRoll(_qTmpC, 0, pitch, 0, 0);
+    setRootBone(BONE_PELVIS, TANK_PIVOTS[BONE_PELVIS], _qTmpC, 0, suspY, 0);
+    packDualQuaternions(TANK_PIVOTS, outQr, outQd);
+    return 11;
+  }
 
   // ==========================================================================
   // KIND 1 -> RIG 3: M41 BULLDOG MAIN BATTLE TANK (Hull -> 360 Turret -> 90mm Recoil)
@@ -1130,6 +1265,9 @@ export function arteryAnimFreqForKind(kind) {
     case 3: return 13.6; // Gore-Stalker fast bounding gallop
     case 4: return 6.4;  // Warlock occult hover & robe billow
     case 5: return 7.2;  // Winged Arch-Demon boss wingbeat & stride
+    case 6: return 11.2; // Cute / Fantasy Heroic Biped lively run
+    case 7: return 7.4;  // Royal Jelly Slime bouncy hop
+    case 8: return 12.0; // Arcade Kart engine suspension
     default: return 11.4; // Marine tactical sprint
   }
 }

@@ -1,6 +1,6 @@
 # What the two engines still need
 
-Checked on 2027-01-01 against SDK 0.18.0. `just games` shows which engine and version each game is on.
+Checked on 2027-01-01 against SDK 0.19.0. `just games` shows which engine and version each game is on.
 
 ## The goal
 
@@ -14,8 +14,14 @@ Every game draws with `Engine3D` or `Engine2D`, so one fix in `sdk/` reaches all
 | GangstaBricks | 2D | On the engine since 0.16.0 | Nothing. It paints its stage itself and the engine lights it |
 | Dead Reckoning | 2D | On the engine since 0.17.0 | Nothing. It paints its stage itself and the engine lights it |
 | League of Light | 3D | On the engine since 0.18.0 | Nothing. Its 16-bone characters and battle camera moved into the SDK |
+| Looop | 3D and 2D | On the engine since 0.19.0 | Nothing. All 26 games draw with it. Its painted look is its own shaders on `Engine3D` |
 
-All four games now draw with `Engine3D` or `Engine2D`.
+All five games now draw with `Engine3D` or `Engine2D`.
+
+## Built in 0.19.0
+
+- Looop's seven stylized characters and its slime walk, run and attack from code like the other bodies (`artery-anim.js`, `glb-rig.js`).
+- `Engine2D` loads pictures inside a sandboxed frame.
 
 ## Built in 0.18.0
 

@@ -20,12 +20,12 @@
 // to have it lit.
 // Distances are world pixels with y pointing down. The parts are in `stage`, `light`, `fx`, `juice`, `squash`
 // and `lead`, and each has its own notes at the top of its file.
-import { ArteryStage2D } from './artery-2d.js?v=ec38af387e';
-import { ArteryFx2D, ArterySquash } from './artery-fx2d.js?v=ec38af387e';
-import { ArteryJuiceDirector } from './artery-juice.js?v=ec38af387e';
-import { ArteryLight2D } from './artery-light2d.js?v=ec38af387e';
-import { ArteryCameraLead } from './artery-move2d.js?v=ec38af387e';
-import { Tile } from './artery-tiles2d.js?v=ec38af387e';
+import { ArteryStage2D } from './artery-2d.js?v=b5b7ea07f8';
+import { ArteryFx2D, ArterySquash } from './artery-fx2d.js?v=b5b7ea07f8';
+import { ArteryJuiceDirector } from './artery-juice.js?v=b5b7ea07f8';
+import { ArteryLight2D } from './artery-light2d.js?v=b5b7ea07f8';
+import { ArteryCameraLead } from './artery-move2d.js?v=b5b7ea07f8';
+import { Tile } from './artery-tiles2d.js?v=b5b7ea07f8';
 
 /** What a game gets when it doesn't ask for anything else: lit pixel art, seen from the side. */
 export const LOOK_2D = Object.freeze({

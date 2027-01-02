@@ -12,13 +12,13 @@ const groups = await loadRiggedGlb('./assets/models/marine.glb', {
 });
 ```
 
-You get a list of mesh groups with positions, normals, UVs, joints and weights, ready to upload.
+You get a list of mesh groups with positions, normals, UVs, joints and weights, ready to upload. Each group also has `baseCol`, `metallic`, `roughness` and `emissive` from its material. `metallic` and `roughness` are `null` when the file doesn't say.
 
 | Option | What it does |
 | --- | --- |
 | `rotateZtoX` | Turns a model that faces +Z to face +X, which is forward in Artery |
 | `skipPrefixes` | Leaves out parts whose name starts with these |
-| `rigId` | Works out skin weights for a model that has none |
+| `rigId` | Works out skin weights for a model that has none. It's a name from `RIG_SPECS`, such as `marine`, `foxKnight`, `slimeKing`, or `tank` and `kart` for vehicles |
 
 ## Models that already have a skeleton
 

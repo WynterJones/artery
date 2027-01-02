@@ -12,8 +12,8 @@
 // which returns the numbers that prove two runs ended the same. `retry()` is a command too if it has one.
 // A first-person game adds `look: { down, up }`, in radians, and its player needs `yaw` and `pitch` in `game.p`.
 // Change `build` whenever the rules or a level change, so an old recording is refused instead of going wrong.
-import { ArteryReplayRecorder } from './artery-replay.js?v=ec38af387e';
-import { fnv1aHex } from './artery-save.js?v=ec38af387e';
+import { ArteryReplayRecorder } from './artery-replay.js?v=b5b7ea07f8';
+import { fnv1aHex } from './artery-save.js?v=b5b7ea07f8';
 
 const sumOf = (game) => parseInt(fnv1aHex(JSON.stringify(game.digest())), 16);
 

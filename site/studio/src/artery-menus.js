@@ -10,8 +10,8 @@
 //     <div data-keys></div>                                        a button for every key you can change
 //     <p data-save></p>                                            only speaks up when saving fails
 //   </section>
-import { keyLabel } from './artery-actions.js?v=ec38af387e';
-import { SaveStatus } from './artery-save.js?v=ec38af387e';
+import { keyLabel } from './artery-actions.js?v=b5b7ea07f8';
+import { SaveStatus } from './artery-save.js?v=b5b7ea07f8';
 
 const plain = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
