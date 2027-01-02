@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2D game engine with lights, shadows and water | Artery</title>
   <meta name="description" content="Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/2d-engine/" />
   <link rel="alternate" type="text/markdown" href="/2d-engine.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"A 2D game engine that lights your pixel art","description":"Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.","url":"https://artery.wynter.ai/2d-engine/","image":"https://artery.wynter.ai/img/engine/2d-engine-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"2D engine","item":"https://artery.wynter.ai/2d-engine/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is it only for pixel art?","acceptedAnswer":{"@type":"Answer","text":"No. Set pixel: false for smooth, painted pictures."}},{"@type":"Question","name":"Can it do a game seen from above?","acceptedAnswer":{"@type":"Answer","text":"Yes. Turn off the camera that looks ahead and use the same lamps, particles and levels. It doesn't draw isometric floors yet."}},{"@type":"Question","name":"What does a player need?","acceptedAnswer":{"@type":"Answer","text":"A browser with WebGL2, which every current one has. There's nothing to install."}},{"@type":"Question","name":"Does it use the 3D engine?","acceptedAnswer":{"@type":"Answer","text":"No. It has its own small renderer, so a 2D game never downloads Three.js."}}]}]}</script>
 </head>
@@ -74,7 +74,7 @@
 
   <main id="main">
 <div class="kit">
-<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate has-demo" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top"><h1 id="kit-h1" class="hero-title">A 2D game engine that lights your pixel art</h1><p class="lead">Draw flat pictures and hang a lamp. Walls block the light, water reflects the room and bright things glow. Move over the picture to carry a lantern through it.</p>
 <div class="hero-cta-row"><a class="btn btn-primary" href="/play/side-scroller/">Play Night Lamp</a><a class="btn btn-ghost" href="/docs/render/2d-engine/">Read the guide</a></div></div>
 <div class="demo" data-demo="engine2d" data-state="idle">
@@ -112,12 +112,16 @@ function frame(dt, alpha) {
 <section class="section-band alt kit-split" aria-labelledby="it-works-with-a-game-you-ve-painted-already"><div class="wrap"><div class="kit-words"><h2 id="it-works-with-a-game-you-ve-painted-already" class="section-title">It works with a game you've painted already</h2><p>Some games draw everything on one canvas. Hand the engine the finished picture and it lights that.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>engine.step(dt);
 engine.show(painted, { x: 0, y: 0, w: 480, h: 270 });</code></pre></div></div></section>
 <section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Is it only for pixel art?</summary><p>No. Set <code>pixel: false</code> for smooth, painted pictures.</p></details><details><summary>Can it do a game seen from above?</summary><p>Yes. Turn off the camera that looks ahead and use the same lamps, particles and levels. It doesn't draw isometric floors yet.</p></details><details><summary>What does a player need?</summary><p>A browser with WebGL2, which every current one has. There's nothing to install.</p></details><details><summary>Does it use the 3D engine?</summary><p>No. It has its own small renderer, so a 2D game never downloads Three.js.</p></details></div></div></section>
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/3d-engine/"><strong>3D engine</strong><span>Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li><li><a href="/starters/"><strong>Starters</strong><span>Two finished little games to build on, a first-person rescue and a lamplit platformer. Play both in your browser right now.</span></a></li></ul></div></section>
 </div>
 <script type="module" src="/assets/demo/25f675a690/frame.js"></script>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>

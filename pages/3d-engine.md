@@ -32,7 +32,7 @@ function frame(dt) {
 }
 ```
 
-You say what's in the room. The engine works out what's lit, what's in shadow and where the camera fits.
+You say what's in the room. The engine works out what's lit, what's in shadow and where the camera fits.
 
 `space` is your level. Walking, sight, shots and the camera all read the same one, so a wall that stops you also stops a bullet and the camera.
 

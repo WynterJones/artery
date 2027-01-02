@@ -1,11 +1,11 @@
 # Artery — DESIGN.md
 
 ## Job and visual direction
-Artery ships two dark surfaces on `https://artery.wynter.ai`. The site is oxblood, and Studio is obsidian so it stays neutral behind a game:
+Artery ships two dark surfaces on `https://artery.wynter.ai`. The site is black with red as its accent, and Studio is obsidian so it stays neutral behind a game:
 1. **Official Engine Overview & Technical Docs (`/`, `/docs/`, `marketing` surface):** Run the 106 KB core on the homepage, explore its particle solver, shader wipe and four-lane radar, then play a vertical slice in Studio. Keep the model pipeline, zero-import WASM ABI, `<wynter-ecosystem theme="dark">` and single-row `Created by Wynter Jones` footer.
 2. **Artery Studio (`/studio/`, `app` surface):** Single-screen dark 3D game-engine look-dev workbench (`height: 100dvh; overflow: hidden`) where developers and players experiment live with playable Bloodlang+WebGL2 vertical slices in the main 3D viewport while tweaking **Shaders & 3D LUTs**, **Lighting Rigs**, **8K Fire & Smoke FX**, **3D Look-Dev Hangar Model Turntables**, **Blood Procedural SFX**, **Console Codec Dialogues**, and **Vertical Slices** in a collapsible `360px` right-hand Studio Workbench.
 
-**Site:** oxblood, built around the armoured heart. `#1A0507` canvas, `#27090D` alternating bands, `#300E12` cards, warm white ink. **Lime (`#A3E635`) is only for what you press next**, matching the d-pad on the heart: primary buttons, focus rings, the `$` prompt, Copied and Playable. **Red is everything else that's lit:** links, the current page, selected switches, Trigger Salvo. No cool greys.
+**Site:** black, built around the armoured heart. `#070708` canvas, `#0B0B0D` alternating bands, `#121214` cards, neutral white ink. **Surfaces never carry a red tint.** Red is a small, lit accent and the heart is the only big red thing on a page. It shows as the heartbeat trace where two sections meet, the single glowing artery in each painting, links, the current page, selected switches, step numbers, Trigger Salvo and the edge light when you hover a card. **Lime (`#A3E635`) is only for what you press next**, matching the d-pad on the heart: primary buttons, focus rings, the `$` prompt, Copied and Playable. Long lists of links are white and turn red on hover.
 
 **Studio:** industrial obsidian monitor (`#0A0C0E` canvas, `#10141A` bands, `#151A22` cards) with **Artery Crimson (`#EF4444`)** accents and **Phosphor Lime (`#A3E635` / `#4ADE80`)** primary actions, live telemetry and solid active fills.
 
@@ -20,6 +20,8 @@ Every screen, HUD, popup and results view in an Artery game is painted before it
 
 ## States and layout
 - **Homepage hero:** The painted heart beats in the bottom right corner and smokes from its three pipes, with the words on the left. `site/src/artery-heart.js` drives both. No generic shader or pattern goes behind the words, and smoke thins out before it reaches them. Hovering the main button speeds the heart up, and pressing the hero or Trigger Salvo makes it roar. It has a 44px pause button that only shows while it can move, stops when it's off screen or the tab is hidden, stays a still painting with `prefers-reduced-motion`, and keeps beating without smoke when WebGL2 is missing or slow. At `900px` and below the words go above the heart. The painting is cropped at its right edge, so the heart always touches the right side of the screen.
+- **Section backgrounds:** Painted as black iron with one slim lit artery, under about 6% red, and kept in `site/img/scenes/`. They blend with `lighten`, so the painting's black becomes the section's black. Engines, Art to Game, Five small games, the code section and the Wynter.ai apps band each have a scene (`has-scene`) with its detail at the left and right edges and a dark middle for words and cards. The sections between them use one of two textures (`tex-plate`, `tex-sinew`), strong at the sides and faint behind content. Never put a scene behind words that have no card, and never put two scenes next to each other on the homepage, except above the apps band. Phones get their own crop as a strip above the heading. Docs articles stay plain.
+- **Apps band:** The Wynter.ai apps panel always has space on all four sides, at least `40px` above and `72px` below, with the painted city standing on the footer.
 - **Live core (`/#live-core`):** Keep the angled sticker and one dominant Studio action. The hero holds the promise. Below it, one short line sits beside a 640 × 400 Cels viewport with three fixed-width mode selectors, then stack them at narrow widths. Reserve the poster's space during loading and keep the image and Studio links usable if enhancement fails. RabbitUI lights controls on hover without moving them. Flatten focus, preserve vertical touch scroll and offer keyboard equivalents for each gesture. Reduced motion shows still frames with immediate input feedback. Label the 0.30 ms budget separately from measured solver time.
 - **Docs (`/docs/`):** One article per page, grouped by category and subcategory. The sidebar is one `<details>` per category with the current one open, wrapping links, the current article filled red and its sections nested under it. It's a 272px sticky column with its own scroll above `1080px`, and a popover behind a **Browse docs** button below that with `>= 44px` rows. Articles are written in `docs/` and built by `scripts/build-docs.mjs`. Never edit `site/docs/` by hand.
 - **Art to Game (`/#art-to-game`):** One pier scene shown three ways with the same three-button control as the hero: the painting, its layers spread in perspective, and the playable 2D game. It rests on the game. The scene stops drawing when nothing moves or it leaves the screen. Arrow keys and Space work once it has focus, and the on-screen buttons stay `>= 44px`. Without WebGL2 the painting stays up and the controls hide. A row of three BLACKWARD images shows the same steps in 3D.
@@ -93,6 +95,9 @@ expect sdk_links.height >= 44px
 
 target ecosystem_band wynter-ecosystem
 expect ecosystem_band.count == 1
+
+target scenes main .scene-art
+expect scenes.count == 4
 
 target site_footer footer.site-footer
 expect site_footer.count == 1

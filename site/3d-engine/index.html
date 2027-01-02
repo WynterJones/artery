@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>3D browser game engine with real shadows | Artery</title>
   <meta name="description" content="Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page." />
-  <meta name="theme-color" content="#1a0507" />
+  <meta name="theme-color" content="#070708" />
   <link rel="canonical" href="https://artery.wynter.ai/3d-engine/" />
   <link rel="alternate" type="text/markdown" href="/3d-engine.md" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/artery-27f030589c.css" />
+  <link rel="stylesheet" href="/assets/artery-0521143669.css" />
   <script defer data-domain="artery.wynter.ai,all.wynter.ai" src="https://stats.wynter.ai/js/script.outbound-links.tagged-events.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"A 3D game engine that runs in a browser tab","description":"Artery's 3D engine does the camera, lamps, shadows, torch and bullet marks for browser games. Try it live on the page.","url":"https://artery.wynter.ai/3d-engine/","image":"https://artery.wynter.ai/img/engine/3d-engine-card.jpg","isPartOf":{"@type":"WebSite","name":"Artery","url":"https://artery.wynter.ai/"},"author":{"@type":"Person","name":"Wynter Jones","url":"https://wynter.ai"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Artery","item":"https://artery.wynter.ai/"},{"@type":"ListItem","position":2,"name":"3D engine","item":"https://artery.wynter.ai/3d-engine/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is it Three.js?","acceptedAnswer":{"@type":"Answer","text":"Three.js does the drawing, and it comes with the engine. Artery adds the cameras, the lamps and their shadows, the torch, the marks, and a level that everything agrees on."}},{"@type":"Question","name":"What does a player need?","acceptedAnswer":{"@type":"Answer","text":"A browser with WebGL2, which every current one has. There's nothing to install."}},{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Ember Keep has touch controls and a layout for small screens, and we test it at phone size in a browser. We haven't measured its frame rate on a real phone yet."}},{"@type":"Question","name":"Can it do third person?","acceptedAnswer":{"@type":"Answer","text":"Yes. Press Follow in the demo above and you're in third person. The camera comes in closer when you back up against a wall."}}]}]}</script>
 </head>
@@ -74,7 +74,7 @@
 
   <main id="main">
 <div class="kit">
-<section class="kit-hero has-demo" aria-labelledby="kit-h1"><div class="wrap">
+<section class="kit-hero tex-plate has-demo" aria-labelledby="kit-h1"><div class="wrap">
 <div class="kit-top"><h1 id="kit-h1" class="hero-title">A 3D game engine that runs in a browser tab</h1><p class="lead">First person, third person or a camera on the wall. It lights the room, casts the shadows and keeps the camera out of the walls. It's running right here, so press every button.</p>
 <div class="hero-cta-row"><a class="btn btn-primary" href="/play/first-person/">Play Ember Keep</a><a class="btn btn-ghost" href="/docs/render/3d-engine/">Read the guide</a></div></div>
 <div class="demo" data-demo="engine3d" data-state="idle">
@@ -95,7 +95,7 @@
     <p class="demo-say" data-say role="status">Drag to look around. Arrow keys work too.</p>
   </div>
 </div><dl class="kit-facts"><div><dt>ways to move the camera</dt><dd>4</dd></div><div><dt>in each character, fingers included</dt><dd>65 bones</dd></div><div><dt>in Ember Keep on a Mac mini</dt><dd>60 fps</dd></div></dl></div></section>
-<section class="section-band alt kit-split" aria-labelledby="a-room-a-guard-and-a-light"><div class="wrap"><div class="kit-words"><h2 id="a-room-a-guard-and-a-light" class="section-title">A room, a guard and a light</h2><p>You say what's in the room. The engine works out what's lit, what's in shadow and where the camera fits.</p>
+<section class="section-band alt kit-split" aria-labelledby="a-room-a-guard-and-a-light"><div class="wrap"><div class="kit-words"><h2 id="a-room-a-guard-and-a-light" class="section-title">A room, a guard and a light</h2><p>You say what's in the room. The engine works out what's lit, what's in shadow and where the camera fits.</p>
 <p><code>space</code> is your level. Walking, sight, shots and the camera all read the same one, so a wall that stops you also stops a bullet and the camera.</p></div><div class="kit-side"><pre class="code-block" tabindex="0"><code>import { Engine3D } from './src/artery-engine3d.js';
 
 const engine = new Engine3D(canvas, {
@@ -114,12 +114,16 @@ function frame(dt) {
 <section class="section-band alt kit-plain" aria-labelledby="every-3d-game-uses-this-one"><div class="wrap"><div class="kit-words"><h2 id="every-3d-game-uses-this-one" class="section-title">Every 3D game uses this one</h2><p>Each game has a small file that says which engine draws it. Artery's checker refuses a game that brings its own camera, lights or renderer.</p>
 <p>That's on purpose. When a shadow gets better here, every 3D game gets it with its next update. <a href="/docs/start/engines/">Here's how that works</a>.</p></div></div></section>
 <section class="section-band kit-ask" aria-labelledby="questions"><div class="wrap"><h2 id="questions" class="section-title">Questions</h2><div class="kit-answers"><details><summary>Is it Three.js?</summary><p>Three.js does the drawing, and it comes with the engine. Artery adds the cameras, the lamps and their shadows, the torch, the marks, and a level that everything agrees on.</p></details><details><summary>What does a player need?</summary><p>A browser with WebGL2, which every current one has. There's nothing to install.</p></details><details><summary>Does it work on a phone?</summary><p>Ember Keep has touch controls and a layout for small screens, and we test it at phone size in a browser. We haven't measured its frame rate on a real phone yet.</p></details><details><summary>Can it do third person?</summary><p>Yes. Press Follow in the demo above and you're in third person. The camera comes in closer when you back up against a wall.</p></details></div></div></section>
-<section class="section-band kit-next" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/2d-engine/"><strong>2D engine</strong><span>Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li><li><a href="/features/picture-to-3d-character/"><strong>3D characters from one picture</strong><span>One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page.</span></a></li></ul></div></section>
+<section class="section-band kit-next tex-sinew" aria-labelledby="kit-next"><div class="wrap"><h2 id="kit-next" class="section-title">Keep looking</h2><ul class="sdk-list"><li><a href="/2d-engine/"><strong>2D engine</strong><span>Lamps, shadows, glow, rain and water for 2D browser games, with levels, hero movement and particles. Try it live on the page.</span></a></li><li><a href="/features/light-and-shadow/"><strong>Light and shadow</strong><span>Lamps, torches and sunlight with soft shadows for 2D and 3D browser games. Switch the lamps and the torch on and off on the page.</span></a></li><li><a href="/features/picture-to-3d-character/"><strong>3D characters from one picture</strong><span>One painting becomes a rigged 3D game character that walks, fights and falls, in 10 to 20 minutes. Move a finished one around on the page.</span></a></li></ul></div></section>
 </div>
 <script type="module" src="/assets/demo/25f675a690/frame.js"></script>
   </main>
 
-  <div class="ecosystem-band">
+  <div class="ecosystem-band has-scene">
+    <picture class="scene-art" aria-hidden="true">
+      <source media="(max-width: 700px)" srcset="/img/scenes/city-phone.webp" width="900" height="509" />
+      <img src="/img/scenes/city.webp" srcset="/img/scenes/city-1440.webp 1440w, /img/scenes/city.webp 2172w" sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
+    </picture>
     <script defer src="https://wynter.ai/widgets/ecosystem.js"></script>
     <wynter-ecosystem theme="dark"></wynter-ecosystem>
   </div>

@@ -166,8 +166,8 @@ void main() {
 
   float a = 1.0 - exp(-thick * 1.5);
   float h = clamp(d.y * (0.5 + n), 0.0, 1.0);
-  vec3 c = vec3(0.155, 0.040, 0.046) + vec3(0.92, 0.17, 0.12) * lit * (0.8 + 0.35 * glow);
-  c += vec3(0.10, 0.030, 0.030) * (n - 0.4);
+  vec3 c = vec3(0.085, 0.080, 0.084) + vec3(0.92, 0.17, 0.12) * lit * (0.8 + 0.35 * glow);
+  c += vec3(0.06, 0.055, 0.056) * (n - 0.4);
   c = mix(c, vec3(1.0, 0.27, 0.10), h * h * (0.4 + 0.35 * glow));
   float grain = (hash(gl_FragCoord.xy + floor(fract(time) * 61.0)) - 0.5) / 128.0;
   // The smoke is dimmer behind the words.
